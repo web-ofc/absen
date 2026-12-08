@@ -94,6 +94,96 @@
         }, 800);
     }
 
+    var liveTimer = null;
+
+    // Ganti isi bagian bertanda data-rt-live, tanpa mengganggu elemen yang punya state sendiri
+    function patchRegion(live, fresh) {
+        if (live.querySelector('.modal.show')) return;
+
+        live.querySelectorAll('[data-rt-keep], .modal[id]').forEach(function (node) {
+            var twin = node.id ? fresh.querySelector('#' + CSS.escape(node.id)) : null;
+            if (twin) twin.replaceWith(node.cloneNode(false));
+        });
+        var keep = {};
+        live.querySelectorAll('[data-rt-keep][id], .modal[id]').forEach(function (node) {
+            keep[node.id] = node;
+        });
+        live.querySelectorAll('[data-rt-keep-style][id]').forEach(function (node) {
+            var twin = fresh.querySelector('#' + CSS.escape(node.id));
+            if (twin) twin.setAttribute('style', node.getAttribute('style') || '');
+        });
+
+        var nodes = Array.prototype.slice.call(fresh.childNodes);
+        live.replaceChildren.apply(live, nodes.map(function (n) { return document.importNode(n, true); }));
+
+        Object.keys(keep).forEach(function (id) {
+            var placeholder = live.querySelector('#' + CSS.escape(id));
+            if (placeholder) placeholder.replaceWith(keep[id]);
+        });
+
+        // Angka beranimasi diisi dari nilai terbaru
+        live.querySelectorAll('[data-kt-countup-value]').forEach(function (el) {
+            el.textContent = el.getAttribute('data-kt-countup-value');
+        });
+    }
+
+    function linkKey(el) {
+        var title = el.querySelector('.menu-title, .t-lbl');
+        return (el.getAttribute('href') || '') + '|' +
+            (title ? title.textContent : el.textContent.replace(/[0-9]+/g, '')).trim();
+    }
+
+    function patchBadges(doc) {
+        var fresh = {};
+        doc.querySelectorAll('#kt_app_sidebar .menu-link').forEach(function (el) {
+            fresh[linkKey(el)] = el;
+        });
+        document.querySelectorAll('#kt_app_sidebar .menu-link').forEach(function (el) {
+            var next = fresh[linkKey(el)];
+            if (!next) return;
+            var now = el.querySelector(':scope > .menu-badge');
+            var later = next.querySelector(':scope > .menu-badge');
+            if (now && later) {
+                now.innerHTML = later.innerHTML;
+            } else if (now) {
+                now.remove();
+            } else if (later) {
+                var arrow = el.querySelector(':scope > .menu-arrow');
+                el.insertBefore(document.importNode(later, true), arrow);
+            }
+        });
+
+        var tiles = {};
+        doc.querySelectorAll('.fnav-tile').forEach(function (el) { tiles[linkKey(el)] = el; });
+        document.querySelectorAll('.fnav-tile').forEach(function (el) {
+            var next = tiles[linkKey(el)];
+            if (next) el.innerHTML = next.innerHTML;
+        });
+    }
+
+    function refreshLiveParts() {
+        clearTimeout(liveTimer);
+        liveTimer = setTimeout(function () {
+            fetch(window.location.href, { credentials: 'same-origin', headers: { 'Accept': 'text/html' } })
+                .then(function (res) {
+                    if (!res.ok || res.redirected) throw new Error('skip');
+                    return res.text();
+                })
+                .then(function (html) {
+                    var doc = new DOMParser().parseFromString(html, 'text/html');
+                    document.querySelectorAll('[data-rt-live]').forEach(function (live) {
+                        var name = live.getAttribute('data-rt-live');
+                        var next = doc.querySelector('[data-rt-live="' + name + '"]');
+                        if (next) patchRegion(live, next);
+                    });
+                    patchBadges(doc);
+                })
+                .catch(function () {});
+        }, 1200);
+    }
+
+    window.HaadhirRefresh = refreshLiveParts;
+
     function handleMessage(raw) {
         var msg;
         try {
@@ -139,6 +229,7 @@
 
         // Refresh DataTable server-side yang sedang terbuka tanpa reload halaman
         reloadVisibleDataTables();
+        refreshLiveParts();
     }
 
     function startPing() {

@@ -46,7 +46,7 @@
         }
 </style>
 
-<div class="p-5 mb-md-5 h-250px z-0 text-white rounded position-relative overflow-hidden {{ $gradientClass }}">
+<div data-rt-live="user-header" class="p-5 mb-md-5 h-250px z-0 text-white rounded position-relative overflow-hidden {{ $gradientClass }}">
     <div class="card-body py-8">
        <div class="d-flex align-items-center">
             <div class="symbol symbol-60px me-5">
@@ -133,7 +133,7 @@
 
 @section('content')
 <!--begin::Container-->
-<div id="kt_app_content_container" class="z-1" style="margin-top: -100px">
+<div id="kt_app_content_container" class="z-1" style="margin-top: -100px" data-rt-live="user-content">
     
     {{-- ===== Popup Alert Cuti Minus (Permanen selama saldo < 0) ===== --}}
     @include('dashboard.dashboard-user.partials.popup-cuti-minus')
@@ -758,7 +758,7 @@
         @endif
     <!--begin::Toggle Button-->
     <div class="text-center mb-5">
-        <button type="button" class="btn btn-light-primary btn-sm" id="toggleActivityBtn">
+        <button type="button" class="btn btn-light-primary btn-sm" id="toggleActivityBtn" data-rt-keep>
             <i class="ki-duotone ki-eye fs-5 me-2">
                 <span class="path1"></span>
                 <span class="path2"></span>
@@ -770,7 +770,7 @@
 
 
     <!--end::Toggle Button-->
-    <div class="card" id="activityCard" style="display: none;">
+    <div class="card" id="activityCard" data-rt-keep-style style="display: none;">
         <div class="card-header border-0 pt-6">
             <div class="card-title">
                 <h3 class="fw-bold fs-6 text-gray-800">Aktivitas 7 Hari Terakhir</h3>

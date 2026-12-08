@@ -57,7 +57,7 @@
     </div>
 
     <!--begin::Content-->
-    <div id="kt_app_content" class="app-content flex-column-fluid">
+    <div id="kt_app_content" class="app-content flex-column-fluid" data-rt-live="admin-content">
         <div id="kt_app_content_container" class="app-container">
             
             <!-- SECTION 1: Overview Cards dengan Notifikasi Pending -->
@@ -267,7 +267,7 @@
                             </h3>
                         </div>
                         <div class="card-body pt-6">
-                            <div id="kt_charts_attendance_trend" style="height: 350px"></div>
+                            <div id="kt_charts_attendance_trend" data-rt-keep style="height: 350px"></div>
                         </div>
                     </div>
                 </div>

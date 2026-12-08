@@ -58,9 +58,18 @@ class UserContextCacheService
         }
     }
 
+    /** Dipanggil setiap ada perubahan data: semua badge menu dihitung ulang. */
+    public static function forgetAll(): void
+    {
+        self::$runtimeCache = [];
+        Cache::forever('user_nav_ctx:version', (string) microtime(true));
+    }
+
     private static function cacheKey(int $userId, string $today): string
     {
-        return "user_nav_ctx:v1:{$userId}:{$today}";
+        $version = Cache::get('user_nav_ctx:version', '0');
+
+        return "user_nav_ctx:v1:{$version}:{$userId}:{$today}";
     }
 
     private function computeForUser(User $user, string $today): array

@@ -76,6 +76,8 @@ class EmitRealtime
             return;
         }
 
+        \App\Services\UserContextCacheService::forgetAll();
+
         $user = $request->user();
         $targets = $matched['targets'] ?? [];
         $channelDefs = $this->resolveChannels($targets, $user);
