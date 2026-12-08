@@ -79,9 +79,10 @@ class AttendanceMobileService
             return $this->fail(422, 'TOKEN_EXPIRED', 'Sesi verifikasi wajah sudah kedaluwarsa. Silakan scan wajah ulang.');
         }
 
-        // 2. Validasi GPS & Geozone (kecuali can_attend_anywhere atau approved outside_zone hari ini)
-        $hasApprovedOutside = $user->hasOutsideZonecheduleToday();
-        $skipGeozone = (bool) $user->can_attend_anywhere || $hasApprovedOutside;
+        // 2. Validasi GPS & Geozone (kecuali can_attend_anywhere, jadwal WFH, atau luar zona approved hari ini)
+        $skipGeozone = (bool) $user->can_attend_anywhere
+            || $user->hasWFHScheduleToday()
+            || $user->hasOutsideZonecheduleToday();
         $lat = isset($input['latitude']) && is_numeric($input['latitude']) ? (float) $input['latitude'] : null;
         $lng = isset($input['longitude']) && is_numeric($input['longitude']) ? (float) $input['longitude'] : null;
         $accuracy = isset($input['accuracy']) && is_numeric($input['accuracy']) ? (float) $input['accuracy'] : INF;

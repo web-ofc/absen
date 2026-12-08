@@ -13,9 +13,10 @@ use Illuminate\Support\Facades\DB;
 use Yajra\DataTables\Facades\DataTables;
 use Illuminate\Support\Facades\Hash;
 use Exception;
+
 class HiringController extends Controller
 {
-     public function __construct()
+    public function __construct()
     {
         $this->middleware(function ($request, $next) {
             if (Gate::denies('manage-hiring')) {
@@ -25,7 +26,8 @@ class HiringController extends Controller
             return $next($request);
         });
     }
-     /**
+
+    /**
      * Display a listing of the resource.
      */
     public function index()
@@ -36,7 +38,7 @@ class HiringController extends Controller
     /**
      * Get data for DataTables serverside
      */
-        public function getData(Request $request)
+    public function getData(Request $request)
     {
         if ($request->ajax()) {
             $data = CalonKaryawan::select([
@@ -48,7 +50,6 @@ class HiringController extends Controller
                 'jenis_kelamin',
                 'status_pernikahan',
                 'created_at',
-                // TAMBAHKAN INI:
                 'file_npwp',
                 'file_skck',
                 'file_ktp',
@@ -60,14 +61,13 @@ class HiringController extends Controller
 
             return DataTables::of($data)
                 ->addIndexColumn()
-                ->editColumn('jenis_kelamin', function($row) {
+                ->editColumn('jenis_kelamin', function ($row) {
                     return $row->jenis_kelamin == 'L' ? 'Laki-laki' : 'Perempuan';
                 })
-                ->editColumn('created_at', function($row) {
+                ->editColumn('created_at', function ($row) {
                     return $row->created_at->format('d M Y H:i');
                 })
-                // TAMBAHKAN KOLOM DOKUMEN INI:
-                ->addColumn('dokumen', function($row) {
+                ->addColumn('dokumen', function ($row) {
                     $docs = [
                         'NPWP' => $row->file_npwp,
                         'SKCK' => $row->file_skck,
@@ -76,61 +76,54 @@ class HiringController extends Controller
                         'Ijazah' => $row->file_ijazah,
                         'Foto' => $row->file_pas_foto
                     ];
-                    
+
                     $html = '<div class="d-flex flex-wrap gap-1">';
-                    foreach($docs as $label => $file) {
-                        if($file) {
-                            $badge = 'success';
-                            $icon = 'check';
-                            $text = $label;
-                        } else {
-                            $badge = 'danger';
-                            $icon = 'cross';
-                            $text = $label;
-                        }
-                        
-                        $html .= '<span class="badge badge-light-'.$badge.' fs-8">
-                                    <i class="ki-duotone ki-'.$icon.' fs-7">
+                    foreach ($docs as $label => $file) {
+                        $badge = $file ? 'success' : 'danger';
+                        $icon = $file ? 'check' : 'cross';
+
+                        $html .= '<span class="badge badge-light-' . $badge . ' fs-8">
+                                    <i class="ki-duotone ki-' . $icon . ' fs-7">
                                         <span class="path1"></span>
                                         <span class="path2"></span>
                                     </i>
-                                    '.$text.'
+                                    ' . $label . '
                                 </span>';
                     }
                     $html .= '</div>';
-                    
+
                     return $html;
                 })
-                ->addColumn('action', function($row) {
+                ->addColumn('action', function ($row) {
                     $btn = '<div class="btn-group" role="group">';
-                    
+
                     // Button Detail
-                    $btn .= '<button type="button" class="btn btn-sm btn-light-info btn-detail" data-id="'.$row->id.'" title="Detail">
+                    $btn .= '<button type="button" class="btn btn-sm btn-light-info btn-detail" data-id="' . $row->id . '" title="Detail">
                                 <i class="ki-duotone ki-eye fs-4">
                                     <span class="path1"></span>
                                     <span class="path2"></span>
                                     <span class="path3"></span>
                                 </i>
                             </button>';
-                    
+
                     // Button Dokumen
-                    $btn .= '<button type="button" class="btn btn-sm btn-light-warning btn-dokumen" data-id="'.$row->id.'" title="Lihat Dokumen">
+                    $btn .= '<button type="button" class="btn btn-sm btn-light-warning btn-dokumen" data-id="' . $row->id . '" title="Lihat Dokumen">
                                 <i class="ki-duotone ki-folder fs-4">
                                     <span class="path1"></span>
                                     <span class="path2"></span>
                                 </i>
                             </button>';
-                    
+
                     // Button Convert to Karyawan
-                    $btn .= '<button type="button" class="btn btn-sm btn-light-success btn-convert" data-id="'.$row->id.'" data-nama="'.$row->nama_lengkap.'" title="Jadikan Karyawan">
+                    $btn .= '<button type="button" class="btn btn-sm btn-light-success btn-convert" data-id="' . $row->id . '" data-nama="' . e($row->nama_lengkap) . '" title="Jadikan Karyawan">
                                 <i class="ki-duotone ki-check-circle fs-4">
                                     <span class="path1"></span>
                                     <span class="path2"></span>
                                 </i>
                             </button>';
-                    
+
                     // Button Delete
-                    $btn .= '<button type="button" class="btn btn-sm btn-light-danger btn-delete" data-id="'.$row->id.'" data-nama="'.$row->nama_lengkap.'" title="Hapus">
+                    $btn .= '<button type="button" class="btn btn-sm btn-light-danger btn-delete" data-id="' . $row->id . '" data-nama="' . e($row->nama_lengkap) . '" title="Hapus">
                                 <i class="ki-duotone ki-trash fs-4">
                                     <span class="path1"></span>
                                     <span class="path2"></span>
@@ -139,11 +132,11 @@ class HiringController extends Controller
                                     <span class="path5"></span>
                                 </i>
                             </button>';
-                    
+
                     $btn .= '</div>';
                     return $btn;
                 })
-                ->rawColumns(['action', 'dokumen']) // TAMBAHKAN 'dokumen' DI SINI
+                ->rawColumns(['action', 'dokumen'])
                 ->make(true);
         }
     }
@@ -193,18 +186,28 @@ class HiringController extends Controller
 
     /**
      * Update: Convert Calon Karyawan to Karyawan
+     *
+     * - Akun pemilik data sudah terikat ke karyawan (users.karyawan_id) → UPDATE karyawan tsb
+     * - Belum terikat → CREATE karyawan baru, lalu ikat ke akun (users.karyawan_id)
      */
     public function update(Request $request, string $id)
     {
         try {
             DB::beginTransaction();
 
-            // Ambil data calon karyawan
-            $calonKaryawan = CalonKaryawan::findOrFail($id);
+            $calonKaryawan = CalonKaryawan::lockForUpdate()->findOrFail($id);
 
+            // Akun yang mengisi form calon karyawan ini
+            $pemilikAkun = $calonKaryawan->created_by_id
+                ? User::find($calonKaryawan->created_by_id)
+                : null;
 
-            // Buat data karyawan baru
-            $karyawan = Karyawan::create([
+            // Karyawan yang sudah terikat ke akun tsb (kalau ada)
+            $karyawanLama = ($pemilikAkun && $pemilikAkun->karyawan_id)
+                ? Karyawan::find($pemilikAkun->karyawan_id)
+                : null;
+
+            $data = [
                 'nama_lengkap' => $calonKaryawan->nama_lengkap,
                 'email_pribadi' => $calonKaryawan->email_pribadi,
                 'tempat_tanggal_lahir' => $calonKaryawan->tempat_tanggal_lahir,
@@ -227,25 +230,44 @@ class HiringController extends Controller
                 'file_pas_foto' => $calonKaryawan->file_pas_foto,
                 'jenis_kelamin' => $calonKaryawan->jenis_kelamin,
                 'no_npwp' => $calonKaryawan->no_npwp,
-                'atasan_id' => null, // Bisa di-set manual atau dari request
-                'created_by_id' => Auth::id(),
                 'updated_by_id' => Auth::id(),
-            ]);
+            ];
 
+            if ($karyawanLama) {
+                // ✅ UPDATE karyawan yang sudah ada.
+                // Field kosong di form calon TIDAK menimpa data lama (mis. file yang sudah ada).
+                $karyawanLama->update(array_filter($data, fn ($value) => $value !== null && $value !== ''));
 
-            // Hapus data dari tabel calon_karyawan
+                $karyawan = $karyawanLama;
+                $message = 'Akun ini sudah terikat ke karyawan, data karyawan tersebut berhasil diperbarui';
+            } else {
+                // ✅ CREATE karyawan baru
+                $karyawan = Karyawan::create($data + [
+                    'atasan_id' => null,
+                    'created_by_id' => Auth::id(),
+                ]);
+
+                // Ikat akun ke karyawan baru, supaya pengisian berikutnya meng-update karyawan ini
+                if ($pemilikAkun) {
+                    $pemilikAkun->forceFill(['karyawan_id' => $karyawan->id])->save();
+                }
+
+                $message = 'Berhasil mengkonversi calon karyawan menjadi karyawan';
+            }
+
+            // Hapus data dari tabel calon_karyawan (file tidak dihapus karena sudah dipakai karyawan)
             $calonKaryawan->delete();
 
             DB::commit();
 
             return response()->json([
                 'success' => true,
-                'message' => 'Berhasil mengkonversi calon karyawan menjadi karyawan',
+                'message' => $message,
                 'data' => [
                     'karyawan' => $karyawan,
+                    'is_update' => (bool) $karyawanLama,
                 ]
             ]);
-
         } catch (Exception $e) {
             DB::rollBack();
             return response()->json([
@@ -265,7 +287,6 @@ class HiringController extends Controller
 
             $calonKaryawan = CalonKaryawan::findOrFail($id);
 
-            // Hapus file-file yang ter-upload jika ada
             $files = [
                 $calonKaryawan->file_npwp,
                 $calonKaryawan->file_skck,
@@ -276,8 +297,8 @@ class HiringController extends Controller
             ];
 
             foreach ($files as $file) {
-                if ($file && Storage::exists($file)) {
-                    Storage::delete($file);
+                if ($file && Storage::disk('public')->exists($file)) {
+                    Storage::disk('public')->delete($file);
                 }
             }
 
@@ -289,7 +310,6 @@ class HiringController extends Controller
                 'success' => true,
                 'message' => 'Data calon karyawan berhasil dihapus'
             ]);
-
         } catch (Exception $e) {
             DB::rollBack();
             return response()->json([

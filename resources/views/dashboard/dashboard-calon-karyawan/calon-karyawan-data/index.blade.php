@@ -148,8 +148,24 @@
                 <div class="card d-flex flex-row-fluid flex-center">
                     <form class="card-body py-20 w-100 mw-xl-700px px-9" action="{{ route('manage-calonkaryawan.store') }}" method="POST" enctype="multipart/form-data" id="kt_stepper_form">
                         @csrf
-                        @if($calonKaryawan)
-                            <input type="hidden" name="id" value="{{ $calonKaryawan->id }}">
+                        {{-- Record yang diedit ditentukan di server (users.karyawan_id / created_by_id), tidak lewat input hidden --}}
+
+                        @if($isKaryawan ?? false)
+                            <div class="notice d-flex bg-light-primary rounded border-primary border border-dashed p-6 mb-10">
+                                <i class="ki-duotone ki-profile-user fs-2tx text-primary me-4">
+                                    <span class="path1"></span>
+                                    <span class="path2"></span>
+                                    <span class="path3"></span>
+                                    <span class="path4"></span>
+                                </i>
+                                <div class="fw-semibold">
+                                    <h4 class="text-gray-900 fw-bold mb-1">Anda sudah terdaftar sebagai karyawan</h4>
+                                    <div class="fs-6 text-gray-700">
+                                        Form ini menampilkan data karyawan Anda. Perubahan yang disimpan akan
+                                        <b>memperbarui data karyawan tersebut</b>, bukan membuat data baru.
+                                    </div>
+                                </div>
+                            </div>
                         @endif
 
                         {{-- Step 1: Data Pribadi & Kontak --}}

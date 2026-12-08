@@ -792,7 +792,7 @@ document.addEventListener("DOMContentLoaded", function () {
     const REQUIRED_CONSECUTIVE = 4;    // frame berturut-turut (≈1 detik di 4 FPS)
     const DETECTION_FPS = 4;
     const TOKEN_URL = "{{ route('attendance.token') }}";
-    const SUBMIT_URL = "/attendance";
+    const SUBMIT_URL = "{{ $submitUrl ?? '/attendance' }}";
     const REPORT_URL = "{{ route('attendancereport.index') }}";
     const CSRF = document.querySelector('meta[name="csrf-token"]').content;
 
@@ -1309,7 +1309,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 email: data.email,
                 face_descriptor: data.face_descriptor
             };
-            canAttendAnywhere = !!data.can_attend_anywhere;
+            canAttendAnywhere = {{ !empty($forceAnywhere) ? 'true' : 'false' }} || !!data.can_attend_anywhere;
             geozonesData = { geozones: data.geozones || [] };
         } catch (error) {
             console.error('Profile error:', error);

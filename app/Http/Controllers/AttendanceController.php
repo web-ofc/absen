@@ -112,6 +112,19 @@ class AttendanceController extends Controller
         ]);
     }
 
+    /**
+     * Boleh absen di mana saja HARI INI kalau salah satu terpenuhi:
+     * - flag can_attend_anywhere di akun, atau
+     * - punya jadwal WFH yang berlaku hari ini, atau
+     * - punya pengajuan luar zona (outside_zones) yang sudah approved untuk hari ini.
+     */
+    private function canAttendAnywhereToday(User $user): bool
+    {
+        return (bool) $user->can_attend_anywhere
+            || $user->hasWFHScheduleToday()
+            || $user->hasOutsideZonecheduleToday();
+    }
+
     private function tokenCacheKey($userId): string
     {
         return "attendance_token:{$userId}";
@@ -124,7 +137,7 @@ class AttendanceController extends Controller
      *
      * Return null kalau lolos, atau JsonResponse kalau gagal.
      */
-    private function validateFreshSubmission(Request $request, User $user)
+    private function validateFreshSubmission(Request $request, User $user, bool $skipLocationCheck = false)
     {
         // pull() = ambil sekaligus hapus → token tidak bisa dipakai ulang
         $cachedToken = Cache::pull($this->tokenCacheKey($user->id));
@@ -143,7 +156,7 @@ class AttendanceController extends Controller
             ], 422);
         }
 
-        if (!$user->can_attend_anywhere) {
+        if (!$skipLocationCheck && !$user->can_attend_anywhere) {
             // GPS WAJIB, tidak bisa dilewati dengan menghapus latitude/longitude
             if (!is_numeric($request->input('latitude')) || !is_numeric($request->input('longitude'))) {
                 return response()->json([
@@ -694,87 +707,15 @@ class AttendanceController extends Controller
 
     public function createAnywhere()
     {
-        // Load user dengan work schedule
-        $user = Auth::user()->load('workSchedule');
-
-        // Ambil attendance hari ini
-        $today = Carbon::today('Asia/Jakarta');
-        $lastAttendance = Attendance::where('user_id', $user->id)
-            ->whereDate('time_in', $today)
-            ->latest('time_in')
-            ->first();
-
-        $predictedTimeOut = null;
-        $requiredHours = (float) ($user->daily_work_hours ?? 9.0);
-
-        if ($lastAttendance && is_null($lastAttendance->time_out)) {
-            $timeIn = Carbon::parse($lastAttendance->time_in, 'Asia/Jakarta');
-            $todayStr = $timeIn->toDateString(); // pakai tanggal time_in, bukan hari ini
-
-            $hours = floor($requiredHours);
-            $minutes = ($requiredHours - $hours) * 60;
-
-            $predictedCheckout = $timeIn->copy()
-                ->addHours($hours)
-                ->addMinutes($minutes);
-
-            // Cek override untuk end_time
-            $activeOverride = $user->work_schedule_id
-                ? DB::table('schedule_overrides')
-                    ->where('work_schedule_id', $user->work_schedule_id)
-                    ->where('start_date', '<=', $todayStr)
-                    ->where('end_date', '>=', $todayStr)
-                    ->where('is_active', true)
-                    ->first()
-                : null;
-
-            if ($user->workSchedule) {
-                $schedule = $user->workSchedule;
-
-                $effectiveEndTime = ($activeOverride && $activeOverride->override_end_time)
-                    ? $activeOverride->override_end_time
-                    : $schedule->end_time;
-
-                $scheduleEndTime = Carbon::parse(
-                    $todayStr . ' ' . $effectiveEndTime,
-                    'Asia/Jakarta'
-                );
-
-                if ($schedule->cross_midnight && $schedule->end_time_next_day > 0) {
-                    $scheduleEndTime->addDays($schedule->end_time_next_day);
-                }
-
-                if ($scheduleEndTime->gt($predictedCheckout)) {
-                    $predictedCheckout = $scheduleEndTime;
-                }
-            }
-
-            $predictedTimeOut = $predictedCheckout->format('H:i');
-
-            if ($predictedCheckout->isNextDay($timeIn)) {
-                $predictedTimeOut .= ' (besok)';
-            }
+        if (!$this->canAttendAnywhereToday(Auth::user())) {
+            return redirect()->route('attendance.create');
         }
 
-        $checkinWindow = $this->checkinWindowText($user);
-        $attendanceState = $this->attendanceState($user, Carbon::now('Asia/Jakarta'));
-        $nextAction = $attendanceState['next_action'];
-        $missedDate = $attendanceState['missed_date'];
-        $checkinWindows = $this->checkinWindowsForView($user);
-        $serverNow = Carbon::now('Asia/Jakarta')->toIso8601String();
-        $maxGpsAccuracy = self::MAX_GPS_ACCURACY_METERS;
-
-        return view('pages.recognition.recognition-can-anyware', compact(
-            'lastAttendance',
-            'predictedTimeOut',
-            'requiredHours',
-            'checkinWindow',
-            'checkinWindows',
-            'serverNow',
-            'maxGpsAccuracy',
-            'nextAction',
-            'missedDate'
-        ));
+        // Halaman yang sama dengan absen kantor, hanya tanpa cek zona
+        return $this->create()->with([
+            'submitUrl' => '/store-anywhere',
+            'forceAnywhere' => true,
+        ]);
     }
 
     public function storeAnywhere(Request $request)
@@ -827,10 +768,23 @@ class AttendanceController extends Controller
             ], 400);
         }
 
-        // SKIP GEOZONE VALIDATION - user dengan can_attend_anywhere tidak perlu validasi lokasi.
-        // Catatan: token verifikasi belum diwajibkan di sini karena view recognition-can-anyware
-        // belum mengirim attendance_token. Kalau view itu sudah diupdate, aktifkan baris di bawah:
-        // if ($error = $this->validateFreshSubmission($request, $authenticatedUser)) return $error;
+        // 🔐 Endpoint ini melewati cek zona, jadi hanya untuk user yang punya izin hari ini
+        if (!$this->canAttendAnywhereToday($authenticatedUser)) {
+            \Log::warning('Security Alert: non-anywhere user hit storeAnywhere', [
+                'user_id' => $authenticatedUser->id,
+                'ip_address' => $request->ip(),
+            ]);
+
+            return response()->json([
+                'message' => 'Anda tidak memiliki izin absen di luar kantor hari ini (tidak ada jadwal WFH atau pengajuan luar zona yang disetujui). Gunakan halaman absen biasa.',
+                'error_code' => 'ANYWHERE_NOT_ALLOWED',
+            ], 403);
+        }
+
+        // 🔐 Token sekali pakai tetap wajib; cek GPS dilewati
+        if ($error = $this->validateFreshSubmission($request, $authenticatedUser, true)) {
+            return $error;
+        }
 
         // ✅ Server yang menentukan check-in atau check-out (tidak bergantung input "type" dari browser)
         return $this->processAttendance($request, $authenticatedUser, $serverTime, 'anywhere');
