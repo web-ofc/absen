@@ -32,9 +32,7 @@
     if ($rtUser->role === 'admin') {
         $rtChannels[] = 'private-admin.attendance';
     }
-@endphp
-<script>
-    window.__HAADHIR_REALTIME__ = @json([
+    $rtConfig = [
         'enabled' => true,
         'appKey' => config('realtime.app_key'),
         'wsPath' => config('realtime.ws_path', '/ws'),
@@ -42,7 +40,10 @@
         'authEndpoint' => url('/broadcasting/auth'),
         'csrfToken' => csrf_token(),
         'channels' => $rtChannels,
-    ]);
+    ];
+@endphp
+<script>
+    window.__HAADHIR_REALTIME__ = @json($rtConfig);
 </script>
 <script src="{{ asset('assets/js/haadhir-realtime.js') }}?v=1"></script>
 @endif
