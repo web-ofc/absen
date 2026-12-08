@@ -25,6 +25,8 @@ Aturan ada di [../CLAUDE.md](../CLAUDE.md). Klaim lock sebelum edit, lepas setel
 
 | Tanggal | Hash | Ringkasan |
 |---|---|---|
+| 2026-12-08 | `79e8bfc` | Cuti additional di periode rollover, menu HR Aturan Cuti Additional (belum di-push) |
+| 2026-12-08 | `51b504b` | Fix sintaks `_scripts.blade.php` (semua halaman 500) (belum di-push) |
 | 2026-12-08 | `3d46957` | Realtime Soketi/Pusher, middleware `EmitRealtime`, `haadhir-realtime.js` |
 | 2026-12-08 | `86ff379` | API mobile v1: sakit, IPC, luar kantor, WFH, approval atasan, akun |
 | 2026-12-08 | `e30f52c` | API mobile v1 dasar, enrollment wajah, event broadcast, FCM, runbook |
@@ -34,3 +36,11 @@ Aturan ada di [../CLAUDE.md](../CLAUDE.md). Klaim lock sebelum edit, lepas setel
 
 - **2026-12-08 · Bang Klod:** papan ini dibuat dari git log dan folder `docs/`. Isi kode belum diaudit; tolong Bang Aji
   koreksi kalau ada yang keliru atau sedang dikerjakan tapi belum tercatat.
+
+- **2026-12-08 · Bang Klod (cuti):** aturan ada di tabel `aturan_cuti_tambahans`; additional periode T terbuka 1 Januari T+1.
+  API mobile: `bonus_masa_kerja` = jatah milik periode itu, `additional_cuti` = yang sudah terbuka. Aplikasi mobile belum dicek.
+- **Sebelum `migrate` di staging/produksi:** di dump, tabel `migrations` tidak punya primary key/AUTO_INCREMENT. Cek dengan
+  `SHOW CREATE TABLE migrations`, perbaiki, lalu tandai migration lama (runbook juga belum memuat `schedule_overrides` dan
+  `karyawans_without_users`).
+- **Belum dibereskan:** di MySQL lokal, `v_daily_attendance_log` hasil import dump error `Illegal mix of collations` pada
+  koneksi `utf8mb4_unicode_ci` (dashboard karyawan 500). Cek di staging.
