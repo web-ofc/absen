@@ -7,6 +7,7 @@ use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\AttendanceInpuByAdminController;
 use App\Http\Controllers\AttendanceUserController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\AturanCutiTambahanController;
 use App\Http\Controllers\BalanceCutiController;
 use App\Http\Controllers\CalonKaryawanController;
 use App\Http\Controllers\CompanyController;
@@ -345,6 +346,10 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
     Route::get('periodecutis/data', [PeriodeCutiController::class, 'getData'])->name('periodecutis.data');
     Route::get('manage-periodecutis/get-next-periode', [PeriodeCutiController::class, 'getNextPeriode'])->name('periodecutis.next');
     Route::resource('/manage-periodecutis', PeriodeCutiController::class);
+
+    Route::resource('/aturan-cuti-tambahan', AturanCutiTambahanController::class)
+        ->only(['index', 'store', 'update', 'destroy'])
+        ->parameters(['aturan-cuti-tambahan' => 'aturan']);
 
    
     Route::resource('/manage-kontrak', KontrakKaryawanController::class);

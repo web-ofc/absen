@@ -52,14 +52,7 @@ class SaldoCutiExport implements FromCollection, WithHeadings
         $fmt = fn ($val) => rtrim(rtrim(number_format((float) $val, 1, '.', ''), '0'), '.');
 
         foreach ($data as $row) {
-            $bonus = (float) ($row->bonus_masa_kerja ?? 0);
-            if ($bonus >= 2) {
-                $masaKerja = '10+ Tahun';
-            } elseif ($bonus >= 1) {
-                $masaKerja = '5+ Tahun';
-            } else {
-                $masaKerja = '< 5 Tahun';
-            }
+            $masaKerja = (int) $row->masa_kerja_tahun . ' Tahun';
 
             $statusPeriodeLabel = match ($row->status_periode) {
                 'aktif' => 'Aktif',

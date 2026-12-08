@@ -284,7 +284,7 @@
                                 <div class="fs-8 text-muted mt-2">
                                     Aktif mulai 1 Jan {{ now('Asia/Jakarta')->year + 1 }}
                                     @if(!empty($card['bonus_upcoming']) && $card['bonus_upcoming'] > 0)
-                                        <span style="color: #059669; font-weight: 600;">(&plus;{{ $fmtHari($card['bonus_upcoming']) }} hr additional)</span>
+                                        <span style="color: #059669; font-weight: 600;">(&plus;{{ $fmtHari($card['bonus_upcoming']) }} hr additional masuk ke periode sebelumnya)</span>
                                     @endif
                                 </div>
                             @endif

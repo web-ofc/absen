@@ -959,6 +959,17 @@
                         </div>
                         @endcan
 
+                        @if(Auth::user()->role === 'admin')
+                        <div class="menu-item">
+                            <a class="menu-link {{ request()->routeIs('aturan-cuti-tambahan.*') ? 'active' : '' }}" href="{{ route('aturan-cuti-tambahan.index') }}">
+                                <span class="menu-icon">
+                                    <i class="ki-outline ki-setting-2 fs-2"></i>
+                                </span>
+                                <span class="menu-title">Aturan Cuti Additional</span>
+                            </a>
+                        </div>
+                        @endif
+
                         @can('manage-saldocuti')
                         <div class="menu-item">
                             <a class="menu-link" href="{{ route('manage-saldocuti.index') }}">

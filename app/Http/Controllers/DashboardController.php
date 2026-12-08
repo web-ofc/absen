@@ -608,7 +608,7 @@ class DashboardController extends Controller
                 'value' => 0.0,
                 'jatah_berjalan' => 0.0,
                 'additional' => 0.0,
-                'bonus_upcoming' => $saldoUpcoming ? (float) ($saldoUpcoming->bonus_masa_kerja ?? 0) : 0.0,
+                'bonus_upcoming' => $saldoAktif ? (float) ($saldoAktif->bonus_masa_kerja ?? 0) : 0.0,
                 'badge' => $periodeUpcoming
                     ? 'Periode ' . $periodeUpcoming->periode_tahun . ' (Belum Aktif)'
                     : 'Periode ' . ($now->year + 1) . ' - ' . ($now->year + 2) . ' (Belum Aktif)',

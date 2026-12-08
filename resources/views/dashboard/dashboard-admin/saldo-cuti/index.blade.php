@@ -134,7 +134,7 @@
                                     <th class="min-w-105px text-end" data-bs-toggle="tooltip" title="Akumulasi jatah reguler yang sudah bisa dipakai s/d bulan ini (maks 12)">
                                         Jatah s/d Bln Ini
                                     </th>
-                                    <th class="min-w-95px text-end" data-bs-toggle="tooltip" title="Bonus additional masa kerja (+1 untuk 5+ thn, +2 untuk 10+ thn, aktif mulai 1 Januari)">
+                                    <th class="min-w-95px text-end" data-bs-toggle="tooltip" title="Additional masa kerja sesuai Aturan Cuti Additional, terbuka 1 Januari saat periode memasuki rollover">
                                         Additional
                                     </th>
                                     <th class="min-w-90px text-end" data-bs-toggle="tooltip" title="Total cuti approved yang memotong saldo pada periode ini">
@@ -184,7 +184,7 @@
         const columns = [
             {data: 'DT_RowIndex', name: 'DT_RowIndex', orderable: false, searchable: false},
             {data: 'nama_karyawan', name: 'karyawan.nama_lengkap'},
-            {data: 'masa_kerja', name: 'bonus_masa_kerja', className: 'text-center'},
+            {data: 'masa_kerja', name: 'masa_kerja_tahun', className: 'text-center'},
             {data: 'periode', name: 'periode_tahun'},
             {data: 'jatah_tahunan_fmt', name: 'jatah_tahunan', className: 'text-end'},
             {data: 'jatah_berjalan_fmt', name: 'jatah_berjalan', className: 'text-end'},

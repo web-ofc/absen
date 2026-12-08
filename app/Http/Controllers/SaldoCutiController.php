@@ -105,14 +105,9 @@ class SaldoCutiController extends Controller
                     . '</div>';
             })
             ->addColumn('masa_kerja', function ($row) {
-                $bonus = (float) ($row->bonus_masa_kerja ?? 0);
-                if ($bonus >= 2) {
-                    return '<span class="badge badge-light-primary fw-bold">10+ Thn</span>';
-                }
-                if ($bonus >= 1) {
-                    return '<span class="badge badge-light-success fw-bold">5+ Thn</span>';
-                }
-                return '<span class="badge badge-light-secondary">&lt; 5 Thn</span>';
+                $color = (float) ($row->bonus_masa_kerja ?? 0) > 0 ? 'success' : 'secondary';
+
+                return '<span class="badge badge-light-' . $color . ' fw-bold">' . (int) $row->masa_kerja_tahun . ' Thn</span>';
             })
             ->addColumn('periode', function ($row) {
                 $label = e($row->periode_tahun ?? ($row->periodeCuti->periode_tahun ?? '-'));
@@ -138,8 +133,10 @@ class SaldoCutiController extends Controller
                 if ($add > 0) {
                     return '<span class="badge badge-light-success fw-bold">+' . $fmt($add) . '</span>';
                 }
-                if ($row->status_periode === 'belum_aktif' && $bonus > 0) {
-                    return '<span class="text-muted fs-8" title="Akan aktif +' . $fmt($bonus) . ' mulai 1 Januari">0 (+' . $fmt($bonus) . ')</span>';
+                if ($bonus > 0) {
+                    $bukaPada = '1 Januari ' . ((int) $row->periode_tahun + 1);
+
+                    return '<span class="text-muted fs-8" title="Terbuka +' . $fmt($bonus) . ' mulai ' . $bukaPada . '">0 (+' . $fmt($bonus) . ')</span>';
                 }
                 return '<span class="text-muted">0</span>';
             })
