@@ -18,10 +18,13 @@ class EmitRealtime
 {
     public function handle(Request $request, Closure $next): Response
     {
+        // Dicari sebelum request diproses supaya data yang dihapus masih ketemu
+        $owners = $this->ownerKaryawanIds($request);
+
         $response = $next($request);
 
         try {
-            $this->maybeEmit($request, $response);
+            $this->maybeEmit($request, $response, $owners);
         } catch (\Throwable $e) {
             // Jangan pernah menggagalkan request utama jika Soketi/queue sedang bermasalah.
             Log::warning('EmitRealtime skipped due to error', [
@@ -33,7 +36,7 @@ class EmitRealtime
         return $response;
     }
 
-    private function maybeEmit(Request $request, Response $response): void
+    private function maybeEmit(Request $request, Response $response, array $owners): void
     {
         if (!config('realtime.enabled', false)) {
             return;
@@ -77,6 +80,11 @@ class EmitRealtime
         $targets = $matched['targets'] ?? [];
         $channelDefs = $this->resolveChannels($targets, $user);
 
+        $channelDefs = array_values(array_unique(
+            array_merge($channelDefs, $this->ownerChannels($owners)),
+            SORT_REGULAR
+        ));
+
         if (empty($channelDefs)) {
             return;
         }
@@ -91,6 +99,66 @@ class EmitRealtime
                 'path' => $path,
             ]
         ));
+    }
+
+    /**
+     * Karyawan pemilik data yang sedang diubah (mis. pengaju cuti yang di-approve).
+     *
+     * @return array<int, int>
+     */
+    private function ownerKaryawanIds(Request $request): array
+    {
+        if (!config('realtime.enabled', false) || $request->isMethod('GET') || $request->isMethod('HEAD')) {
+            return [];
+        }
+
+        try {
+            $ids = [];
+            $input = $request->input('karyawan_id');
+            if (is_numeric($input)) {
+                $ids[] = (int) $input;
+            }
+
+            $table = config('realtime.owner_tables', [])[$request->segment(1)] ?? null;
+            if ($table) {
+                $recordId = collect($request->segments())->first(fn ($s) => ctype_digit($s));
+                if ($recordId) {
+                    $ids[] = (int) DB::table($table)->where('id', $recordId)->value('karyawan_id');
+                }
+                if ($table === 'pengajuan_cutis' && $request->filled('referensi_id')) {
+                    $ids[] = (int) DB::table($table)
+                        ->where('referensi_id', $request->input('referensi_id'))
+                        ->value('karyawan_id');
+                }
+            }
+
+            return array_values(array_unique(array_filter($ids)));
+        } catch (\Throwable $e) {
+            Log::warning('EmitRealtime owner lookup failed', ['error' => $e->getMessage()]);
+
+            return [];
+        }
+    }
+
+    /**
+     * @param  array<int, int>  $karyawanIds
+     * @return array<int, array{type: string, name: string}>
+     */
+    private function ownerChannels(array $karyawanIds): array
+    {
+        if (!$karyawanIds) {
+            return [];
+        }
+
+        $channels = [];
+        foreach (DB::table('users')->whereIn('karyawan_id', $karyawanIds)->pluck('id') as $userId) {
+            $channels[] = ['type' => 'private', 'name' => 'user.' . $userId];
+        }
+        foreach (DB::table('karyawans')->whereIn('id', $karyawanIds)->whereNotNull('atasan_id')->pluck('atasan_id') as $atasanId) {
+            $channels[] = ['type' => 'private', 'name' => 'atasan.' . $atasanId];
+        }
+
+        return $channels;
     }
 
     /**

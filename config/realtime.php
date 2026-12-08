@@ -32,6 +32,15 @@ return [
         'register',
         'sanctum/*',
         'attendance/token',
+        // POST yang hanya membaca data tabel: kalau ikut mengirim sinyal, tabel refresh terus-menerus
+        'apimypayroll',
+        '*datatables*',
+        '',
+        'api/payrolls/clear-cache',
+        'api/v1/mobile/attendance/token',
+        'api/v1/mobile/devices/*',
+        'api/v1/mobile/notifications*',
+        'api/v1/mobile/profile/password',
         '*/export*',
     ],
 
@@ -45,6 +54,18 @@ return [
     | - 'admin'  : private-admin.attendance (dashboard HR/Admin)
     | - 'global' : public-haadhir.announcements (pengumuman untuk semua user)
     */
+    // Segmen URL pertama => tabel pengajuan, supaya pemilik data ikut menerima sinyal
+    'owner_tables' => [
+        'manage-pengajuancuti' => 'pengajuan_cutis',
+        'approval-cuti' => 'pengajuan_cutis',
+        'manage-pengajuansakit' => 'pengajuan_sakits',
+        'terima-fisik-sakits' => 'pengajuan_sakits',
+        'manage-izinpulcep' => 'izin_pulang_cepats',
+        'manage-outsidezones' => 'outside_zones',
+        'manage-pengajuanwfh' => 'pengajuan_work_from_homes',
+        'manage-plannerwfh' => 'pengajuan_work_from_home_planners',
+    ],
+
     'routes' => [
         // URL web yang sebenarnya (lihat routes/web.php)
         'store-anywhere' => [
@@ -202,6 +223,12 @@ return [
         '*announcement*' => [
             'domain' => 'announcement',
             'targets' => ['admin', 'global'],
+        ],
+
+        // Sisanya (master data dll). Harus paling bawah: pola pertama yang cocok dipakai.
+        '*' => [
+            'domain' => 'data',
+            'targets' => ['user', 'atasan', 'admin'],
         ],
     ],
 ];
