@@ -31,6 +31,8 @@ return [
         'logout',
         'register',
         'sanctum/*',
+        'attendance/token',
+        '*/export*',
     ],
 
     /*
@@ -44,6 +46,80 @@ return [
     | - 'global' : public-haadhir.announcements (pengumuman untuk semua user)
     */
     'routes' => [
+        // URL web yang sebenarnya (lihat routes/web.php)
+        'store-anywhere' => [
+            'domain' => 'attendance',
+            'targets' => ['user', 'atasan', 'admin'],
+        ],
+        'manage-attendanceadmin*' => [
+            'domain' => 'attendance',
+            'targets' => ['user', 'atasan', 'admin'],
+        ],
+        'manage-lupacheckout*' => [
+            'domain' => 'attendance',
+            'targets' => ['user', 'atasan', 'admin'],
+        ],
+        'manage-dailylog*' => [
+            'domain' => 'attendance',
+            'targets' => ['user', 'atasan', 'admin'],
+        ],
+        'manage-pengajuancuti*' => [
+            'domain' => 'leave',
+            'targets' => ['user', 'atasan', 'admin'],
+        ],
+        'approval-cuti*' => [
+            'domain' => 'leave',
+            'targets' => ['user', 'atasan', 'admin'],
+        ],
+        'absensicutisetengahhari*' => [
+            'domain' => 'leave',
+            'targets' => ['user', 'atasan', 'admin'],
+        ],
+        'manage-saldocuti*' => [
+            'domain' => 'leave',
+            'targets' => ['user', 'atasan', 'admin'],
+        ],
+        'manage-balancecuti*' => [
+            'domain' => 'leave',
+            'targets' => ['user', 'atasan', 'admin'],
+        ],
+        'balancecuti/*' => [
+            'domain' => 'leave',
+            'targets' => ['user', 'atasan', 'admin'],
+        ],
+        'manage-pengajuansakit*' => [
+            'domain' => 'sick_leave',
+            'targets' => ['user', 'atasan', 'admin'],
+        ],
+        'terima-fisik-sakits*' => [
+            'domain' => 'sick_leave',
+            'targets' => ['user', 'atasan', 'admin'],
+        ],
+        'manage-izinpulcep*' => [
+            'domain' => 'early_leave',
+            'targets' => ['user', 'atasan', 'admin'],
+        ],
+        'absenizinpulcep*' => [
+            'domain' => 'early_leave',
+            'targets' => ['user', 'atasan', 'admin'],
+        ],
+        'manage-outsidezones*' => [
+            'domain' => 'outside_zone',
+            'targets' => ['user', 'atasan', 'admin'],
+        ],
+        'manage-pengajuanwfh*' => [
+            'domain' => 'wfh',
+            'targets' => ['user', 'atasan', 'admin'],
+        ],
+        'manage-plannerwfh*' => [
+            'domain' => 'wfh',
+            'targets' => ['user', 'atasan', 'admin'],
+        ],
+        'createwfh*' => [
+            'domain' => 'wfh',
+            'targets' => ['user', 'atasan', 'admin'],
+        ],
+
         // Absensi (web & mobile)
         'api/v1/mobile/attendance*' => [
             'domain' => 'attendance',
