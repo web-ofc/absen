@@ -9,12 +9,70 @@ use App\Http\Controllers\Api\KaryawanPtkpHistoryApiController;
 use App\Http\Controllers\Api\KaryawansWithoutUserController;
 use App\Http\Controllers\Api\ListPtkpApiController;
 use App\Http\Controllers\Api\RangeBrutoApiController;
+use App\Http\Controllers\Api\V1\AttendanceApiController as MobileAttendanceController;
+use App\Http\Controllers\Api\V1\AuthController as MobileAuthController;
+use App\Http\Controllers\Api\V1\HomeController as MobileHomeController;
+use App\Http\Controllers\Api\V1\LeaveApiController as MobileLeaveController;
+use App\Http\Controllers\Api\V1\NotificationApiController as MobileNotificationController;
 use App\Http\Controllers\PayrollController;
 use App\Http\Controllers\PayrollViewController;
-use App\Models\Attendance;
-use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\Route;
+
+/*
+|--------------------------------------------------------------------------
+| MOBILE APP REST API v1 (Haadhir Karyawan — Flutter / Realtime)
+|--------------------------------------------------------------------------
+*/
+Route::prefix('v1')->group(function () {
+    Route::post('/auth/login', [MobileAuthController::class, 'login'])
+        ->middleware('throttle:mobile-login');
+
+    Route::middleware('auth:sanctum')->group(function () {
+        // WebSocket private channel auth untuk Mobile (Bearer token)
+        Route::post('/broadcasting/auth', function (Request $request) {
+            return Broadcast::auth($request);
+        });
+
+        // Auth & Device FCM
+        Route::get('/auth/me', [MobileAuthController::class, 'me']);
+        Route::post('/auth/logout', [MobileAuthController::class, 'logout']);
+
+        Route::prefix('mobile')->group(function () {
+            Route::post('/devices/fcm-token', [MobileAuthController::class, 'registerDevice']);
+
+            // Home & Daily Logs
+            Route::get('/home', [MobileHomeController::class, 'index']);
+            Route::get('/daily-logs', [MobileHomeController::class, 'dailyLogs']);
+
+            // Absensi & Dual Face Descriptor (TFLite Flutter)
+            Route::prefix('attendance')->group(function () {
+                Route::get('/config', [MobileAttendanceController::class, 'config']);
+                Route::post('/face-enrollment', [MobileAttendanceController::class, 'enrollFace']);
+                Route::post('/token', [MobileAttendanceController::class, 'issueToken']);
+                Route::post('/submit', [MobileAttendanceController::class, 'submit']);
+                Route::get('/history', [MobileAttendanceController::class, 'history']);
+            });
+
+            // Cuti (5-yr + Additional terpisah + Date-Only)
+            Route::prefix('leave')->group(function () {
+                Route::get('/balance', [MobileLeaveController::class, 'balance']);
+                Route::get('/types', [MobileLeaveController::class, 'types']);
+                Route::get('/requests', [MobileLeaveController::class, 'index']);
+                Route::post('/requests', [MobileLeaveController::class, 'store']);
+                Route::delete('/requests/{referensi}', [MobileLeaveController::class, 'destroy']);
+            });
+
+            // In-App Notification Center
+            Route::prefix('notifications')->group(function () {
+                Route::get('/', [MobileNotificationController::class, 'index']);
+                Route::post('/read-all', [MobileNotificationController::class, 'markAllRead']);
+                Route::post('/{id}/read', [MobileNotificationController::class, 'markRead']);
+            });
+        });
+    });
+});
 /*
 |--------------------------------------------------------------------------
 | API Routes untuk Aplikasi GAJI & Internal Integrations

@@ -1,0 +1,459 @@
+<?php
+
+namespace App\Services;
+
+use App\Events\AttendanceRecorded;
+use App\Models\Attendance;
+use App\Models\Geozone;
+use App\Models\User;
+use Carbon\Carbon;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+
+/**
+ * Service absensi khusus Mobile App (Flutter TFLite Dual Descriptor + Geozone + Realtime Broadcast).
+ * Menjaga aturan bisnis identik dengan AttendanceController web (shift window, early/late,
+ * required hours, missed checkout grace, Haversine geozone, single-use 60s token).
+ */
+class AttendanceMobileService
+{
+    private const TZ = 'Asia/Jakarta';
+    private const TOKEN_TTL_SECONDS = 60;
+    private const MAX_GPS_ACCURACY_METERS = 300;
+    private const CHECKIN_OPEN_BEFORE_MINUTES = 120;
+    private const CHECKIN_FALLBACK_SHIFT_HOURS = 9;
+    private const MISSED_CHECKOUT_GRACE_HOURS = 6;
+
+    public function getConfig(User $user): array
+    {
+        $now = Carbon::now(self::TZ);
+        $user->loadMissing('workSchedule');
+        $state = $this->attendanceState($user, $now);
+
+        $geozones = $user->can_attend_anywhere
+            ? Geozone::where('is_active', true)->get(['id', 'name', 'latitude', 'longitude', 'radius'])
+            : $user->geozones()->where('is_active', true)->get(['geozones.id', 'geozones.name', 'geozones.latitude', 'geozones.longitude', 'geozones.radius']);
+
+        return [
+            'server_time' => $now->toIso8601String(),
+            'can_attend_anywhere' => (bool) $user->can_attend_anywhere,
+            'can_anytime' => (bool) $user->can_anytime,
+            'max_gps_accuracy_meters' => self::MAX_GPS_ACCURACY_METERS,
+            'has_mobile_face_descriptor' => !empty($user->face_descriptor_mobile),
+            'face_descriptor_mobile' => $user->face_descriptor_mobile ? json_decode($user->face_descriptor_mobile, true) : null,
+            'geozones' => $geozones,
+            'next_action' => $state['next_action'],
+            'missed_date' => $state['missed_date'],
+            'checkin_windows' => $this->checkinWindows($user, $now),
+        ];
+    }
+
+    public function issueToken(User $user): array
+    {
+        $token = Str::random(40);
+        Cache::put(
+            $this->tokenKey($user->id),
+            $token,
+            now()->addSeconds(self::TOKEN_TTL_SECONDS)
+        );
+
+        return [
+            'token' => $token,
+            'expires_in' => self::TOKEN_TTL_SECONDS,
+        ];
+    }
+
+    public function submit(User $user, array $input, ?UploadedFile $photoFile = null): array
+    {
+        $now = Carbon::now(self::TZ);
+        $user->loadMissing('workSchedule');
+
+        // 1. Validasi token sekali pakai (60 detik)
+        $cachedToken = Cache::pull($this->tokenKey($user->id));
+        if (!$cachedToken || !hash_equals($cachedToken, (string) ($input['attendance_token'] ?? ''))) {
+            return $this->fail(422, 'TOKEN_EXPIRED', 'Sesi verifikasi wajah sudah kedaluwarsa. Silakan scan wajah ulang.');
+        }
+
+        // 2. Validasi GPS & Geozone (kecuali can_attend_anywhere atau approved outside_zone hari ini)
+        $hasApprovedOutside = $user->hasOutsideZonecheduleToday();
+        $skipGeozone = (bool) $user->can_attend_anywhere || $hasApprovedOutside;
+        $lat = isset($input['latitude']) && is_numeric($input['latitude']) ? (float) $input['latitude'] : null;
+        $lng = isset($input['longitude']) && is_numeric($input['longitude']) ? (float) $input['longitude'] : null;
+        $accuracy = isset($input['accuracy']) && is_numeric($input['accuracy']) ? (float) $input['accuracy'] : INF;
+
+        if (!$skipGeozone) {
+            if ($lat === null || $lng === null) {
+                return $this->fail(422, 'GPS_REQUIRED', 'Lokasi GPS wajib diaktifkan untuk absen.');
+            }
+            if ($accuracy > self::MAX_GPS_ACCURACY_METERS) {
+                return $this->fail(422, 'GPS_INACCURATE', 'Akurasi GPS terlalu rendah (±' . round($accuracy) . ' m, batas ' . self::MAX_GPS_ACCURACY_METERS . ' m).');
+            }
+
+            $geozones = $user->geozones()->where('is_active', true)->get();
+            if ($geozones->isEmpty()) {
+                return $this->fail(400, 'NO_GEOZONES', 'Zona absen belum diatur untuk akun Anda. Hubungi HR.');
+            }
+
+            $inZone = false;
+            foreach ($geozones as $zone) {
+                if ($this->haversine($lat, $lng, (float) $zone->latitude, (float) $zone->longitude) <= (float) $zone->radius) {
+                    $inZone = true;
+                    break;
+                }
+            }
+            if (!$inZone) {
+                return $this->fail(422, 'OUTSIDE_GEOZONE', 'Anda berada di luar area absen yang diizinkan.');
+            }
+        }
+
+        if (!$photoFile && empty($input['photo'])) {
+            return $this->fail(422, 'PHOTO_REQUIRED', 'Foto absen wajib disertakan.');
+        }
+
+        $last = Attendance::where('user_id', $user->id)->latest('time_in')->first();
+        if ($last && !$last->time_out) {
+            return $this->doCheckOut($user, $last, $now, $lat, $lng, $photoFile, $input['photo'] ?? null);
+        }
+
+        return $this->doCheckIn($user, $now, $lat, $lng, $photoFile, $input['photo'] ?? null);
+    }
+
+    private function doCheckIn(User $user, Carbon $now, ?float $lat, ?float $lng, ?UploadedFile $photoFile, ?string $base64): array
+    {
+        $checkIn = $this->resolveCheckIn($user, $now);
+        if (!$checkIn['allowed']) {
+            return $this->fail(422, $checkIn['error_code'], $checkIn['message'], [
+                'window_open' => $checkIn['window_open'],
+                'window_close' => $checkIn['window_close'],
+                'next_action' => 'in',
+            ]);
+        }
+
+        $actualTimeIn = $checkIn['time_in'];
+        $alreadyToday = Attendance::where('user_id', $user->id)
+            ->whereBetween('time_in', [$actualTimeIn->copy()->startOfDay(), $actualTimeIn->copy()->endOfDay()])
+            ->exists();
+
+        if ($alreadyToday) {
+            return $this->fail(422, 'ALREADY_CHECKED_IN', 'Anda sudah check-in dan check-out hari ini.', ['next_action' => 'done']);
+        }
+
+        $photoPath = $this->storePhoto($photoFile, $base64, 'attendance/in');
+        $attendance = Attendance::create([
+            'user_id' => $user->id,
+            'time_in' => $actualTimeIn,
+            'photo_in' => $photoPath,
+            'check_in_lat' => $lat,
+            'check_in_lng' => $lng,
+        ]);
+
+        UserContextCacheService::forgetForUser($user->id);
+        $this->dispatchRealtime($user, 'in', $attendance, $checkIn['status'], $checkIn['minutes_late']);
+
+        return [
+            'http_status' => 200,
+            'success' => true,
+            'message' => 'Berhasil check-in!',
+            'data' => [
+                'action' => 'in',
+                'status' => $checkIn['status'],
+                'minutes_late' => $checkIn['minutes_late'],
+                'recorded_time' => $actualTimeIn->format('H:i'),
+                'next_action' => 'out',
+                'attendance_id' => $attendance->id,
+            ],
+        ];
+    }
+
+    private function doCheckOut(User $user, Attendance $attendance, Carbon $now, ?float $lat, ?float $lng, ?UploadedFile $photoFile, ?string $base64): array
+    {
+        $timeIn = Carbon::parse($attendance->time_in, self::TZ);
+        $expected = $this->expectedCheckout($user, $timeIn);
+        $missed = $now->gt($expected->copy()->addHours(self::MISSED_CHECKOUT_GRACE_HOURS));
+
+        $requiredHours = $this->requiredHours($user);
+        $workedHours = $timeIn->floatDiffInHours($now, false);
+
+        if (!$missed && $workedHours < ($requiredHours - 0.01)) {
+            $earliest = $timeIn->copy()->addMinutes((int) round($requiredHours * 60));
+            return $this->fail(422, 'CHECKOUT_TOO_EARLY', 'Anda baru bekerja ' . number_format(max(0, $workedHours), 1) . ' jam. Check-out mulai pukul ' . $earliest->format('H:i') . '.', [
+                'worked_hours' => round(max(0, $workedHours), 2),
+                'required_hours' => $requiredHours,
+                'earliest_checkout' => $earliest->format('H:i'),
+                'next_action' => 'out',
+            ]);
+        }
+
+        $photoPath = $this->storePhoto($photoFile, $base64, 'attendance/out');
+
+        DB::transaction(function () use ($attendance, $now, $photoPath, $lat, $lng, $missed) {
+            $data = [
+                'time_out' => $now,
+                'photo_out' => $photoPath,
+                'check_out_lat' => $lat,
+                'check_out_lng' => $lng,
+            ];
+
+            if ($this->hasMissedCheckoutColumns()) {
+                $data['forgot_checkout'] = $missed;
+                $data['checkout_scanned_at'] = $now;
+            }
+
+            $attendance->forceFill($data)->save();
+        });
+
+        UserContextCacheService::forgetForUser($user->id);
+        $this->dispatchRealtime($user, $missed ? 'missed_out' : 'out', $attendance->fresh(), $missed ? 'missed_checkout' : 'checked_out', 0);
+
+        return [
+            'http_status' => 200,
+            'success' => true,
+            'message' => $missed ? 'Absen sebelumnya ditutup (lupa check-out). Silakan scan lagi untuk check-in hari ini.' : 'Berhasil check-out!',
+            'data' => [
+                'action' => $missed ? 'missed_out' : 'out',
+                'forgot_checkout' => $missed,
+                'recorded_time' => $now->format('H:i'),
+                'worked_hours' => round(max(0, $workedHours), 2),
+                'next_action' => $missed ? 'in' : 'done',
+                'attendance_id' => $attendance->id,
+            ],
+        ];
+    }
+
+    private function dispatchRealtime(User $user, string $action, Attendance $attendance, string $status, int $minutesLate): void
+    {
+        try {
+            $atasanId = $user->karyawan_id
+                ? DB::table('karyawans')->where('id', $user->karyawan_id)->value('atasan_id')
+                : null;
+
+            AttendanceRecorded::dispatch($user->id, $atasanId ? (int) $atasanId : null, [
+                'user_id' => $user->id,
+                'karyawan_id' => $user->karyawan_id,
+                'user_name' => $user->name,
+                'action' => $action,
+                'status' => $status,
+                'minutes_late' => $minutesLate,
+                'attendance_id' => $attendance->id,
+                'time_in' => $attendance->time_in ? Carbon::parse($attendance->time_in, self::TZ)->toIso8601String() : null,
+                'time_out' => $attendance->time_out ? Carbon::parse($attendance->time_out, self::TZ)->toIso8601String() : null,
+                'channel' => 'mobile',
+            ]);
+        } catch (\Throwable $e) {
+            Log::warning('Broadcast AttendanceRecorded failed', ['error' => $e->getMessage()]);
+        }
+    }
+
+    private function storePhoto(?UploadedFile $file, ?string $base64, string $folder): string
+    {
+        if ($file) {
+            return $file->store($folder, 'public');
+        }
+
+        $data = preg_replace('/^data:image\/\w+;base64,/', '', (string) $base64);
+        $data = str_replace(' ', '+', $data);
+        $path = $folder . '/' . Str::uuid() . '.jpg';
+        Storage::disk('public')->put($path, base64_decode($data));
+
+        return $path;
+    }
+
+    private function tokenKey(int $userId): string
+    {
+        return "attendance_mobile_token:{$userId}";
+    }
+
+    private function activeOverride(?int $workScheduleId, string $date): ?object
+    {
+        if (!$workScheduleId) {
+            return null;
+        }
+
+        return DB::table('schedule_overrides')
+            ->where('work_schedule_id', $workScheduleId)
+            ->where('start_date', '<=', $date)
+            ->where('end_date', '>=', $date)
+            ->where('is_active', true)
+            ->first();
+    }
+
+    private function shiftWindow(object $schedule, string $date): array
+    {
+        $override = $this->activeOverride((int) $schedule->id, $date);
+        $startTime = ($override && $override->override_start_time) ? $override->override_start_time : $schedule->start_time;
+        $endTime = ($override && $override->override_end_time) ? $override->override_end_time : $schedule->end_time;
+
+        $start = Carbon::parse($date . ' ' . $startTime, self::TZ);
+        if ($endTime) {
+            $end = Carbon::parse($date . ' ' . $endTime, self::TZ);
+            if (!empty($schedule->cross_midnight) && !empty($schedule->end_time_next_day) && $schedule->end_time_next_day > 0) {
+                $end->addDays((int) $schedule->end_time_next_day);
+            } elseif ($end->lte($start)) {
+                $end->addDay();
+            }
+        } else {
+            $end = $start->copy()->addHours(self::CHECKIN_FALLBACK_SHIFT_HOURS);
+        }
+
+        $openBefore = (int) ($schedule->checkin_open_before_minutes ?? self::CHECKIN_OPEN_BEFORE_MINUTES);
+
+        return [
+            'start' => $start,
+            'end' => $end,
+            'open' => $start->copy()->subMinutes($openBefore),
+            'close' => $end->copy(),
+        ];
+    }
+
+    private function resolveCheckIn(User $user, Carbon $now): array
+    {
+        $schedule = $user->workSchedule;
+        if (!$schedule || $user->can_anytime) {
+            return ['allowed' => true, 'time_in' => $now->copy(), 'status' => 'on_time', 'minutes_late' => 0];
+        }
+
+        $candidates = [$this->shiftWindow($schedule, $now->toDateString())];
+        if (!empty($schedule->cross_midnight)) {
+            $candidates[] = $this->shiftWindow($schedule, $now->copy()->subDay()->toDateString());
+        }
+
+        foreach ($candidates as $window) {
+            if (!$now->between($window['open'], $window['close'], true)) {
+                continue;
+            }
+            if ($now->lt($window['start'])) {
+                return ['allowed' => true, 'time_in' => $window['start']->copy(), 'status' => 'early', 'minutes_late' => 0];
+            }
+            $minutesLate = (int) floor(abs($window['start']->diffInSeconds($now)) / 60);
+            return [
+                'allowed' => true,
+                'time_in' => $now->copy(),
+                'status' => $minutesLate > 0 ? 'late' : 'on_time',
+                'minutes_late' => $minutesLate,
+            ];
+        }
+
+        $today = $candidates[0];
+        $tooEarly = $now->lt($today['open']);
+        return [
+            'allowed' => false,
+            'error_code' => $tooEarly ? 'CHECKIN_NOT_OPEN' : 'CHECKIN_CLOSED',
+            'window_open' => $today['open']->format('H:i'),
+            'window_close' => $today['close']->format('H:i'),
+            'message' => $tooEarly
+                ? 'Check-in belum dibuka. Bisa dilakukan mulai pukul ' . $today['open']->format('H:i') . '.'
+                : 'Waktu check-in hari ini sudah ditutup (pukul ' . $today['close']->format('H:i') . ').',
+        ];
+    }
+
+    private function checkinWindows(User $user, Carbon $now): ?array
+    {
+        $schedule = $user->workSchedule;
+        if (!$schedule || $user->can_anytime) {
+            return null;
+        }
+
+        $dates = [$now->toDateString()];
+        if (!empty($schedule->cross_midnight)) {
+            $dates[] = $now->copy()->subDay()->toDateString();
+        }
+
+        return array_map(function ($d) use ($schedule) {
+            $w = $this->shiftWindow($schedule, $d);
+            return [
+                'open' => $w['open']->toIso8601String(),
+                'start' => $w['start']->toIso8601String(),
+                'close' => $w['close']->toIso8601String(),
+            ];
+        }, $dates);
+    }
+
+    private function requiredHours(User $user): float
+    {
+        $h = (float) ($user->daily_work_hours ?: 9.0);
+        return $h > 0 ? $h : 9.0;
+    }
+
+    private function expectedCheckout(User $user, Carbon $timeIn): Carbon
+    {
+        $byHours = $timeIn->copy()->addMinutes((int) round($this->requiredHours($user) * 60));
+        $schedule = $user->workSchedule;
+        if (!$schedule || $user->can_anytime) {
+            return $byHours;
+        }
+
+        $dates = [$timeIn->toDateString()];
+        if (!empty($schedule->cross_midnight)) {
+            $dates[] = $timeIn->copy()->subDay()->toDateString();
+        }
+
+        $shiftEnd = null;
+        foreach ($dates as $d) {
+            $w = $this->shiftWindow($schedule, $d);
+            if ($timeIn->between($w['open'], $w['close'], true)) {
+                $shiftEnd = $w['end'];
+                break;
+            }
+        }
+        $shiftEnd = $shiftEnd ?? $this->shiftWindow($schedule, $timeIn->toDateString())['end'];
+
+        return $shiftEnd->gt($byHours) ? $shiftEnd->copy() : $byHours;
+    }
+
+    private function attendanceState(User $user, Carbon $now): array
+    {
+        $last = Attendance::where('user_id', $user->id)->latest('time_in')->first();
+        if ($last && !$last->time_out) {
+            $timeIn = Carbon::parse($last->time_in, self::TZ);
+            $expected = $this->expectedCheckout($user, $timeIn);
+            $missed = $now->gt($expected->copy()->addHours(self::MISSED_CHECKOUT_GRACE_HOURS));
+            return [
+                'next_action' => $missed ? 'missed_out' : 'out',
+                'missed_date' => $missed ? $timeIn->format('d/m/Y') : null,
+            ];
+        }
+
+        if ($last && $last->time_out && Carbon::parse($last->time_in, self::TZ)->isSameDay($now)) {
+            return ['next_action' => 'done', 'missed_date' => null];
+        }
+
+        return ['next_action' => 'in', 'missed_date' => null];
+    }
+
+    private function hasMissedCheckoutColumns(): bool
+    {
+        static $has = null;
+        if ($has === null) {
+            $table = (new Attendance())->getTable();
+            $has = Schema::hasColumn($table, 'forgot_checkout') && Schema::hasColumn($table, 'checkout_scanned_at');
+        }
+        return $has;
+    }
+
+    private function haversine(float $lat1, float $lon1, float $lat2, float $lon2): float
+    {
+        $earthRadius = 6371000.0;
+        $dLat = deg2rad($lat2 - $lat1);
+        $dLon = deg2rad($lon2 - $lon1);
+        $a = sin($dLat / 2) * sin($dLat / 2)
+            + cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * sin($dLon / 2) * sin($dLon / 2);
+
+        return $earthRadius * (2 * atan2(sqrt($a), sqrt(1 - $a)));
+    }
+
+    private function fail(int $status, string $errorCode, string $message, array $extra = []): array
+    {
+        return [
+            'http_status' => $status,
+            'success' => false,
+            'error_code' => $errorCode,
+            'message' => $message,
+            'data' => $extra,
+        ];
+    }
+}

@@ -33,7 +33,14 @@ return [
     'payroll' => [
         'url' => env('PAYROLL_API_URL'),
         'token' => env('PAYROLL_API_TOKEN'),
-        'timeout' => env('PAYROLL_API_TIMEOUT', 30),
+        'timeout' => env('PAYROLL_API_TIMEOUT', 12),
+    ],
+
+    'fcm' => [
+        'enabled' => env('FCM_ENABLED', false),
+        'project_id' => env('FCM_PROJECT_ID'),
+        'credentials_path' => env('FCM_CREDENTIALS_PATH'),
+        'server_key' => env('FCM_SERVER_KEY'),
     ],
 
     

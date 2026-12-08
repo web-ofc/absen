@@ -514,6 +514,7 @@ class AttendanceController extends Controller
             ]);
 
             \App\Services\UserContextCacheService::forgetForUser($user->id);
+            $this->broadcastAttendanceEvent($user, 'in', $attendance, $checkIn['status'], (int) $checkIn['minutes_late'], $channel ?: 'web');
 
             \Log::info('Successful check-in' . $suffix, [
                 'user_id' => $user->id,
@@ -617,6 +618,7 @@ class AttendanceController extends Controller
             DB::commit();
 
             \App\Services\UserContextCacheService::forgetForUser($user->id);
+            $this->broadcastAttendanceEvent($user, $missed ? 'missed_out' : 'out', $attendance, $missed ? 'missed_checkout' : 'checked_out', 0, $channel ?: 'web');
 
             \Log::info(($missed ? 'Missed check-out closed' : 'Successful check-out') . $suffix, [
                 'user_id' => $user->id,
@@ -1051,6 +1053,30 @@ class AttendanceController extends Controller
 
         // ✅ Server yang menentukan check-in atau check-out (tidak bergantung input "type" dari browser)
         return $this->processAttendance($request, $authenticatedUser, $serverTime, '');
+    }
+
+    private function broadcastAttendanceEvent(User $user, string $action, Attendance $attendance, string $status, int $minutesLate, string $channel): void
+    {
+        try {
+            $atasanId = $user->karyawan_id
+                ? DB::table('karyawans')->where('id', $user->karyawan_id)->value('atasan_id')
+                : null;
+
+            \App\Events\AttendanceRecorded::dispatch($user->id, $atasanId ? (int) $atasanId : null, [
+                'user_id' => $user->id,
+                'karyawan_id' => $user->karyawan_id,
+                'user_name' => $user->name,
+                'action' => $action,
+                'status' => $status,
+                'minutes_late' => $minutesLate,
+                'attendance_id' => $attendance->id,
+                'time_in' => $attendance->time_in ? Carbon::parse($attendance->time_in, 'Asia/Jakarta')->toIso8601String() : null,
+                'time_out' => $attendance->time_out ? Carbon::parse($attendance->time_out, 'Asia/Jakarta')->toIso8601String() : null,
+                'channel' => $channel,
+            ]);
+        } catch (\Throwable $e) {
+            \Log::warning('Broadcast AttendanceRecorded failed', ['error' => $e->getMessage()]);
+        }
     }
 
     /**
