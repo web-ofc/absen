@@ -45,7 +45,7 @@
 <script>
     window.__HAADHIR_REALTIME__ = @json($rtConfig);
 </script>
-<script src="{{ asset('assets/js/haadhir-realtime.js') }}?v=2"></script>
+<script src="{{ asset('assets/js/haadhir-realtime.js') }}?v=3"></script>
 @endif
 @endauth
 @stack('scripts')

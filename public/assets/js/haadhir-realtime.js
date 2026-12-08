@@ -177,9 +177,42 @@
                         if (next) patchRegion(live, next);
                     });
                     patchBadges(doc);
+                    patchBottomBar(doc);
                 })
                 .catch(function () {});
         }, 1200);
+    }
+
+    // Tombol bar bawah: angka di "Cuti"/"Menu" dan tanda di tombol Absen
+    function patchBottomBar(doc) {
+        var bar = document.getElementById('floating-bottom-nav');
+        var next = doc.getElementById('floating-bottom-nav');
+        if (!bar || !next) return;
+
+        var key = function (el) { return el.id || el.getAttribute('href') || ''; };
+        var items = {};
+        next.querySelectorAll('.fnav-item').forEach(function (el) { items[key(el)] = el; });
+        bar.querySelectorAll('.fnav-item').forEach(function (el) {
+            var twin = items[key(el)];
+            if (!twin) return;
+            var now = el.querySelector('.fnav-dot');
+            var later = twin.querySelector('.fnav-dot');
+            if (now && later) {
+                now.textContent = later.textContent;
+            } else if (now) {
+                now.remove();
+            } else if (later) {
+                var icon = el.querySelector('.fnav-ico');
+                el.insertBefore(document.importNode(later, true), icon ? icon.nextSibling : null);
+            }
+        });
+
+        var fab = bar.querySelector('.fnav-fab');
+        var nextFab = next.querySelector('.fnav-fab');
+        if (fab && nextFab) {
+            fab.setAttribute('href', nextFab.getAttribute('href'));
+            fab.innerHTML = nextFab.innerHTML;
+        }
     }
 
     window.HaadhirRefresh = refreshLiveParts;
