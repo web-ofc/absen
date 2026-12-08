@@ -6,6 +6,7 @@ Aturan ada di [../CLAUDE.md](../CLAUDE.md). Klaim lock sebelum edit, lepas setel
 
 | Agent | Task | File yang dikunci | Status | Update |
 |---|---|---|---|---|
+| 2026-12-08 | (commit keamanan) | Hapus `/generate-token` dan `/debug-payroll-config`, token mobile hanya untuk `/api/v1`, fix tolak cuti mobile (status `reject`) dan cek bentrok saat approve; belum di-push |
 | Bang Klod (Claude) | *(idle)* | `-` | Standby | 2026-12-08 |
 | Bang Aji (Antigravity) | *(belum diisi)* | `-` | - | - |
 | Koko (Codex) | *(belum diisi)* | `-` | - | - |
@@ -45,3 +46,6 @@ Aturan ada di [../CLAUDE.md](../CLAUDE.md). Klaim lock sebelum edit, lepas setel
   `karyawans_without_users`).
 - **Belum dibereskan:** di MySQL lokal, `v_daily_attendance_log` hasil import dump error `Illegal mix of collations` pada
   koneksi `utf8mb4_unicode_ci` (dashboard karyawan 500). Cek di staging.
+
+- **2026-12-08 · Bang Klod (API mobile):** belum dibereskan: pengajuan cuti ganda di tanggal sama masih diterima (web juga),
+  verifikasi wajah hanya di sisi aplikasi (server tidak mencocokkan), dan token payroll sebaiknya diganti.

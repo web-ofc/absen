@@ -78,7 +78,7 @@ class LeaveApiController extends Controller
             ->where('karyawan_id', $user->karyawan_id)
             ->orderByDesc('created_at');
 
-        if ($request->filled('status') && in_array($request->status, ['pending', 'approved', 'rejected'], true)) {
+        if ($request->filled('status') && in_array($request->status, ['pending', 'approved', 'reject'], true)) {
             $query->where('status', $request->status);
         }
 
@@ -171,6 +171,7 @@ class LeaveApiController extends Controller
             'alasan_cuti' => $validated['alasan_cuti'],
             'document' => $docPath,
             'status' => 'pending',
+            'created_by_id' => $user->id,
         ];
 
         try {

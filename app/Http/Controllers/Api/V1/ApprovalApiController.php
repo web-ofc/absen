@@ -102,7 +102,7 @@ class ApprovalApiController extends Controller
             ->where('atasan_id', $atasanId)
             ->orderByDesc('created_at');
 
-        if ($status !== 'all' && in_array($status, ['pending', 'approved', 'rejected'], true)) {
+        if ($status !== 'all' && in_array($status, ['pending', 'approved', 'reject'], true)) {
             $query->where('status', $status);
         }
 
@@ -177,7 +177,7 @@ class ApprovalApiController extends Controller
 
         $user = $request->user();
         $atasanId = (int) $user->karyawan_id;
-        $newStatus = $validated['action'] === 'approve' ? 'approved' : 'rejected';
+        $newStatus = $validated['action'] === 'approve' ? 'approved' : 'reject';
 
         $query = PengajuanCuti::where('status', 'pending');
         if ($user->role !== 'admin') {
@@ -195,15 +195,21 @@ class ApprovalApiController extends Controller
         }
 
         $first = $rows->first();
-        DB::transaction(function () use ($rows, $newStatus, $validated) {
-            $updateData = [
+
+        if ($newStatus === 'approved' && ($conflict = $this->leaveDateConflict($rows))) {
+            return response()->json([
+                'success' => false,
+                'message' => "Tidak dapat menyetujui pengajuan. Karyawan sudah memiliki log kehadiran pada tanggal: {$conflict}",
+            ], 422);
+        }
+
+        DB::transaction(function () use ($rows, $newStatus, $validated, $user) {
+            PengajuanCuti::whereIn('id', $rows->pluck('id'))->update([
                 'status' => $newStatus,
+                'note_approval' => $validated['catatan'] ?? null,
                 'approved_at' => now(),
-            ];
-            if (!empty($validated['catatan']) && \Illuminate\Support\Facades\Schema::hasColumn('pengajuan_cutis', 'catatan_approval')) {
-                $updateData['catatan_approval'] = $validated['catatan'];
-            }
-            PengajuanCuti::whereIn('id', $rows->pluck('id'))->update($updateData);
+                'updated_by_id' => $user->id,
+            ]);
         });
 
         UserContextCacheService::forgetForKaryawan((int) $first->karyawan_id);
@@ -493,5 +499,42 @@ class ApprovalApiController extends Controller
         } catch (\Throwable $e) {
             Log::warning('Notify employee failed', ['error' => $e->getMessage()]);
         }
+    }
+
+    /**
+     * Aturan sama dengan approval di web: tanggal cuti penuh tidak boleh sudah punya
+     * absen, sakit, WFH, atau cuti lain yang sudah disetujui.
+     */
+    private function leaveDateConflict($rows): ?string
+    {
+        $rows->loadMissing('cuti:id,is_half_day');
+        $dates = [];
+
+        foreach ($rows as $row) {
+            if (optional($row->cuti)->is_half_day == 1) {
+                continue;
+            }
+            for ($date = Carbon::parse($row->start_date)->startOfDay(); $date->lte(Carbon::parse($row->end_date)->startOfDay()); $date->addDay()) {
+                $dates[] = $date->format('Y-m-d');
+            }
+        }
+
+        if (!$dates) {
+            return null;
+        }
+
+        $logs = DB::table('v_daily_attendance_log')
+            ->where('karyawan_id', $rows->first()->karyawan_id)
+            ->whereIn('tanggal', array_unique($dates))
+            ->where(fn ($q) => $q->where('tipe_log', '!=', 'cuti')->orWhereNotIn('reference_id', $rows->pluck('id')->all()))
+            ->get(['tanggal', 'tipe_log']);
+
+        $labels = ['attendance' => 'Absen', 'cuti' => 'Cuti', 'sakit' => 'Sakit', 'wfh' => 'WFH'];
+
+        return $logs->groupBy('tanggal')
+            ->map(fn ($items, $tanggal) => Carbon::parse($tanggal)->format('d/m/Y')
+                . ' (' . $items->pluck('tipe_log')->unique()->map(fn ($t) => $labels[$t] ?? $t)->join(', ') . ')')
+            ->values()
+            ->join(', ') ?: null;
     }
 }
