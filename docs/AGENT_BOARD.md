@@ -25,8 +25,8 @@ Aturan ada di [../CLAUDE.md](../CLAUDE.md). Klaim lock sebelum edit, lepas setel
 
 | Tanggal | Hash | Ringkasan |
 |---|---|---|
-| 2026-12-08 | `79e8bfc` | Cuti additional di periode rollover, menu HR Aturan Cuti Additional (belum di-push) |
-| 2026-12-08 | `51b504b` | Fix sintaks `_scripts.blade.php` (semua halaman 500) (belum di-push) |
+| 2026-12-08 | `79e8bfc` | Cuti additional di periode rollover, menu HR Aturan Cuti Additional (sudah di-push) |
+| 2026-12-08 | `51b504b` | Fix sintaks `_scripts.blade.php` (semua halaman 500) (sudah di-push) |
 | 2026-12-08 | `3d46957` | Realtime Soketi/Pusher, middleware `EmitRealtime`, `haadhir-realtime.js` |
 | 2026-12-08 | `86ff379` | API mobile v1: sakit, IPC, luar kantor, WFH, approval atasan, akun |
 | 2026-12-08 | `e30f52c` | API mobile v1 dasar, enrollment wajah, event broadcast, FCM, runbook |
