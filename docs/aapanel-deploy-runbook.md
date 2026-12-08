@@ -104,12 +104,11 @@ Lalu di **aaPanel → Supervisor Manager → Add Daemon**:
 
 ---
 
-## 5. Daftar Endpoint Mobile REST API v1 (`/api/v1/*`)
-- `POST /api/v1/auth/login` (rate limit 10/menit, return Bearer token 30 hari + upsert `user_devices`)
-- `GET /api/v1/auth/me`, `POST /api/v1/auth/logout`, `POST /api/v1/broadcasting/auth`
-- `POST /api/v1/mobile/devices/fcm-token`
-- `GET /api/v1/mobile/home` (1-call Home Dashboard + Rekap + Sisa Cuti Reguler/Additional + Alert Minus + Badges)
-- `GET /api/v1/mobile/daily-logs`
-- `GET /api/v1/mobile/attendance/config`, `POST /api/v1/mobile/attendance/face-enrollment` (`face_descriptor_mobile` TFLite), `POST /api/v1/mobile/attendance/token`, `POST /api/v1/mobile/attendance/submit`, `GET /api/v1/mobile/attendance/history`
-- `GET /api/v1/mobile/leave/balance`, `GET /api/v1/mobile/leave/types`, `GET/POST /api/v1/mobile/leave/requests`, `DELETE /api/v1/mobile/leave/requests/{referensi}`
-- `GET /api/v1/mobile/notifications`, `POST /api/v1/mobile/notifications/read-all`, `POST /api/v1/mobile/notifications/{id}/read`
+## 5. Daftar Endpoint Mobile REST API v1 (`/api/v1/*`) — 43 Routes Lengkap
+- **Auth & Realtime:** `POST /api/v1/auth/login`, `GET /api/v1/auth/me`, `POST /api/v1/auth/logout`, `POST /api/v1/broadcasting/auth`, `POST /api/v1/mobile/devices/fcm-token`
+- **Home & Daily Log:** `GET /api/v1/mobile/home` (1-call Home + Rekap + Sisa Cuti Reguler/Additional + Alert Minus + Badges), `GET /api/v1/mobile/daily-logs`
+- **Absensi & Dual TFLite Face:** `GET .../attendance/config`, `POST .../attendance/face-enrollment`, `POST .../attendance/token`, `POST .../attendance/submit`, `GET .../attendance/history`
+- **Cuti Date-Only:** `GET .../leave/balance`, `GET .../leave/types`, `GET/POST .../leave/requests`, `DELETE .../leave/requests/{referensi}`
+- **Pengajuan Lainnya:** `GET/POST/DELETE .../sick-leaves`, `.../early-leaves`, `.../outside-zones`, `GET/POST .../wfh`
+- **Khusus Atasan:** `GET .../approvals/summary`, `GET/POST .../approvals/leave[/{referensi}/decision]`, `.../approvals/early-leaves[/{id}/decision]`, `.../approvals/outside-zones[/{id}/decision]`, `GET .../team/attendance`
+- **Akun & Notifikasi:** `GET .../profile`, `PUT .../profile/password`, `GET .../payrolls`, `GET .../payrolls/{id}`, `GET .../notifications`, `POST .../notifications/read-all`, `POST .../notifications/{id}/read`

@@ -9,11 +9,14 @@ use App\Http\Controllers\Api\KaryawanPtkpHistoryApiController;
 use App\Http\Controllers\Api\KaryawansWithoutUserController;
 use App\Http\Controllers\Api\ListPtkpApiController;
 use App\Http\Controllers\Api\RangeBrutoApiController;
+use App\Http\Controllers\Api\V1\AccountApiController as MobileAccountController;
+use App\Http\Controllers\Api\V1\ApprovalApiController as MobileApprovalController;
 use App\Http\Controllers\Api\V1\AttendanceApiController as MobileAttendanceController;
 use App\Http\Controllers\Api\V1\AuthController as MobileAuthController;
 use App\Http\Controllers\Api\V1\HomeController as MobileHomeController;
 use App\Http\Controllers\Api\V1\LeaveApiController as MobileLeaveController;
 use App\Http\Controllers\Api\V1\NotificationApiController as MobileNotificationController;
+use App\Http\Controllers\Api\V1\SubmissionApiController as MobileSubmissionController;
 use App\Http\Controllers\PayrollController;
 use App\Http\Controllers\PayrollViewController;
 use Illuminate\Http\Request;
@@ -70,6 +73,48 @@ Route::prefix('v1')->group(function () {
                 Route::post('/read-all', [MobileNotificationController::class, 'markAllRead']);
                 Route::post('/{id}/read', [MobileNotificationController::class, 'markRead']);
             });
+
+            // Pengajuan Lainnya: Sakit, IPC, Lokasi Luar Kantor, WFH
+            Route::prefix('sick-leaves')->group(function () {
+                Route::get('/', [MobileSubmissionController::class, 'listSickLeaves']);
+                Route::post('/', [MobileSubmissionController::class, 'storeSickLeave']);
+                Route::delete('/{id}', [MobileSubmissionController::class, 'destroySickLeave']);
+            });
+
+            Route::prefix('early-leaves')->group(function () {
+                Route::get('/', [MobileSubmissionController::class, 'listEarlyLeaves']);
+                Route::post('/', [MobileSubmissionController::class, 'storeEarlyLeave']);
+                Route::delete('/{id}', [MobileSubmissionController::class, 'destroyEarlyLeave']);
+            });
+
+            Route::prefix('outside-zones')->group(function () {
+                Route::get('/', [MobileSubmissionController::class, 'listOutsideZones']);
+                Route::post('/', [MobileSubmissionController::class, 'storeOutsideZone']);
+                Route::delete('/{id}', [MobileSubmissionController::class, 'destroyOutsideZone']);
+            });
+
+            Route::prefix('wfh')->group(function () {
+                Route::get('/', [MobileSubmissionController::class, 'listWfh']);
+                Route::post('/', [MobileSubmissionController::class, 'storeWfh']);
+            });
+
+            // Khusus Atasan: Approval Tim & Kehadiran Tim
+            Route::prefix('approvals')->group(function () {
+                Route::get('/summary', [MobileApprovalController::class, 'summary']);
+                Route::get('/leave', [MobileApprovalController::class, 'listLeaveApprovals']);
+                Route::post('/leave/{referensi}/decision', [MobileApprovalController::class, 'decideLeave']);
+                Route::get('/early-leaves', [MobileApprovalController::class, 'listEarlyLeaveApprovals']);
+                Route::post('/early-leaves/{id}/decision', [MobileApprovalController::class, 'decideEarlyLeave']);
+                Route::get('/outside-zones', [MobileApprovalController::class, 'listOutsideZoneApprovals']);
+                Route::post('/outside-zones/{id}/decision', [MobileApprovalController::class, 'decideOutsideZone']);
+            });
+            Route::get('/team/attendance', [MobileApprovalController::class, 'teamAttendance']);
+
+            // Akun: Profile, Ganti Password, Slip Gaji Saya
+            Route::get('/profile', [MobileAccountController::class, 'profile']);
+            Route::put('/profile/password', [MobileAccountController::class, 'updatePassword']);
+            Route::get('/payrolls', [MobileAccountController::class, 'payrolls']);
+            Route::get('/payrolls/{id}', [MobileAccountController::class, 'payrollDetail']);
         });
     });
 });
