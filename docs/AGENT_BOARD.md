@@ -26,6 +26,7 @@ Aturan ada di [../CLAUDE.md](../CLAUDE.md). Klaim lock sebelum edit, lepas setel
 
 | Tanggal | Hash | Ringkasan |
 |---|---|---|
+| 2026-12-08 | `507c44d` | Absen web kembali ke versi tombol (seperti produksi); belum di-push |
 | 2026-12-08 | `e848760` | Gabung fitur khusus server produksi ke repo (absen WFH/luar zona, calon karyawan, matriks, login); sudah di-push |
 | 2026-12-08 | `828062b` | Fix collation `v_daily_attendance_log` (dashboard 500), dites lokal; sudah di-push |
 | 2026-12-08 | `79e8bfc` | Cuti additional di periode rollover, menu HR Aturan Cuti Additional (sudah di-push) |
@@ -54,3 +55,6 @@ Aturan ada di [../CLAUDE.md](../CLAUDE.md). Klaim lock sebelum edit, lepas setel
 - **2026-12-08 · Bang Klod (server vs repo):** file lain yang beda di produksi adalah versi lama (hitungan cuti, popup
   proyeksi, blokir cuti saat jatah habis, penjaga wajah halaman absen) dan sengaja tidak dibawa. Perbandingan memakai arsip
   file dari server; file di luar arsip itu tidak diperiksa. Sebelum deploy, backup folder produksi.
+
+- **2026-12-08 · Bang Klod (absen):** keputusan Drong: absen web pakai tombol Check In / Check Out. Versi tanpa tombol
+  hanya percobaan, jangan dipasang lagi. API mobile belum disamakan (masih ada jendela check-in dan in/out otomatis).
