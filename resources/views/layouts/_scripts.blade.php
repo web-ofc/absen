@@ -18,4 +18,33 @@
 <script src="{{ asset('assets/js/custom/utilities/modals/users-search.js') }}"></script>
 <script src="{{ asset('assets/js/custom/mobile-nav.js') }}"></script>
 <script src="{{ asset('leaflet/leaflet.js') }}"></script>
+@auth
+@if(config('realtime.enabled') && config('realtime.app_key'))
+@php
+    $rtUser = auth()->user();
+    $rtChannels = [
+        'private-user.' . $rtUser->id,
+        'haadhir.announcements',
+    ];
+    if ($rtUser->karyawan_id) {
+        $rtChannels[] = 'private-atasan.' . $rtUser->karyawan_id;
+    }
+    if ($rtUser->role === 'admin') {
+        $rtChannels[] = 'private-admin.attendance';
+    }
+@endphp
+<script>
+    window.__HAADHIR_REALTIME__ = @json([
+        'enabled' => true,
+        'appKey' => config('realtime.app_key'),
+        'wsPath' => config('realtime.ws_path', '/ws'),
+        'wsUrl' => config('realtime.ws_url'),
+        'authEndpoint' => url('/broadcasting/auth'),
+        'csrfToken' => csrf_token(),
+        'channels' => $rtChannels,
+    ]);
+</script>
+<script src="{{ asset('assets/js/haadhir-realtime.js') }}?v=1"></script>
+@endif
+@endauth
 @stack('scripts')

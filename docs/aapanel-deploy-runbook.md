@@ -1,11 +1,11 @@
 # Runbook Deploy & Sinkronisasi aaPanel (`haadhir.id` — `krono-srv1`)
 
-Panduan aman memindahkan server produksi dari drop file manual ke **GitHub (`git pull`)**, menyinkronkan tabel `migrations` produksi tanpa crash, serta mengaktifkan **Redis + Queue Worker + Realtime WebSocket**.
+Panduan aman memindahkan server produksi dari drop file manual ke **GitHub (`git pull`)**, menyinkronkan tabel `migrations` produksi tanpa crash, serta mengaktifkan **Queue Worker (`database`) + Realtime WebSocket (Soketi via Podman + Nginx `/ws/`)**.
 
 ---
 
 ## 1. Perbaikan Cepat di aaPanel (Zero Downtime)
-1. **PHP Configuration (`App Store → PHP 8.1 → Configuration`):**
+1. **PHP Configuration (`App Store → PHP 8.1 / 8.3 → Configuration`):**
    - Ubah `memory_limit = 512` → `memory_limit = 512M` → Save & Restart PHP.
 2. **Production `.env` (`/www/wwwroot/haadhir.id/.env`):**
    ```env
@@ -14,9 +14,9 @@ Panduan aman memindahkan server produksi dari drop file manual ke **GitHub (`git
    ```
    Jalankan: `php artisan config:clear`
 3. **Install dari App Store aaPanel:**
-   - **Redis** + ekstensi PHP `redis`
-   - **Supervisor Manager**
-   - **PHP 8.3** *(wajib bila memakai Laravel Reverb; setelah siap, switch PHP site `haadhir.id` ke 8.3)*
+   - **Supervisor Manager** (untuk `queue:work database`)
+   - **Redis** + ekstensi PHP `redis` *(opsional untuk cache/session lebih cepat)*
+   - **PHP 8.3** *(opsional; Soketi + `pusher-php-server` sudah jalan mulus di PHP 8.1 maupun 8.3)*
 
 ---
 
@@ -71,6 +71,9 @@ git config --global --add safe.directory /www/wwwroot/haadhir.id
 git fetch origin main
 git reset --hard origin/main
 
+# Install dependency baru (termasuk pusher/pusher-php-server)
+composer install --no-dev --optimize-autoloader --no-interaction
+
 # Jalankan seluruh migration baru (cuti, indexes, face_descriptor_mobile, notifications, user_devices, jobs)
 php artisan migrate --force
 php artisan cuti:sync-periode
@@ -87,20 +90,89 @@ chown -R www:www storage bootstrap/cache
 
 ---
 
-## 4. Aktifkan Redis + Queue Worker (Supervisor)
-Setelah Redis & ekstensi `php-redis` aktif di aaPanel, ubah di `.env` produksi:
+## 4. Aktifkan Queue Worker (`database`) + Soketi WebSocket (Podman + systemd + Nginx)
+
+### 4A. Install & Jalankan Soketi via Podman + systemd (`127.0.0.1:6001`)
+```bash
+apt-get update && apt-get install -y podman
+podman pull quay.io/soketi/soketi:1.6-16-debian
+
+# Buat credential acak (simpan untuk .env Laravel juga!)
+SOKETI_KEY=$(openssl rand -hex 12)
+SOKETI_SECRET=$(openssl rand -hex 20)
+echo "PUSHER_APP_KEY=$SOKETI_KEY"
+echo "PUSHER_APP_SECRET=$SOKETI_SECRET"
+
+cat <<EOF > /etc/systemd/system/haadhir-soketi.service
+[Unit]
+Description=Haadhir Soketi WebSocket Server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Restart=always
+RestartSec=3
+ExecStartPre=-/usr/bin/podman rm -f haadhir-soketi
+ExecStart=/usr/bin/podman run --rm --name haadhir-soketi \
+  -p 127.0.0.1:6001:6001 \
+  -e SOKETI_DEFAULT_APP_ID=haadhir \
+  -e SOKETI_DEFAULT_APP_KEY=${SOKETI_KEY} \
+  -e SOKETI_DEFAULT_APP_SECRET=${SOKETI_SECRET} \
+  -e SOKETI_DEBUG=0 \
+  quay.io/soketi/soketi:1.6-16-debian
+ExecStop=/usr/bin/podman stop -t 10 haadhir-soketi
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+systemctl daemon-reload
+systemctl enable --now haadhir-soketi
+systemctl status haadhir-soketi --no-pager
+```
+
+### 4B. Nginx Reverse Proxy (`Website → haadhir.id → Config`)
+Tambahkan blok ini di dalam `server { ... }` domain `haadhir.id` (sebelum `location /`):
+```nginx
+location ^~ /ws/ {
+    proxy_pass http://127.0.0.1:6001/;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "Upgrade";
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_read_timeout 86400;
+    proxy_send_timeout 86400;
+}
+```
+
+### 4C. Update `.env` Produksi & Nyalakan Queue Worker (`database`)
+Tambahkan / sesuaikan di `/www/wwwroot/haadhir.id/.env`:
 ```env
 CACHE_DRIVER=redis
 SESSION_DRIVER=redis
-QUEUE_CONNECTION=redis
+QUEUE_CONNECTION=database
+
+BROADCAST_DRIVER=pusher
+REALTIME_ENABLED=true
+REALTIME_WS_PATH=/ws
+PUSHER_APP_ID=haadhir
+PUSHER_APP_KEY=<ISI_SOKETI_KEY>
+PUSHER_APP_SECRET=<ISI_SOKETI_SECRET>
+PUSHER_APP_CLUSTER=mt1
+PUSHER_HOST=127.0.0.1
+PUSHER_PORT=6001
+PUSHER_SCHEME=http
 ```
-Lalu di **aaPanel → Supervisor Manager → Add Daemon**:
+Lalu jalankan `php artisan config:cache` dan tambahkan daemon di **aaPanel → Supervisor Manager → Add Daemon**:
 - **Name:** `haadhir-queue`
 - **User:** `www`
 - **Run Dir:** `/www/wwwroot/haadhir.id`
-- **Command:** `/www/server/php/83/bin/php artisan queue:work redis --sleep=2 --tries=3 --max-time=3600`
+- **Command:** `/www/server/php/81/bin/php artisan queue:work database --sleep=2 --tries=3 --max-time=3600`
 
-*(Ganti `83` dengan `81` bila masih berjalan di PHP 8.1.)*
+*(Ganti `81` menjadi `83` bila site sudah dipindah ke PHP 8.3.)*
 
 ---
 
