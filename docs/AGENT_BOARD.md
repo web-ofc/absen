@@ -6,7 +6,7 @@ Aturan ada di [../CLAUDE.md](../CLAUDE.md). Klaim lock sebelum edit, lepas setel
 
 | Agent | Task | File yang dikunci | Status | Update |
 |---|---|---|---|---|
-| 2026-12-08 | (commit keamanan) | Hapus `/generate-token` dan `/debug-payroll-config`, token mobile hanya untuk `/api/v1`, fix tolak cuti mobile (status `reject`) dan cek bentrok saat approve; belum di-push |
+| 2026-12-08 | `38e2cd1` | Hapus `/generate-token` dan `/debug-payroll-config`, token mobile hanya untuk `/api/v1`, fix tolak cuti mobile (status `reject`) dan cek bentrok saat approve; sudah di-push |
 | Bang Klod (Claude) | *(idle)* | `-` | Standby | 2026-12-08 |
 | Bang Aji (Antigravity) | *(belum diisi)* | `-` | - | - |
 | Koko (Codex) | *(belum diisi)* | `-` | - | - |
