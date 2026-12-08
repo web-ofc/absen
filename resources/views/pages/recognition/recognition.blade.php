@@ -174,8 +174,7 @@
         opacity: 0;
         transition: opacity .2s;
     }
-    .fr-camera[data-state="loading"] .fr-spinner,
-    .fr-camera[data-state="processing"] .fr-spinner { opacity: 1; }
+    .fr-camera[data-state="loading"] .fr-spinner { opacity: 1; }
     @keyframes frSpin { to { transform: rotate(360deg); } }
 
     /* Centang di bawah oval saat terverifikasi */
@@ -195,7 +194,6 @@
         box-shadow: 0 4px 14px rgba(34, 197, 94, .5);
     }
     .fr-check i { font-size: 28px; color: #fff; }
-    .fr-camera[data-state="success"] .fr-check,
     .fr-camera[data-state="locked"] .fr-check {
         opacity: 1;
         transform: translate(-50%, -50%) scale(1);
@@ -413,29 +411,6 @@
     }
     .fr-notice-link i { font-size: 15px; color: inherit; margin: 0; }
 
-    /* Status jendela check-in (di atas tombol) */
-    .fr-checkin-status {
-        display: flex;
-        align-items: flex-start;
-        gap: 10px;
-        margin-bottom: 12px;
-        padding: 12px 14px;
-        border-radius: 14px;
-        border: 1px solid;
-        font-size: 13px;
-        line-height: 1.45;
-    }
-    .fr-checkin-status[hidden] { display: none; }
-    .fr-checkin-status i { flex-shrink: 0; font-size: 22px; color: inherit; margin-top: 1px; }
-    .fr-checkin-status strong { display: block; font-size: 14px; margin-bottom: 2px; }
-    .fr-checkin-status[data-type="not_open"] { background: #eff6ff; border-color: #bfdbfe; color: #1e40af; }
-    .fr-checkin-status[data-type="closed"]   { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
-    .fr-checkin-status[data-type="open"]     { background: #f0fdf4; border-color: #bbf7d0; color: #166534; }
-
-    [data-bs-theme="dark"] .fr-checkin-status[data-type="not_open"] { background: rgba(59,130,246,.12); border-color: rgba(59,130,246,.35); color: #93c5fd; }
-    [data-bs-theme="dark"] .fr-checkin-status[data-type="closed"]   { background: rgba(239,68,68,.12); border-color: rgba(239,68,68,.35); color: #fca5a5; }
-    [data-bs-theme="dark"] .fr-checkin-status[data-type="open"]     { background: rgba(34,197,94,.12); border-color: rgba(34,197,94,.35); color: #86efac; }
-
     /* Contoh gambar benar / salah (dipakai di popup) */
     .fr-ex-grid {
         display: grid;
@@ -530,62 +505,6 @@
         80% { transform: translateX(4px); }
     }
 
-    /* ================= MODE ABSEN OTOMATIS ================= */
-    .fr-camera[data-state="processing"] .fr-oval-track { stroke: rgba(255, 255, 255, .3); stroke-dasharray: none; }
-    .fr-camera[data-state="success"]    .fr-oval-track { stroke: #22c55e; stroke-dasharray: none; }
-
-    .fr-mode {
-        display: flex;
-        align-items: center;
-        gap: 14px;
-        padding: 14px 16px;
-        border-radius: 18px;
-        border: 1px solid;
-        transition: background .2s, border-color .2s;
-    }
-    .fr-mode-icon {
-        flex-shrink: 0;
-        width: 44px;
-        height: 44px;
-        border-radius: 12px;
-        display: grid;
-        place-items: center;
-        color: #fff;
-    }
-    .fr-mode-icon i { font-size: 22px; color: inherit; }
-    .fr-mode-label {
-        font-size: 11px;
-        font-weight: 600;
-        letter-spacing: .03em;
-        text-transform: uppercase;
-        opacity: .7;
-    }
-    .fr-mode-title { font-size: 17px; font-weight: 800; line-height: 1.25; }
-    .fr-mode-hint  { margin-top: 2px; font-size: 12.5px; line-height: 1.4; opacity: .85; }
-
-    .fr-mode[data-mode="in"]         { background: #f0fdf4; border-color: #bbf7d0; color: #14532d; }
-    .fr-mode[data-mode="in"] .fr-mode-icon         { background: #16a34a; }
-    .fr-mode[data-mode="out"]        { background: #eff6ff; border-color: #bfdbfe; color: #1e3a8a; }
-    .fr-mode[data-mode="out"] .fr-mode-icon        { background: #2563eb; }
-    .fr-mode[data-mode="missed_out"] { background: #fff7ed; border-color: #fed7aa; color: #7c2d12; }
-    .fr-mode[data-mode="missed_out"] .fr-mode-icon { background: #ea580c; }
-    .fr-mode[data-mode="done"]       { background: #f8fafc; border-color: #e2e8f0; color: #334155; }
-    .fr-mode[data-mode="done"] .fr-mode-icon       { background: #64748b; }
-
-    @media (max-width: 767.98px) {
-        .fr-mode {
-            position: sticky;
-            bottom: 16px;
-            z-index: 5;
-            box-shadow: 0 8px 24px rgba(15, 23, 42, .12);
-        }
-    }
-
-    [data-bs-theme="dark"] .fr-mode[data-mode="in"]         { background: #12261a; border-color: #1f4d2e; color: #bbf7d0; }
-    [data-bs-theme="dark"] .fr-mode[data-mode="out"]        { background: #12203a; border-color: #1e3a6b; color: #bfdbfe; }
-    [data-bs-theme="dark"] .fr-mode[data-mode="missed_out"] { background: #2a1a0e; border-color: #7c3a12; color: #fed7aa; }
-    [data-bs-theme="dark"] .fr-mode[data-mode="done"]       { background: #1e1e2d; border-color: #2b2b40; color: #cbd5e1; }
-
     /* ================= DARK MODE (Metronic) ================= */
     [data-bs-theme="dark"] .fr-notice {
         background: rgba(234, 88, 12, .12);
@@ -640,9 +559,9 @@
             <div class="fr-notice" role="note">
                 <i class="ki-outline ki-information"></i>
                 <div>
-                    <strong>Absen otomatis, tanpa tombol</strong>
-                    Hadapkan wajah ke dalam bingkai oval dan tahan sampai bingkai terisi penuh.
-                    Sistem langsung mencatat check-in atau check-out sesuai status absen Anda.
+                    <strong>Wajah harus tetap di dalam bingkai</strong>
+                    Setelah wajah terverifikasi, jangan arahkan kamera ke tempat lain sampai absen selesai.
+                    Jika wajah keluar dari bingkai, tombol absen dikunci dan Anda harus scan ulang.
                     <br>
                     <button type="button" class="fr-notice-link" id="fr-show-examples">
                         <i class="ki-outline ki-picture"></i>
@@ -683,12 +602,24 @@
                     <i class="ki-outline ki-check"></i>
                 </div>
 
+                <div class="fr-pill" id="fr-pill" hidden>
+                    <i class="ki-outline ki-time"></i>
+                    <span id="fr-pill-text"></span>
+                </div>
+
+                <div class="fr-alert" id="fr-alert" role="alert" hidden>
+                    <i class="ki-outline ki-shield-cross"></i>
+                    <div>
+                        <strong id="fr-alert-title">Wajah keluar dari bingkai!</strong>
+                        <span id="fr-alert-text">Kembalikan wajah ke dalam bingkai.</span>
+                    </div>
+                </div>
             </div>
 
             <div class="fr-camera-footer">
                 <button type="button" id="unlock-btn" class="fr-link" hidden>
                     <i class="ki-outline ki-arrows-circle"></i>
-                    Scan lagi
+                    Scan ulang wajah
                 </button>
             </div>
         </section>
@@ -697,23 +628,15 @@
         <!-- Panel: di bawah kamera di HP, 5/12 kolom di laptop -->
         <div class="col-12 col-md-5">
         <aside class="fr-panel">
-            <div class="fr-checkin-status" id="fr-checkin-status" role="status" aria-live="polite" hidden>
-                <i class="ki-outline ki-time" id="fr-checkin-status-icon"></i>
-                <div>
-                    <strong id="fr-checkin-status-title"></strong>
-                    <span id="fr-checkin-status-text"></span>
-                </div>
-            </div>
-
-            <div class="fr-mode" id="fr-mode" data-mode="in" aria-live="polite">
-                <div class="fr-mode-icon">
-                    <i class="ki-outline ki-entrance-right" id="fr-mode-icon"></i>
-                </div>
-                <div class="fr-mode-body">
-                    <div class="fr-mode-label">Absen berikutnya</div>
-                    <div class="fr-mode-title" id="fr-mode-title">Check-In</div>
-                    <div class="fr-mode-hint" id="fr-mode-hint"></div>
-                </div>
+            <div class="fr-actions">
+                <button id="absenMasukBtn" class="fr-btn fr-btn-in" disabled>
+                    <i class="ki-outline ki-entrance-right"></i>
+                    Check In
+                </button>
+                <button id="absenPulangBtn" class="fr-btn fr-btn-out" disabled>
+                    <i class="ki-outline ki-entrance-left"></i>
+                    Check Out
+                </button>
             </div>
 
             <div class="fr-card fr-summary">
@@ -725,9 +648,6 @@
                         </div>
                     @else
                         <div class="fr-summary-value is-empty">--:--</div>
-                    @endif
-                    @if (!empty($checkinWindow) && (!$lastAttendance || $lastAttendance->time_out))
-                        <div class="fr-summary-note">Check-in: {{ $checkinWindow }}</div>
                     @endif
                 </div>
                 <div class="fr-summary-item">
@@ -768,14 +688,6 @@
 @endsection
 
 @push('scripts')
-@php
-    $frCheckinWindows = $checkinWindows ?? null;
-    $frServerNow = $serverNow ?? null;
-    $frHasOpenAttendance = (bool) ($lastAttendance && !$lastAttendance->time_out);
-    $frMaxGpsAccuracy = $maxGpsAccuracy ?? 300;
-    $frNextAction = $nextAction ?? (($lastAttendance && !$lastAttendance->time_out) ? 'out' : 'in');
-    $frMissedDate = $missedDate ?? null;
-@endphp
 {{-- <script defer src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" /> --}}
@@ -788,11 +700,12 @@ window.addEventListener('pageshow', (e) => {
 
 document.addEventListener("DOMContentLoaded", function () {
     // ================== CONFIG ==================
+    const LOCK_DURATION = 55;          // detik, di bawah TTL token server (60)
     const MATCH_THRESHOLD = 0.45;      // jarak euclidean maksimal untuk dianggap cocok
     const REQUIRED_CONSECUTIVE = 4;    // frame berturut-turut (≈1 detik di 4 FPS)
     const DETECTION_FPS = 4;
     const TOKEN_URL = "{{ route('attendance.token') }}";
-    const SUBMIT_URL = "{{ $submitUrl ?? '/attendance' }}";
+    const SUBMIT_URL = "/attendance";
     const REPORT_URL = "{{ route('attendancereport.index') }}";
     const CSRF = document.querySelector('meta[name="csrf-token"]').content;
 
@@ -804,8 +717,12 @@ document.addEventListener("DOMContentLoaded", function () {
     // Seberapa jauh pusat wajah boleh dari pusat oval (0 = harus tepat di tengah)
     const FACE_CENTER_TOLERANCE = 0.15;
 
-    // Jeda setelah absen berhasil sebelum pindah ke halaman laporan
-    const SUCCESS_REDIRECT_MS = 1800;
+    // 🛡️ Penjaga wajah selama lock
+    const GUARD_INTERVAL_MS = 500;        // cek posisi wajah tiap 0,5 detik
+    const GUARD_CENTER_TOLERANCE = 0.30;  // lebih longgar dari saat scan, supaya tidak gampang berkedip
+    const FACE_LOST_GRACE_SEC = 15;       // wajah keluar lebih dari ini → verifikasi dibatalkan
+    const GUARD_MATCH_THRESHOLD = 0.55;   // jarak di atas ini = bukan pemilik akun (lebih longgar dari 0.45 saat scan)
+    const GUARD_MISMATCH_FRAMES = 2;      // 2x berturut-turut wajah berbeda → langsung dibatalkan (≈1 detik)
 
     const FEEDBACK = {
         searching: { state: 'searching', title: 'Posisikan wajah di dalam bingkai', hint: 'Pastikan wajah terlihat jelas dan cahaya cukup' },
@@ -815,8 +732,6 @@ document.addEventListener("DOMContentLoaded", function () {
         mismatch:  { state: 'mismatch',  title: 'Wajah tidak dikenali',              hint: 'Wajah tidak cocok dengan akun yang sedang login' },
         verifying: { state: 'verifying', title: 'Tahan sebentar...',                 hint: 'Jangan bergerak' },
         multi:     { state: 'adjust',    title: 'Hanya satu wajah',                  hint: 'Pastikan hanya wajah Anda yang ada di depan kamera' },
-        outside:   { state: 'adjust',    title: 'Di luar area absen',                hint: 'Absen hanya bisa dilakukan di dalam zona yang diizinkan' },
-        noLocation:{ state: 'adjust',    title: 'Menunggu lokasi...',                hint: 'Pastikan GPS/WiFi aktif dan izin lokasi diberikan' },
     };
 
     // ================== STATE ==================
@@ -841,17 +756,20 @@ document.addEventListener("DOMContentLoaded", function () {
     let faceNotRegistered = false;
     let faceFeedback = FEEDBACK.searching;
 
-    // 🔐 Token sekali pakai & sesi scan
+    // 🔐 Token & timer lock
     let attendanceToken = null;
+    let lockCountdownInterval = null;
+    let lockRemaining = 0;
+    let lockTotal = 0;
     let lockSession = 0;
 
-    // ▶️ Aksi berikutnya ditentukan server: 'in' | 'out' | 'missed_out' | 'done'
-    let nextAction = @json($frNextAction);
-    const MISSED_DATE = @json($frMissedDate);
-
-    // Setelah absen gagal, scan dijeda supaya tidak terus-menerus mengirim absen otomatis
-    let scanPaused = false;
-    let pausedMessage = null;
+    // 🛡️ Penjaga wajah
+    let faceInFrame = true;
+    let faceLostAt = null;
+    let guardInterval = null;
+    let guardBusy = false;
+    let guardReason = null;        // 'lost' | 'multi' | 'mismatch'
+    let guardMismatchCount = 0;
 
     // 🗺️ Map
     let map = null;
@@ -866,132 +784,36 @@ document.addEventListener("DOMContentLoaded", function () {
     const ovalProgress = document.getElementById('fr-oval-progress');
     const titleEl = document.getElementById('fr-title');
     const hintEl = document.getElementById('fr-hint');
-    const unlockBtn = document.getElementById('unlock-btn');
-    const modeEl = document.getElementById('fr-mode');
-    const modeIconEl = document.getElementById('fr-mode-icon');
-    const modeTitleEl = document.getElementById('fr-mode-title');
-    const modeHintEl = document.getElementById('fr-mode-hint');
+    const pillEl = document.getElementById('fr-pill');
+    const pillTextEl = document.getElementById('fr-pill-text');
+    const alertEl = document.getElementById('fr-alert');
+    const alertTextEl = document.getElementById('fr-alert-text');
+    const alertTitleEl = document.getElementById('fr-alert-title');
 
-    const MODES = {
-        in: {
-            title: 'Check-In',
-            icon: 'ki-entrance-right',
-            hint: 'Hadapkan wajah ke kamera, check-in tercatat otomatis.'
+    const GUARD_MESSAGES = {
+        lost: {
+            title: 'Wajah keluar dari bingkai!',
+            hint: 'Arahkan kembali wajah ke dalam bingkai oval',
+            text: (s) => `Kembalikan dalam ${s} detik, atau verifikasi dibatalkan.`
         },
-        out: {
-            title: 'Check-Out',
-            icon: 'ki-entrance-left',
-            hint: 'Hadapkan wajah ke kamera, check-out tercatat otomatis.'
+        multi: {
+            title: 'Terdeteksi lebih dari satu wajah!',
+            hint: 'Hanya wajah Anda yang boleh di depan kamera',
+            text: (s) => `Pastikan hanya wajah Anda di depan kamera (${s} detik).`
         },
-        missed_out: {
-            title: 'Tutup absen sebelumnya',
-            icon: 'ki-time',
-            hint: `Anda belum check-out${MISSED_DATE ? ' tanggal ' + MISSED_DATE : ''}. `
-                + 'Scan pertama menutup absen itu, lalu scan sekali lagi untuk check-in hari ini.'
-        },
-        done: {
-            title: 'Absen hari ini selesai',
-            icon: 'ki-check-circle',
-            hint: 'Check-in dan check-out hari ini sudah tercatat.'
+        mismatch: {
+            title: 'Wajah tidak cocok!',
+            hint: 'Hanya pemilik akun yang boleh di depan kamera',
+            text: () => 'Wajah berbeda terdeteksi. Verifikasi akan dibatalkan.'
         }
     };
+    const unlockBtn = document.getElementById('unlock-btn');
+    const absenMasukBtn = document.getElementById('absenMasukBtn');
+    const absenPulangBtn = document.getElementById('absenPulangBtn');
     const locationStatus = document.getElementById('location-status');
     const mapDetails = document.getElementById('map-details');
     const clockTimeEl = document.getElementById('fr-clock-time');
     const clockDateEl = document.getElementById('fr-clock-date');
-
-    // ================== JENDELA CHECK-IN ==================
-    // null = user bebas waktu (tanpa jadwal / can_anytime)
-    const CHECKIN_WINDOWS = @json($frCheckinWindows);
-    // Pakai jam server, bukan jam HP (jam HP bisa diubah user)
-    const SERVER_OFFSET_MS = (() => {
-        const serverNow = @json($frServerNow);
-        return serverNow ? (new Date(serverNow).getTime() - Date.now()) : 0;
-    })();
-
-    const checkinStatusEl = document.getElementById('fr-checkin-status');
-    const checkinStatusIcon = document.getElementById('fr-checkin-status-icon');
-    const checkinStatusTitle = document.getElementById('fr-checkin-status-title');
-    const checkinStatusText = document.getElementById('fr-checkin-status-text');
-
-    function serverNowMs() {
-        return Date.now() + SERVER_OFFSET_MS;
-    }
-
-    function hhmm(ms) {
-        return new Date(ms).toLocaleTimeString('id-ID', {
-            hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta'
-        });
-    }
-
-    function humanDuration(ms) {
-        const totalMin = Math.max(0, Math.ceil(ms / 60000));
-        const h = Math.floor(totalMin / 60);
-        const m = totalMin % 60;
-        if (h && m) return `${h} jam ${m} menit`;
-        if (h) return `${h} jam`;
-        return `${m} menit`;
-    }
-
-    function getCheckinState() {
-        if (!CHECKIN_WINDOWS) return { open: true, free: true };
-
-        const now = serverNowMs();
-        for (const w of CHECKIN_WINDOWS) {
-            const open = new Date(w.open).getTime();
-            const close = new Date(w.close).getTime();
-            if (now >= open && now <= close) {
-                return { open: true, start: new Date(w.start).getTime(), close };
-            }
-        }
-
-        const today = CHECKIN_WINDOWS[0];
-        const open = new Date(today.open).getTime();
-        if (now < open) {
-            return {
-                open: false,
-                reason: 'not_open',
-                opensAt: open,
-                start: new Date(today.start).getTime(),
-                remaining: open - now
-            };
-        }
-        return { open: false, reason: 'closed', closedAt: new Date(today.close).getTime() };
-    }
-
-    function renderCheckinStatus() {
-        if (!checkinStatusEl) return;
-
-        const st = getCheckinState();
-
-        // Info jendela check-in hanya relevan kalau aksi berikutnya check-in
-        if (st.free || nextAction !== 'in') {
-            checkinStatusEl.hidden = true;
-            return;
-        }
-
-        checkinStatusEl.hidden = false;
-        checkinStatusEl.dataset.type = st.open ? 'open' : st.reason;
-
-        if (st.open) {
-            const now = serverNowMs();
-            checkinStatusIcon.className = 'ki-outline ki-check-circle';
-            checkinStatusTitle.textContent = 'Check-in sedang dibuka';
-            checkinStatusText.textContent = now < st.start
-                ? `Jam masuk ${hhmm(st.start)}. Check-in sekarang tercatat pukul ${hhmm(st.start)}.`
-                : `Jam masuk ${hhmm(st.start)}. Ditutup pukul ${hhmm(st.close)}.`;
-        } else if (st.reason === 'not_open') {
-            checkinStatusIcon.className = 'ki-outline ki-time';
-            checkinStatusTitle.textContent = 'Check-in belum dibuka';
-            checkinStatusText.textContent =
-                `Dibuka pukul ${hhmm(st.opensAt)} (${humanDuration(st.remaining)} lagi). Jam masuk ${hhmm(st.start)}.`;
-        } else {
-            checkinStatusIcon.className = 'ki-outline ki-cross-circle';
-            checkinStatusTitle.textContent = 'Check-in hari ini sudah ditutup';
-            checkinStatusText.textContent =
-                `Batas check-in pukul ${hhmm(st.closedAt)}. Silakan hubungi atasan/HR.`;
-        }
-    }
 
     // ================== UI HELPERS ==================
     function updateTime() {
@@ -1002,20 +824,6 @@ document.addEventListener("DOMContentLoaded", function () {
     setInterval(updateTime, 1000);
     updateTime();
 
-    // Status check-in diperbarui tiap detik; tombol ikut berubah saat jendela buka/tutup
-    let lastCheckinOpen = getCheckinState().open;
-    renderCheckinStatus();
-    setInterval(() => {
-        renderCheckinStatus();
-        const nowOpen = getCheckinState().open;
-        if (nowOpen !== lastCheckinOpen) {
-            lastCheckinOpen = nowOpen;
-            // Jendela check-in baru dibuka → mulai scan otomatis
-            if (nowOpen) startFaceRecognition();
-            updateButtonState();
-        }
-    }, 1000);
-
     function setFaceUI(state, title, hint, progress) {
         const p = Math.max(0, Math.min(100, progress || 0));
         requestAnimationFrame(() => {
@@ -1023,8 +831,6 @@ document.addEventListener("DOMContentLoaded", function () {
             if (titleEl.textContent !== title) titleEl.textContent = title;
             if (hintEl.textContent !== (hint || '')) hintEl.textContent = hint || '';
             ovalProgress.style.strokeDashoffset = String(100 - p);
-            // Ujung garis membulat tetap tampil sebagai titik saat 0% → sembunyikan
-            ovalProgress.style.opacity = p > 0 ? '1' : '0';
         });
     }
 
@@ -1050,127 +856,15 @@ document.addEventListener("DOMContentLoaded", function () {
         return geozones.some(z => haversineDistance(lat, lon, z.latitude, z.longitude) <= z.radius);
     }
 
-    // Lokasi terakhir dari watchPosition (dipakai sebagai cadangan kalau masih baru)
-    let lastWatchedPos = null;
-    const WATCHED_POS_MAX_AGE_MS = 30000; // maks 30 detik
-
-    function requestPosition(options) {
+    function getFreshPosition() {
         return new Promise((resolve, reject) => {
-            if (!navigator.geolocation) {
-                return reject({ code: 'UNSUPPORTED', message: 'Geolocation not supported' });
-            }
-            navigator.geolocation.getCurrentPosition(resolve, reject, options);
+            if (!navigator.geolocation) return reject(new Error('Geolocation not supported'));
+            navigator.geolocation.getCurrentPosition(resolve, reject, {
+                enableHighAccuracy: true,
+                timeout: 15000,
+                maximumAge: 0
+            });
         });
-    }
-
-    /**
-     * Ambil lokasi terbaru secara bertahap, supaya tetap jalan di laptop (tanpa GPS):
-     *   1. Akurasi tinggi (GPS)           → ideal untuk HP
-     *   2. Akurasi normal (WiFi/jaringan) → cara laptop menentukan lokasi
-     *   3. Lokasi watchPosition ≤ 30 detik terakhir → kalau dua cara di atas timeout
-     * Izin lokasi ditolak → langsung gagal, tidak dicoba lagi.
-     */
-    async function getFreshPosition() {
-        const attempts = [
-            { enableHighAccuracy: true,  timeout: 8000,  maximumAge: 0 },
-            { enableHighAccuracy: false, timeout: 10000, maximumAge: 0 },
-        ];
-
-        let lastError = null;
-
-        for (const options of attempts) {
-            try {
-                return await requestPosition(options);
-            } catch (err) {
-                lastError = err;
-                // 1 = PERMISSION_DENIED → percuma dicoba lagi
-                if (err && (err.code === 1 || err.code === 'UNSUPPORTED')) throw err;
-            }
-        }
-
-        if (lastWatchedPos && (Date.now() - lastWatchedPos.timestamp) <= WATCHED_POS_MAX_AGE_MS) {
-            return lastWatchedPos;
-        }
-
-        throw lastError || { code: 2, message: 'Position unavailable' };
-    }
-
-    // Harus sama dengan MAX_GPS_ACCURACY_METERS di AttendanceController
-    const MAX_ACCURACY_M = @json($frMaxGpsAccuracy);
-    const GOOD_ACCURACY_M = 50;          // sudah sebagus ini → berhenti lebih cepat
-    const SAMPLING_DURATION_MS = 6000;   // maksimal 6 detik mengumpulkan lokasi
-
-    /**
-     * Kumpulkan beberapa pembacaan lokasi selama maks. 6 detik, lalu ambil yang PALING AKURAT.
-     * Lokasi laptop (WiFi) naik-turun 100–200 m; satu kali baca sering kebetulan jelek.
-     * Pembacaan dari watchPosition ≤ 30 detik terakhir ikut jadi kandidat.
-     */
-    function getBestPosition(onProgress, durationMs = SAMPLING_DURATION_MS) {
-        return new Promise((resolve, reject) => {
-            if (!navigator.geolocation) {
-                return reject({ code: 'UNSUPPORTED' });
-            }
-
-            let best = null;
-            let lastError = null;
-            let finished = false;
-
-            const consider = (pos) => {
-                if (!best || pos.coords.accuracy < best.coords.accuracy) {
-                    best = pos;
-                    if (onProgress) onProgress(Math.round(best.coords.accuracy));
-                }
-            };
-
-            if (lastWatchedPos && (Date.now() - lastWatchedPos.timestamp) <= WATCHED_POS_MAX_AGE_MS) {
-                consider(lastWatchedPos);
-            }
-
-            const finish = () => {
-                if (finished) return;
-                finished = true;
-                navigator.geolocation.clearWatch(watchId);
-                clearTimeout(timer);
-
-                if (best) return resolve(best);
-
-                // Tidak ada pembacaan sama sekali → coba cara bertahap biasa
-                getFreshPosition().then(resolve).catch(err => reject(err || lastError));
-            };
-
-            const watchId = navigator.geolocation.watchPosition(
-                pos => {
-                    lastWatchedPos = pos;
-                    consider(pos);
-                    if (pos.coords.accuracy <= GOOD_ACCURACY_M) finish();
-                },
-                err => {
-                    lastError = err;
-                    if (err && err.code === 1) { // izin ditolak → langsung gagal
-                        finished = true;
-                        navigator.geolocation.clearWatch(watchId);
-                        clearTimeout(timer);
-                        reject(err);
-                    }
-                },
-                { enableHighAccuracy: true, maximumAge: 0, timeout: durationMs }
-            );
-
-            const timer = setTimeout(finish, durationMs);
-        });
-    }
-
-    function locationErrorMessage(err) {
-        if (err && err.code === 1) {
-            return 'Izin lokasi ditolak. Klik ikon gembok di samping alamat situs, izinkan "Lokasi", lalu muat ulang halaman.';
-        }
-        if (err && err.code === 'UNSUPPORTED') {
-            return 'Browser ini tidak mendukung lokasi. Gunakan Chrome, Edge, atau Safari versi terbaru.';
-        }
-        if (err && err.code === 3) {
-            return 'Pengambilan lokasi terlalu lama. Pastikan WiFi/GPS aktif, lalu coba lagi.';
-        }
-        return 'Lokasi tidak bisa ditentukan. Pastikan WiFi/GPS aktif (di laptop: aktifkan WiFi & Location Services), lalu coba lagi.';
     }
 
     function applyLocation(pos) {
@@ -1224,10 +918,7 @@ document.addEventListener("DOMContentLoaded", function () {
     function startLocationWatch() {
         if (!navigator.geolocation || geoWatchId !== null) return;
         geoWatchId = navigator.geolocation.watchPosition(
-            pos => {
-                lastWatchedPos = pos;
-                if (!isSubmitting) applyLocation(pos);
-            },
+            pos => { if (!isSubmitting) applyLocation(pos); },
             () => {},
             { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 }
         );
@@ -1309,7 +1000,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 email: data.email,
                 face_descriptor: data.face_descriptor
             };
-            canAttendAnywhere = {{ !empty($forceAnywhere) ? 'true' : 'false' }} || !!data.can_attend_anywhere;
+            canAttendAnywhere = !!data.can_attend_anywhere;
             geozonesData = { geozones: data.geozones || [] };
         } catch (error) {
             console.error('Profile error:', error);
@@ -1323,7 +1014,6 @@ document.addEventListener("DOMContentLoaded", function () {
         // GPS jalan di background supaya tidak menahan loading model
         getFreshPosition()
             .then(pos => {
-                lastWatchedPos = pos;
                 applyLocation(pos);
                 startLocationWatch();
             })
@@ -1331,17 +1021,12 @@ document.addEventListener("DOMContentLoaded", function () {
             .finally(() => initMap());
     }
 
-    // ================== ALUR ABSEN OTOMATIS ==================
-    /**
-     * Scan wajah hanya berjalan kalau memang ada yang bisa diabsenkan:
-     *  - tidak sedang dijeda karena error / sedang mengirim
-     *  - absen hari ini belum lengkap
-     *  - kalau aksinya check-in, jendela check-in sedang dibuka
-     */
-    function canScanNow() {
-        if (scanPaused || isSubmitting || nextAction === 'done') return false;
-        if (nextAction === 'in' && !getCheckinState().open) return false;
-        return true;
+    // ================== LOCK / UNLOCK ==================
+    function clearLockTimers() {
+        if (lockCountdownInterval) {
+            clearInterval(lockCountdownInterval);
+            lockCountdownInterval = null;
+        }
     }
 
     async function lockUser(userName) {
@@ -1352,8 +1037,6 @@ document.addEventListener("DOMContentLoaded", function () {
         currentDetectedUser = userName;
         stopFaceRecognition();
 
-        // 📸 Foto diambil TEPAT saat wajah terverifikasi → ini bukti absennya
-        const photo = capturePhoto(video);
         const session = ++lockSession;
         updateButtonState();
 
@@ -1366,7 +1049,10 @@ document.addEventListener("DOMContentLoaded", function () {
             const data = await res.json();
 
             if (session !== lockSession || !isUserLocked) return;
+
             attendanceToken = data.token;
+            lockTotal = Math.min(LOCK_DURATION, (data.expires_in ?? 60) - 5);
+            lockRemaining = lockTotal;
         } catch (e) {
             console.error('Token error:', e);
             if (session === lockSession) {
@@ -1379,12 +1065,160 @@ document.addEventListener("DOMContentLoaded", function () {
 
         if (navigator.vibrate) navigator.vibrate(60);
 
-        // ✅ Langsung kirim, tanpa tombol dan tanpa verifikasi ulang
-        autoSubmit(photo, attendanceToken);
+        startFaceGuard();
+        clearLockTimers();
+        lockCountdownInterval = setInterval(() => {
+            lockRemaining--;
+            if (lockRemaining <= 0) {
+                unlockUser();
+            } else {
+                updateButtonState();
+            }
+        }, 1000);
+
+        updateButtonState();
+    }
+
+    // ================== PENJAGA WAJAH (selama lock) ==================
+    function lostSecondsLeft() {
+        if (faceInFrame || !faceLostAt) return FACE_LOST_GRACE_SEC;
+        return Math.max(0, Math.ceil(FACE_LOST_GRACE_SEC - (Date.now() - faceLostAt) / 1000));
+    }
+
+    function stopFaceGuard() {
+        if (guardInterval) {
+            clearInterval(guardInterval);
+            guardInterval = null;
+        }
+        faceInFrame = true;
+        faceLostAt = null;
+        guardReason = null;
+        guardMismatchCount = 0;
+    }
+
+    /**
+     * Penjaga selama lock. Setiap 0,5 detik dicek:
+     *   1. Ada wajah di dalam bingkai?                  → kalau tidak: 'lost' (ada waktu tenggang)
+     *   2. Hanya satu wajah?                            → kalau tidak: 'multi' (ada waktu tenggang)
+     *   3. Wajah itu MASIH pemilik akun yang login?     → kalau tidak: verifikasi LANGSUNG dibatalkan
+     */
+    function startFaceGuard() {
+        stopFaceGuard();
+
+        guardInterval = setInterval(async () => {
+            if (!isUserLocked || isSubmitting || guardBusy || document.hidden) return;
+            guardBusy = true;
+
+            try {
+                const dets = await detectFaces(160);
+                if (!isUserLocked || isSubmitting) return;
+
+                const { status, det } = pickFace(dets, GUARD_CENTER_TOLERANCE);
+                let reason = null;
+
+                if (status === 'multi') {
+                    reason = 'multi';
+                } else if (!det || (status !== 'ok' && status !== 'close')) {
+                    reason = 'lost';
+                } else {
+                    // 🔐 Cek identitas: wajah di bingkai harus tetap pemilik akun
+                    const distance = faceMatcher.distanceTo(det.descriptor);
+
+                    if (distance >= GUARD_MATCH_THRESHOLD) {
+                        guardMismatchCount++;
+                        if (guardMismatchCount >= GUARD_MISMATCH_FRAMES) {
+                            cancelLockIdentity(distance);
+                            return;
+                        }
+                        reason = 'mismatch';
+                    } else {
+                        guardMismatchCount = 0;
+                    }
+                }
+
+                if (!reason) {
+                    faceInFrame = true;
+                    faceLostAt = null;
+                    guardReason = null;
+                } else {
+                    if (faceInFrame) {
+                        faceInFrame = false;
+                        faceLostAt = Date.now();
+                        if (navigator.vibrate) navigator.vibrate([80, 60, 80]);
+                    }
+                    guardReason = reason;
+
+                    if (lostSecondsLeft() <= 0) {
+                        cancelLockFaceLost();
+                        return;
+                    }
+                }
+
+                updateButtonState();
+            } catch (e) {
+                console.error('Face guard error:', e);
+            } finally {
+                guardBusy = false;
+            }
+        }, GUARD_INTERVAL_MS);
+    }
+
+    function cancelLockIdentity(distance) {
+        console.warn('Face guard: different face detected during lock', { distance });
+        unlockUser();
+        faceFeedback = {
+            state: 'mismatch',
+            title: 'Verifikasi dibatalkan',
+            hint: 'Wajah berbeda terdeteksi. Scan ulang dengan wajah Anda sendiri.'
+        };
+        updateButtonState();
+
+        Swal.fire({
+            icon: 'error',
+            title: 'Wajah Berbeda Terdeteksi',
+            width: 480,
+            html: `
+                <p style="margin:0">
+                    Kamera mendeteksi wajah yang <b>bukan pemilik akun ini</b>.
+                    Verifikasi dibatalkan.
+                </p>
+                <p style="margin:10px 0 0">
+                    Absen hanya bisa dilakukan dengan <b>wajah Anda sendiri</b>, dan hanya
+                    <b>satu wajah</b> yang boleh berada di depan kamera.
+                </p>`,
+            confirmButtonText: 'Scan Ulang'
+        });
+    }
+
+    function cancelLockFaceLost() {
+        unlockUser();
+        faceFeedback = {
+            state: 'mismatch',
+            title: 'Verifikasi dibatalkan',
+            hint: 'Wajah keluar dari bingkai. Silakan scan ulang.'
+        };
+        updateButtonState();
+
+        Swal.fire({
+            icon: 'warning',
+            title: 'Verifikasi Dibatalkan',
+            width: 480,
+            html: `
+                <p style="margin:0 0 12px">
+                    Wajah Anda keluar dari bingkai lebih dari <b>${FACE_LOST_GRACE_SEC} detik</b>.
+                    Silakan scan ulang dan <b>tetap di dalam bingkai</b> sampai absen selesai.
+                </p>
+                ${examplesHTML(['ok', 'out'])}`,
+            confirmButtonText: 'Scan Ulang'
+        });
     }
 
     function unlockUser() {
+        stopFaceGuard();
+        clearLockTimers();
         attendanceToken = null;
+        lockRemaining = 0;
+        lockTotal = 0;
         lockSession++;
 
         isUserLocked = false;
@@ -1398,23 +1232,28 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     // ================== RENDER ==================
-    function renderMode() {
-        const mode = MODES[nextAction] || MODES.in;
-        modeEl.dataset.mode = nextAction;
-        modeIconEl.className = 'ki-outline ' + mode.icon;
-        modeTitleEl.textContent = mode.title;
-        modeHintEl.textContent = mode.hint;
-    }
-
-    // Nama lama dipertahankan karena dipanggil dari banyak tempat (lokasi, model, kamera, dll.)
     function updateButtonState() {
-        renderMode();
+        const detectedUser = isUserLocked ? lockedUserName : currentDetectedUser;
+        const isAuthorizedUser = !!authenticatedUser && detectedUser === authenticatedUser.name;
+        const canAbsen = isUserLocked && !!attendanceToken && isAuthorizedUser && isInGeozone && faceInFrame && !isSubmitting;
+        const showPill = isUserLocked && !!attendanceToken && !isSubmitting;
+        const showAlert = isUserLocked && !!attendanceToken && !faceInFrame && !isSubmitting;
+        const secondsLeft = lostSecondsLeft();
 
         requestAnimationFrame(() => {
-            unlockBtn.hidden = !(scanPaused && !isSubmitting && nextAction !== 'done');
+            absenMasukBtn.disabled = !canAbsen;
+            absenPulangBtn.disabled = !canAbsen;
+            unlockBtn.hidden = !(isUserLocked && !isSubmitting);
+            pillEl.hidden = !showPill || showAlert;
+            if (showPill) pillTextEl.textContent = `Berlaku ${lockRemaining} detik`;
+            alertEl.hidden = !showAlert;
+            if (showAlert) {
+                const msg = GUARD_MESSAGES[guardReason] || GUARD_MESSAGES.lost;
+                alertTitleEl.textContent = msg.title;
+                alertTextEl.textContent = msg.text(secondsLeft);
+            }
         });
 
-        // Selama mengirim absen, tampilan kamera dikendalikan langsung oleh autoSubmit()
         if (isSubmitting) return;
 
         if (bootFailed) {
@@ -1423,27 +1262,23 @@ document.addEventListener("DOMContentLoaded", function () {
         if (faceNotRegistered) {
             return setFaceUI('error', 'Wajah belum terdaftar', 'Hubungi admin untuk mendaftarkan wajah Anda', 0);
         }
-        if (nextAction === 'done') {
-            return setFaceUI('success', 'Absen hari ini sudah lengkap', 'Check-in dan check-out hari ini sudah tercatat', 100);
-        }
-        if (scanPaused && pausedMessage) {
-            return setFaceUI('error', pausedMessage.title, pausedMessage.hint, 0);
-        }
-        if (nextAction === 'in') {
-            const st = getCheckinState();
-            if (!st.open) {
-                return st.reason === 'not_open'
-                    ? setFaceUI('error', 'Check-in belum dibuka',
-                        `Dibuka pukul ${hhmm(st.opensAt)} (${humanDuration(st.remaining)} lagi)`, 0)
-                    : setFaceUI('error', 'Check-in hari ini sudah ditutup',
-                        `Batas check-in pukul ${hhmm(st.closedAt)}. Hubungi atasan/HR.`, 0);
-            }
-        }
         if (!authenticatedUser || !modelsLoaded || !videoStarted) {
             return setFaceUI('loading', bootMessage.title, bootMessage.hint, 0);
         }
+
         if (isUserLocked) {
-            return setFaceUI('verifying', 'Wajah terverifikasi', 'Menyiapkan absen...', 100);
+            const remainingPct = lockTotal ? (lockRemaining / lockTotal) * 100 : 100;
+            if (!attendanceToken) {
+                return setFaceUI('verifying', 'Memverifikasi...', 'Mohon tunggu sebentar', 100);
+            }
+            if (!faceInFrame) {
+                const msg = GUARD_MESSAGES[guardReason] || GUARD_MESSAGES.lost;
+                return setFaceUI('lost', msg.title, msg.hint, remainingPct);
+            }
+            if (!isInGeozone) {
+                return setFaceUI('outside', 'Di luar area absen', 'Wajah terverifikasi, tapi lokasi Anda di luar zona', remainingPct);
+            }
+            return setFaceUI('locked', 'Wajah terverifikasi', 'Tetap di dalam bingkai, lalu pilih Check In / Check Out', remainingPct);
         }
 
         const progress = faceFeedback.state === 'verifying'
@@ -1453,7 +1288,7 @@ document.addEventListener("DOMContentLoaded", function () {
         setFaceUI(faceFeedback.state, faceFeedback.title, faceFeedback.hint, progress);
     }
 
-    // ================== CAMERA & MODELS ==================
+     // ================== CAMERA & MODELS ==================
     // Semua foto absen disimpan dengan ukuran yang sama: 480×640 (portrait 3:4),
     // sama seperti bingkai kamera di layar, dari HP maupun laptop.
     const PHOTO_WIDTH = 480;
@@ -1489,6 +1324,7 @@ document.addEventListener("DOMContentLoaded", function () {
         ctx.drawImage(vid, sx, sy, sw, sh, 0, 0, PHOTO_WIDTH, PHOTO_HEIGHT);
         return canvas.toDataURL("image/jpeg", 0.85);
     }
+
     async function loadModels() {
         if (modelsLoaded || bootFailed) return;
 
@@ -1650,7 +1486,6 @@ document.addEventListener("DOMContentLoaded", function () {
 
     function startFaceRecognition() {
         if (isUserLocked || faceRecognitionInterval || !modelsLoaded || !videoStarted || !authenticatedUser) return;
-        if (!canScanNow()) { updateButtonState(); return; }
 
         if (!faceMatcher) {
             const own = getOwnLabeledDescriptor();
@@ -1667,11 +1502,6 @@ document.addEventListener("DOMContentLoaded", function () {
 
         faceRecognitionInterval = setInterval(async () => {
             if (isUserLocked || isProcessing || document.hidden) return;
-            if (!canScanNow()) {
-                stopFaceRecognition();
-                updateButtonState();
-                return;
-            }
             isProcessing = true;
 
             try {
@@ -1702,15 +1532,9 @@ document.addEventListener("DOMContentLoaded", function () {
                             faceFeedback = FEEDBACK.verifying;
 
                             if (consecutiveDetections >= REQUIRED_CONSECUTIVE) {
-                                // Cegah absen otomatis terkirim kalau lokasi jelas di luar zona
-                                if (!canAttendAnywhere && !isInGeozone) {
-                                    consecutiveDetections = 0;
-                                    faceFeedback = userLocation ? FEEDBACK.outside : FEEDBACK.noLocation;
-                                } else {
-                                    updateButtonState(); // tampilkan progress penuh sebelum lock
-                                    lockUser(result.label);
-                                    return;
-                                }
+                                updateButtonState(); // tampilkan progress penuh sebelum lock
+                                lockUser(result.label);
+                                return;
                             }
                         }
                     }
@@ -1725,53 +1549,108 @@ document.addEventListener("DOMContentLoaded", function () {
         }, 1000 / DETECTION_FPS);
     }
 
-    // ================== KIRIM ABSEN OTOMATIS ==================
-    const ERROR_TITLES = {
-        CHECKIN_NOT_OPEN: 'Check-in Belum Dibuka',
-        CHECKIN_CLOSED: 'Check-in Sudah Ditutup',
-        CHECKOUT_TOO_EARLY: 'Belum Waktunya Check-Out',
-        ALREADY_CHECKED_IN: 'Absen Hari Ini Sudah Lengkap',
-        TOKEN_EXPIRED: 'Sesi Habis',
-        OUTSIDE_GEOZONE: 'Di Luar Area',
-        GPS_REQUIRED: 'Lokasi Wajib Aktif',
-        GPS_INACCURATE: 'Lokasi Kurang Akurat',
-    };
+    // 👤 Cek ulang wajah saat tombol dipencet
+    async function verifyFaceNow() {
+        if (!faceMatcher || !authenticatedUser) return false;
+        try {
+            const dets = await detectFaces(224);
+            const { status, det } = pickFace(dets, GUARD_CENTER_TOLERANCE);
 
-    async function autoSubmit(photo, token) {
+            // Harus tepat satu wajah, di dalam bingkai, dan wajah pemilik akun (threshold ketat)
+            if (!det || (status !== 'ok' && status !== 'close')) return false;
+            return faceMatcher.findBestMatch(det.descriptor).label === authenticatedUser.name;
+        } catch (e) {
+            console.error('Re-verify error:', e);
+            return false;
+        }
+    }
+
+    // ================== SUBMIT ==================
+    async function submitAttendance(type) {
         if (isSubmitting) return;
-        isSubmitting = true;
 
-        const actionLabel = nextAction === 'in' ? 'Check-In' : 'Check-Out';
-        const setStep = (hint) => setFaceUI('processing', `Memproses ${actionLabel}...`, hint, 100);
-        setStep('Mengambil lokasi terbaik...');
+        if (!authenticatedUser) {
+            Swal.fire({ title: 'Error', text: 'Sesi tidak valid. Muat ulang halaman.', icon: 'error' });
+            return;
+        }
+
+        if (!isUserLocked || !attendanceToken) {
+            Swal.fire({ title: 'Sesi Habis', text: 'Silakan scan wajah ulang.', icon: 'warning' });
+            unlockUser();
+            return;
+        }
+
+        if (lockedUserName !== authenticatedUser.name) {
+            Swal.fire({ title: 'Unauthorized', text: 'Wajah tidak cocok dengan akun Anda.', icon: 'error' });
+            unlockUser();
+            return;
+        }
+
+        if (!faceInFrame) {
+            Swal.fire({
+                icon: 'warning',
+                title: 'Wajah di Luar Bingkai',
+                width: 480,
+                html: `
+                    <p style="margin:0 0 12px">Arahkan wajah Anda kembali ke dalam bingkai oval, lalu tekan tombol lagi.</p>
+                    ${examplesHTML(['ok', 'out'])}`,
+                confirmButtonText: 'Mengerti'
+            });
+            return;
+        }
+
+        const token = attendanceToken;
+        isSubmitting = true;
+        clearLockTimers();
+        updateButtonState();
+
+        Swal.fire({
+            title: type === 'in' ? 'Check In' : 'Check Out',
+            html: '<div class="spinner-border text-primary mb-3"></div><p id="swal-step">Memverifikasi wajah...</p>',
+            allowOutsideClick: false,
+            showConfirmButton: false
+        });
+
+        const setStep = (text) => {
+            const el = document.getElementById('swal-step');
+            if (el) el.textContent = text;
+        };
 
         try {
-            // 1️⃣ Lokasi TERBARU (paling akurat dalam beberapa detik)
-            let freshPos = null;
-            try {
-                freshPos = await getBestPosition(acc => setStep(`Mengambil lokasi terbaik... (±${acc} m)`));
-                applyLocation(freshPos);
-            } catch (gpsErr) {
-                console.warn('Location error:', gpsErr);
-                if (!canAttendAnywhere) {
-                    throw { title: 'Lokasi Tidak Terbaca', userMessage: locationErrorMessage(gpsErr) };
-                }
-            }
-
-            if (!canAttendAnywhere && freshPos && MAX_ACCURACY_M && freshPos.coords.accuracy > MAX_ACCURACY_M) {
+            // 1️⃣ Wajah masih di depan kamera?
+            const faceOk = await verifyFaceNow();
+            if (!faceOk) {
                 throw {
-                    title: 'Lokasi Kurang Akurat',
-                    userMessage: `Akurasi lokasi saat ini ±${Math.round(freshPos.coords.accuracy)} m (batas ${MAX_ACCURACY_M} m). `
-                        + 'Di laptop: pastikan WiFi menyala dan Location Services aktif. Di HP: aktifkan GPS & mode akurasi tinggi. Lalu coba lagi.'
+                    title: 'Verifikasi Wajah Gagal',
+                    userMessage: 'Saat tombol ditekan, wajah Anda tidak terverifikasi. Pastikan hanya wajah Anda yang ada di dalam bingkai, lalu scan ulang.'
                 };
             }
 
-            if (!canAttendAnywhere && !isInGeozone) {
-                throw { title: 'Di Luar Area', userMessage: 'Anda berada di luar area absen yang diizinkan.' };
+            // 2️⃣ Lokasi TERBARU
+            setStep('Mengambil lokasi terbaru...');
+            let freshPos = null;
+            try {
+                freshPos = await getFreshPosition();
+                applyLocation(freshPos);
+            } catch (gpsErr) {
+                if (!canAttendAnywhere) {
+                    throw {
+                        title: 'GPS Error',
+                        userMessage: 'Gagal mengambil lokasi terbaru. Pastikan GPS aktif dan izin lokasi diberikan.'
+                    };
+                }
             }
 
-            // 2️⃣ Kirim — server yang menentukan check-in atau check-out
-            setStep('Menyimpan absen...');
+            if (!canAttendAnywhere && !isInGeozone) {
+                throw {
+                    title: 'Di Luar Area',
+                    userMessage: 'Anda berada di luar area absen yang diizinkan.'
+                };
+            }
+
+            // 3️⃣ Kirim
+            setStep(type === 'in' ? 'Menyimpan Check In...' : 'Menyimpan Check Out...');
+            const photo = capturePhoto(video);
 
             const res = await fetch(SUBMIT_URL, {
                 method: "POST",
@@ -1783,6 +1662,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 body: JSON.stringify({
                     name: authenticatedUser.name,
                     photo: photo,
+                    type: type,
                     latitude: userLocation?.lat,
                     longitude: userLocation?.lon,
                     accuracy: freshPos?.coords.accuracy,
@@ -1795,72 +1675,34 @@ document.addEventListener("DOMContentLoaded", function () {
 
             if (res.ok) {
                 if (navigator.vibrate) navigator.vibrate([40, 60, 40]);
-
-                // 🌙 Lupa check-out → absen lama sudah ditutup, minta scan sekali lagi untuk check-in
-                if (data.missed_checkout) {
-                    nextAction = data.next_action || 'in';
-                    isSubmitting = false;
-                    setFaceUI('success', 'Check-out sebelumnya tercatat', 'Scan sekali lagi untuk check-in', 100);
-                    renderMode();
-                    renderCheckinStatus();
-
-                    await Swal.fire({
-                        icon: 'info',
-                        title: 'Check-out Sebelumnya Tercatat',
-                        text: data.message,
-                        confirmButtonText: 'Scan untuk Check-In',
-                        allowOutsideClick: false
-                    });
-
-                    unlockUser(); // mulai scan lagi untuk check-in hari ini
-                    return;
-                }
-
-                // ✅ Check-in / check-out biasa → tampilkan hasil, lalu ke halaman laporan
-                const title = data.action === 'in' ? 'Check-In Berhasil' : 'Check-Out Berhasil';
-                const hint = `Tercatat pukul ${data.recorded_time}` + (data.note ? ` · ${data.note}` : '');
-                setFaceUI('success', title, hint, 100);
-                nextAction = data.next_action || nextAction;
-                renderMode();
-
-                setTimeout(() => {
-                    window.location.href = REPORT_URL + "?success=" + encodeURIComponent(data.message);
-                }, SUCCESS_REDIRECT_MS);
+                await new Promise(resolve => setTimeout(resolve, 500));
+                window.location.href = REPORT_URL + "?success=" + encodeURIComponent(data.message);
                 return;
             }
 
-            if (data.next_action) nextAction = data.next_action;
+            throw { title: 'Gagal', userMessage: data.message || 'Gagal menyimpan absen.' };
 
-            throw {
-                title: ERROR_TITLES[data.error_code] || 'Absen Gagal',
-                userMessage: data.message || 'Gagal menyimpan absen.'
-            };
         } catch (err) {
             console.error('Submission error:', err);
-
-            const title = err.title || 'Koneksi Bermasalah';
-            const message = err.userMessage || 'Gagal mengirim absen. Periksa koneksi Anda.';
-
-            // ⏸️ Jeda scan supaya tidak terus-menerus mengirim absen otomatis
+            Swal.fire({
+                title: err.title || 'Koneksi Bermasalah',
+                text: err.userMessage || 'Gagal mengirim absen. Periksa koneksi Anda.',
+                icon: 'error'
+            });
             isSubmitting = false;
-            scanPaused = true;
-            pausedMessage = { title, hint: 'Tekan "Scan lagi" di bawah kamera untuk mencoba kembali' };
             unlockUser();
-            renderCheckinStatus();
-
-            Swal.fire({ title, text: message, icon: 'error', confirmButtonText: 'Mengerti' });
         }
     }
 
     // ================== EVENTS ==================
+    absenMasukBtn.addEventListener('click', () => submitAttendance('in'));
+    absenPulangBtn.addEventListener('click', () => submitAttendance('out'));
+
     unlockBtn.addEventListener('click', () => {
-        if (isSubmitting) return;
-        scanPaused = false;
-        pausedMessage = null;
-        unlockUser();
+        if (!isSubmitting) unlockUser();
     });
 
-    // 👋 Tab di-background / layar mati → hentikan scan & buang lokasi lama
+    // 👋 Tab di-background / layar mati → buang lock & lokasi
     document.addEventListener('visibilitychange', () => {
         if (isSubmitting) return;
 
@@ -1963,7 +1805,7 @@ document.addEventListener("DOMContentLoaded", function () {
     // Otomatis sekali per hari; bisa dibuka lagi lewat tombol "Lihat contoh"
     function showRulesNotice(force = false) {
         const today = new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD lokal
-        const key = 'fr_rules_v2_seen_' + today; // v2 = aturan absen otomatis
+        const key = 'fr_rules_seen_' + today;
 
         if (!force) {
             try {
@@ -1977,15 +1819,14 @@ document.addEventListener("DOMContentLoaded", function () {
             html: `
                 <div style="text-align:left;font-size:14px;line-height:1.55">
                     <p style="margin:0 0 12px">
-                        Absen sekarang <b>otomatis tanpa tombol</b>. Hadapkan wajah ke dalam
-                        <b>bingkai oval</b> dan tahan sampai bingkai terisi penuh.
+                        Wajah harus <b>tetap berada di dalam bingkai oval</b>
+                        dari saat scan sampai tombol absen ditekan.
                     </p>
                     ${examplesHTML(['ok', 'out', 'far', 'away'])}
                     <ul style="padding-left:18px;margin:14px 0 0">
-                        <li>Sistem otomatis menentukan <b>check-in</b> atau <b>check-out</b>.</li>
-                        <li>Lupa check-out kemarin? Scan pertama menutup absen kemarin,
-                            lalu <b>scan sekali lagi</b> untuk check-in hari ini.</li>
-                        <li>Hanya <b>satu wajah</b> (wajah Anda sendiri) yang boleh ada di depan kamera.</li>
+                        <li>Tombol absen <b>terkunci</b> saat wajah keluar dari bingkai.</li>
+                        <li>Keluar lebih dari <b>${FACE_LOST_GRACE_SEC} detik</b> → verifikasi dibatalkan, harus scan ulang.</li>
+                        <li>Wajah <b>diperiksa ulang</b> tepat saat tombol ditekan.</li>
                     </ul>
                 </div>`,
             confirmButtonText: 'Saya Mengerti',
