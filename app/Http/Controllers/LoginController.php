@@ -4,44 +4,61 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-
 class LoginController extends Controller
 {
-    /**
-     * Tampilkan form login.
-     */
+    
     public function showLoginForm()
     {
         return view('auth.index');
     }
 
-    /**
-     * Handle the incoming login request.
-     */
     public function login(Request $request)
     {
-        // Validasi input email dan password
-        $credentials = $request->validate([
-            'email' => ['required', 'string', 'email'],
-            'password' => ['required', 'string'],
+        // Validasi input
+        $request->validate([
+            'email' => 'required|email',
+            'password' => 'required',
         ]);
 
-        // Coba autentikasi pengguna
-        if (Auth::attempt($credentials, $request->boolean('remember'))) {
+        $credentials = $request->only('email', 'password');
+
+        // ✅ TAMBAHKAN: Cek credentials + is_active harus true (1)
+        if (Auth::attempt(array_merge($credentials, ['is_active' => true]))) {
             $request->session()->regenerate();
 
-            // Redirect ke halaman yang dituju sebelumnya atau ke dashboard
-            return redirect()->intended('/dashboard');
+            $user = Auth::user();
+            
+            // Redirect berdasarkan role
+            if ($user->role === 'admin') {
+                return redirect()->route('dashboard.admin');
+            } elseif ($user->role === 'user') {
+                return redirect()->route('dashboard.user');
+            } elseif ($user->role === 'calon_karyawan') {
+                return redirect()->route('manage-calonkaryawan.index');
+            }
         }
 
-        // Jika autentikasi gagal, kembalikan ke halaman login dengan error
-        return back()->withErrors([
-            'email' => 'Email atau password yang Anda masukkan salah.',
-        ])->onlyInput('email');
-    }
-    
+        // ✅ OPSIONAL: Cek apakah user ada tapi tidak aktif
+        $user = \App\Models\User::where('email', $request->email)->first();
+        
+        if ($user && !$user->is_active) {
+            return back()->with('loginError', 'Akun Anda tidak aktif. Silakan hubungi admin.')
+                        ->withInput($request->except('password'));
+        }
 
-    public function logout(Request $request)
+        return back()->withErrors([
+            'email' => 'Email atau password salah.',
+        ])->withInput($request->except('password'));
+    }
+
+    public function refreshCsrfToken()
+{
+    return response()->json([
+        'token' => csrf_token(),
+        'message' => 'Token refreshed successfully'
+    ]);
+}
+     public function logout(Request $request)
     {
         Auth::logout();
         $request->session()->invalidate();

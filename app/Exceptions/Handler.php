@@ -5,6 +5,7 @@ namespace App\Exceptions;
 use Illuminate\Foundation\Exceptions\Handler as ExceptionHandler;
 use Throwable;
 
+use Illuminate\Session\TokenMismatchException;
 class Handler extends ExceptionHandler
 {
     /**
@@ -27,4 +28,25 @@ class Handler extends ExceptionHandler
             //
         });
     }
+
+    public function render($request, Throwable $exception)
+{
+    // Handle CSRF token mismatch (419 error)
+    if ($exception instanceof TokenMismatchException) {
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => 'Sesi telah berakhir. Silakan refresh halaman.',
+                'error' => 'token_mismatch',
+                'redirect' => route('login')
+            ], 419);
+        }
+
+        // Untuk request normal, redirect dengan pesan
+        return redirect()->route('login')
+            ->withErrors(['session' => 'Sesi telah berakhir untuk keamanan. Silakan login kembali.'])
+            ->with('info', 'Jika hal ini terus terjadi, coba clear cache browser Anda.');
+    }
+
+    return parent::render($request, $exception);
+}
 }

@@ -1,28 +1,273 @@
 <?php
+// routes/api.php (DI APLIKASI ABSEN)
 
-use App\Models\User;
+use App\Http\Controllers\Api\CompanyApiController;
+use App\Http\Controllers\Api\JenisTersApiController;
+use App\Http\Controllers\Api\KaryawanApiController;
+use App\Http\Controllers\Api\KaryawanJabatanPerusahaanController;
+use App\Http\Controllers\Api\KaryawanPtkpHistoryApiController;
+use App\Http\Controllers\Api\KaryawansWithoutUserController;
+use App\Http\Controllers\Api\ListPtkpApiController;
+use App\Http\Controllers\Api\RangeBrutoApiController;
+use App\Http\Controllers\PayrollController;
+use App\Http\Controllers\PayrollViewController;
 use App\Models\Attendance;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
-
 /*
 |--------------------------------------------------------------------------
-| API Routes
+| API Routes untuk Aplikasi GAJI & Internal Integrations
 |--------------------------------------------------------------------------
-|
-| Here is where you can register API routes for your application. These
-| routes are loaded by the RouteServiceProvider and all of them will
-| be assigned to the "api" middleware group. Make something great!
-|
+| Semua route ini protected dengan Sanctum authentication
+| Token generated dari User model di aplikasi absen
 */
 
-Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
-    return $request->user();
+Route::middleware('auth:sanctum')->group(function () {
+    
+    // Test endpoint
+    Route::get('/user', function (Request $request) {
+        return $request->user();
+    });
+    
+    Route::prefix('karyawan')->group(function () {
+        
+        // ✅ GET WITH PAGINATION (default)
+        // GET /api/karyawan?page=1&per_page=50
+        Route::get('/', [KaryawanApiController::class, 'index']);
+        
+        // ✅ SEARCH KARYAWAN
+        // GET /api/karyawan/search?q=john&page=1
+        Route::get('/search', [KaryawanApiController::class, 'search']);
+        
+        // ✅ GET MINIMAL DATA FOR DROPDOWN
+        // GET /api/karyawan/active-minimal
+        Route::get('/active-minimal', [KaryawanApiController::class, 'activeMinimal']);
+        
+        // ✅ GET STATISTICS
+        // GET /api/karyawan/stats
+        Route::get('/stats', [KaryawanApiController::class, 'stats']);
+        
+        // ✅ GET BY STATUS PERNIKAHAN
+        // GET /api/karyawan/by-status-pernikahan/menikah?page=1
+        Route::get('/by-status-pernikahan/{status}', [KaryawanApiController::class, 'byStatusPernikahan']);
+        
+        // ✅ GET KARYAWAN YANG JOIN DI PERIODE TERTENTU
+        // GET /api/karyawan/joined-in/2024-01?page=1
+        // GET /api/karyawan/joined-in/2024?page=1
+        Route::get('/joined-in/{period}', [KaryawanApiController::class, 'joinedIn']);
+        
+        // ⚠️ IMPORTANT: Taruh route {id} di paling bawah
+        // Agar tidak conflict dengan route lain
+        
+        // ✅ GET SINGLE KARYAWAN
+        // GET /api/karyawan/123
+        Route::get('/{id}', [KaryawanApiController::class, 'show']);
+        
+    });
+
+     /*
+    |--------------------------------------------------------------------------
+    | COMPANY API ROUTES
+    |--------------------------------------------------------------------------
+    */
+    Route::prefix('companies')->group(function () {
+        
+        // ✅ GET WITH PAGINATION (default)
+        // GET /api/companies?page=1&per_page=50
+        Route::get('/', [CompanyApiController::class, 'index']);
+        
+        // ✅ SEARCH COMPANIES
+        // GET /api/companies/search?q=example&page=1
+        Route::get('/search', [CompanyApiController::class, 'search']);
+        
+        // ✅ GET MINIMAL DATA FOR DROPDOWN
+        // GET /api/companies/minimal
+        Route::get('/minimal', [CompanyApiController::class, 'minimal']);
+        
+        // ✅ GET STATISTICS
+        // GET /api/companies/stats
+        Route::get('/stats', [CompanyApiController::class, 'stats']);
+        
+        // ✅ GET BY USER ID
+        // GET /api/companies/by-user/1?page=1
+        Route::get('/by-user/{userId}', [CompanyApiController::class, 'byUser']);
+        
+        // ✅ GET BY CODE
+        // GET /api/companies/by-code/COMP001
+        Route::get('/by-code/{code}', [CompanyApiController::class, 'byCode']);
+        
+        // ✅ GET COMPANY LOGO
+        // GET /api/companies/123/logo
+        Route::get('/{id}/logo', [CompanyApiController::class, 'logo']);
+        
+        // ⚠️ IMPORTANT: Taruh route {id} di paling bawah
+        // Agar tidak conflict dengan route lain
+        
+        // ✅ GET SINGLE COMPANY
+        // GET /api/companies/123
+        Route::get('/{id}', [CompanyApiController::class, 'show']);
+        
+    });
+
+    Route::prefix('ptkp')->group(function () {
+        
+        Route::get('/', [ListPtkpApiController::class, 'index']);
+        Route::get('/search', [ListPtkpApiController::class, 'search']);
+        Route::get('/minimal', [ListPtkpApiController::class, 'minimal']);
+        Route::get('/stats', [ListPtkpApiController::class, 'stats']);
+        Route::get('/statuses', [ListPtkpApiController::class, 'statuses']);
+        Route::get('/by-kriteria/{kriteria}', [ListPtkpApiController::class, 'byKriteria']);
+        Route::get('/by-status/{status}', [ListPtkpApiController::class, 'byStatus']);
+        Route::get('/{id}', [ListPtkpApiController::class, 'show']);
+    });
+
+
+    // routes/api.php (DI APLIKASI ABSEN)
+
+    Route::prefix('ptkp-history')->group(function () {
+        // ✅ CUKUP 2 ENDPOINT INI UNTUK SYNC
+        Route::get('/', [KaryawanPtkpHistoryApiController::class, 'index']);
+        Route::get('/{id}', [KaryawanPtkpHistoryApiController::class, 'show']);
+    });
+
+    Route::prefix('jenis-ters')->group(function () {
+        Route::get('/', [JenisTersApiController::class, 'index']);
+        Route::get('/search', [JenisTersApiController::class, 'search']);
+        Route::get('/minimal', [JenisTersApiController::class, 'minimal']);
+        Route::get('/stats', [JenisTersApiController::class, 'stats']);
+        Route::get('/by-jenis/{jenis}', [JenisTersApiController::class, 'byJenis']);
+        Route::get('/{id}', [JenisTersApiController::class, 'show']);
+    });
+
+    Route::prefix('range-brutos')->group(function () {
+        Route::get('/', [RangeBrutoApiController::class, 'index']);
+        Route::get('/search', [RangeBrutoApiController::class, 'search']);
+        Route::get('/minimal', [RangeBrutoApiController::class, 'minimal']);
+        Route::get('/stats', [RangeBrutoApiController::class, 'stats']);
+        Route::get('/find-ter', [RangeBrutoApiController::class, 'findTer']);
+        Route::get('/by-jenis-ter/{jenisTerId}', [RangeBrutoApiController::class, 'byJenisTer']);
+        Route::get('/{id}', [RangeBrutoApiController::class, 'show']);
+    });
+    
+    
+    
+    Route::get('/karyawan-jabatan-perusahaan', [KaryawanJabatanPerusahaanController::class, 'index']);
+    Route::get('/karyawan-jabatan-perusahaan/{id}', [KaryawanJabatanPerusahaanController::class, 'show']);
+
+     // Karyawan without user
+    Route::get('/karyawan-without-user', [KaryawansWithoutUserController::class, 'index']);
+    Route::get('/karyawan-without-user/{id}', [KaryawansWithoutUserController::class, 'show']);
+
+    Route::get('/my-payroll', [PayrollController::class, 'getMyPayrollApi']);
+
+    // 🎯 INTERNAL API (minimal) — dilindungi auth:sanctum + ownership check
+    Route::prefix('payrolls')->group(function () {
+        Route::get('/by-karyawan/{karyawan_id}', [PayrollViewController::class, 'byKaryawan']);
+        Route::get('/periodes', [PayrollViewController::class, 'getPeriodes']);
+        Route::get('/{id}', [PayrollViewController::class, 'show']);
+        Route::post('/clear-cache', [PayrollViewController::class, 'clearCache']);
+    });
 });
-
-
-Route::get('/users', function () {
-    return User::select('id', 'name', 'face_descriptor')->get();
-});
-
-
+    
+// *
+//  * ====================================
+//  * USAGE EXAMPLES
+//  * ====================================
+//  * 
+//  * 1. Get files info:
+//  *    curl http://127.0.0.1:8000/api/files/karyawan/123/info \
+//  *         -H "Authorization: Bearer YOUR_TOKEN"
+//  *    
+//  *    Response:
+//  *    {
+//  *      "success": true,
+//  *      "karyawan_id": 123,
+//  *      "karyawan_nama": "John Doe",
+//  *      "files": {
+//  *        "pas_foto": {
+//  *          "available": true,
+//  *          "filename": "pas_foto_123.jpg",
+//  *          "url": "http://127.0.0.1:8000/api/files/karyawan/123/pas-foto"
+//  *        },
+//  *        "ktp": {
+//  *          "available": true,
+//  *          "filename": "ktp_123.jpg",
+//  *          "url": "http://127.0.0.1:8000/api/files/karyawan/123/ktp"
+//  *        }
+//  *      }
+//  *    }
+//  * 
+//  * 2. Get pas foto (return image file):
+//  *    curl http://127.0.0.1:8000/api/files/karyawan/123/pas-foto \
+//  *         -H "Authorization: Bearer YOUR_TOKEN" \
+//  *         --output pas_foto.jpg
+//  * 
+//  * 3. Display in HTML:
+//  *    <img src="http://127.0.0.1:8000/api/files/karyawan/123/pas-foto?token=YOUR_TOKEN" />
+//  *    
+//  *    Note: Token harus di-pass via query string karena <img> tidak bisa set header
+//  */
+/*
+ * ====================================
+ * DATABASE INDEX RECOMMENDATIONS
+ * ====================================
+ * 
+ * Untuk performance optimal dengan data ribuan, tambahkan index:
+ * 
+ * php artisan make:migration add_indexes_to_karyawans_table
+ * 
+ * Schema::table('karyawans', function (Blueprint $table) {
+ *     $table->index('status_resign');
+ *     $table->index('nama_lengkap');
+ *     $table->index('nik');
+ *     $table->index('email_pribadi');
+ *     $table->index('join_date');
+ *     $table->index(['status_resign', 'nama_lengkap']); // Composite index
+ * });
+ * 
+ * ====================================
+ * GENERATE SANCTUM TOKEN
+ * ====================================
+ * 
+ * php artisan tinker
+ * 
+ * $user = User::first(); // atau User::find(1)
+ * $token = $user->createToken('gaji-app-token', ['*'], now()->addYear())->plainTextToken;
+ * echo $token;
+ * 
+ * Copy token ke .env aplikasi GAJI:
+ * ATTENDANCE_API_TOKEN=4|P5pzEtGx7vKNF33LjV4KAj7ktNkqc25xApVZrlSWa1e9cbfa
+ * 
+ * ====================================
+ * USAGE EXAMPLES
+ * ====================================
+ * 
+ * 1. GET WITH PAGINATION:
+ *    curl http://127.0.0.1:8000/api/karyawan?page=1&per_page=50 \
+ *         -H "Authorization: Bearer YOUR_TOKEN"
+ * 
+ * 2. SEARCH:
+ *    curl http://127.0.0.1:8000/api/karyawan/search?q=john \
+ *         -H "Authorization: Bearer YOUR_TOKEN"
+ * 
+ * 3. GET MINIMAL FOR DROPDOWN:
+ *    curl http://127.0.0.1:8000/api/karyawan/active-minimal \
+ *         -H "Authorization: Bearer YOUR_TOKEN"
+ * 
+ * 4. GET STATISTICS:
+ *    curl http://127.0.0.1:8000/api/karyawan/stats \
+ *         -H "Authorization: Bearer YOUR_TOKEN"
+ * 
+ * 5. GET BY STATUS:
+ *    curl http://127.0.0.1:8000/api/karyawan/by-status-pernikahan/menikah \
+ *         -H "Authorization: Bearer YOUR_TOKEN"
+ * 
+ * 6. GET JOINED IN PERIOD:
+ *    curl http://127.0.0.1:8000/api/karyawan/joined-in/2024-01 \
+ *         -H "Authorization: Bearer YOUR_TOKEN"
+ * 
+ * 7. GET SINGLE:
+ *    curl http://127.0.0.1:8000/api/karyawan/123 \
+ *         -H "Authorization: Bearer YOUR_TOKEN"
+ */

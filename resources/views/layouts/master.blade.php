@@ -14,6 +14,7 @@
                 
                 @include('layouts.sidebar')
 
+                @yield('no-container')
                 <div class="app-main flex-column flex-row-fluid m-5" id="kt_app_main">
                     <div class="d-flex flex-column flex-column-fluid">
                         
@@ -31,4 +32,6 @@
     @include('layouts._scripts')
 
 </body>
+
+
 </html>

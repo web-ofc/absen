@@ -61,6 +61,9 @@ return new class extends Migration
             $table->double('check_in_lng')->nullable();
             $table->double('check_out_lat')->nullable();
             $table->double('check_out_lng')->nullable();
+            $table->string('note_late')->nullable();     // desk note
+            $table->boolean('status_izin_pulcep')->default(false);
+            $table->unsignedBigInteger('updated_by_id')->nullable();
             $table->timestamps();
 
             $table->foreign('user_id')->references('id')->on('users')->onDelete('cascade');

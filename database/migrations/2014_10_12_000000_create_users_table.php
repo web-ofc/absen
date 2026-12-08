@@ -11,39 +11,6 @@ return new class extends Migration
      */
     public function up(): void
     {
-        // Schema::create('users', function (Blueprint $table) {
-        //     $table->id();
-        //     $table->string('name');
-        //     $table->string('email')->unique();
-        //     $table->timestamp('email_verified_at')->nullable();
-        //     $table->string('password');
-        //     $table->rememberToken();
-        //     $table->timestamps();
-        // });
-        // Schema::create('users', function (Blueprint $table) {
-        //     $table->id();
-        //     $table->string('employee_id')->unique();
-        //     $table->string('name');
-        //     $table->string('email')->unique();
-        //     $table->timestamp('email_verified_at')->nullable();
-        //     $table->string('password');
-        //     $table->string('phone')->nullable();
-        //     $table->foreignId('division_id')->constrained();
-        //     $table->text('face_descriptor')->nullable(); // Face API JS descriptor
-        //     $table->boolean('can_attend_anywhere')->default(false);
-        //     $table->boolean('is_active')->default(true);
-        //     $table->rememberToken();
-        //     $table->timestamps();
-        // });
-        // Schema::create('users', function (Blueprint $table) {
-        //     $table->id();
-        //     $table->string('name');
-        //     $table->string('email')->unique();
-        //     $table->text('face_descriptor')->nullable(); // Data wajah dalam JSON
-        //     $table->string('photo')->nullable(); // Path foto
-        //     $table->boolean('is_active')->default(true);
-        //     $table->timestamps();
-        // });
         Schema::create('users', function (Blueprint $table) {
             $table->id();
             $table->string('name');
@@ -52,9 +19,12 @@ return new class extends Migration
             $table->text('face_descriptor')->nullable(); 
             $table->string('photo')->nullable(); 
             $table->boolean('is_active')->default(true);
-            $table->boolean('can_attend_anywhere')->default(false); // 🔥 bisa absen di semua geozone
-            $table->boolean('can_anytime')->default(false); // 🔥 bisa absen kapan saja
+            $table->boolean('can_attend_anywhere')->default(false); // bisa absen di semua geozone
+            $table->boolean('can_anytime')->default(false); // bisa absen kapan saja
             $table->foreignId('work_schedule_id')->nullable()->onDelete('cascade');
+            $table->foreignId('karyawan_id')->nullable()->onDelete('cascade');
+            $table->enum('role', ['admin','user','calon_karyawan']);
+            $table->string('daily_work_hours')->nullable(); // jadwal jam kerja isinya 7,8,9 
             $table->timestamps();
         });
 

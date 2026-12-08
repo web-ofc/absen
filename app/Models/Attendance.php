@@ -23,4 +23,8 @@ class Attendance extends Model
     {
         return $this->belongsTo(Geozone::class);
     }
+      public function updatedBy()
+    {
+        return $this->belongsTo(User::class,'updated_by_id');
+    }
 }

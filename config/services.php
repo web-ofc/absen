@@ -30,5 +30,12 @@ return [
         'secret' => env('AWS_SECRET_ACCESS_KEY'),
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
+    'payroll' => [
+        'url' => env('PAYROLL_API_URL'),
+        'token' => env('PAYROLL_API_TOKEN'),
+        'timeout' => env('PAYROLL_API_TIMEOUT', 30),
+    ],
+
+    
 
 ];

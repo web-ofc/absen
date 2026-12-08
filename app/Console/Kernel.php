@@ -12,7 +12,8 @@ class Kernel extends ConsoleKernel
      */
     protected function schedule(Schedule $schedule): void
     {
-        // $schedule->command('inspire')->hourly();
+        // Otomatis cek & buat periode cuti baru (termasuk auto-create tahun berikutnya tiap 1 Juli)
+        $schedule->command('cuti:sync-periode')->dailyAt('00:05')->timezone('Asia/Jakarta');
     }
 
     /**

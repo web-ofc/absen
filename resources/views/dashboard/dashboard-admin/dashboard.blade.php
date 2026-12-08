@@ -1,525 +1,663 @@
-<!DOCTYPE html>
-<html lang="id">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Responsive Navbar - Instagram Style</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
-    <style>
-        :root {
-            --primary-color: #405cf5;
-            --secondary-color: #6c757d;
-            --hover-color: #0d6efd;
-            --bg-color: #ffffff;
-            --text-color: #212529;
-            --border-color: #dee2e6;
-        }
+@extends('layouts.master')
 
-        body {
-            padding-bottom: 70px; /* Space for bottom nav on mobile */
-        }
+@section('title', $title)
 
-        /* Desktop Navbar (Top) */
-        .desktop-nav {
-            background: var(--bg-color);
-            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
-            border-bottom: 1px solid var(--border-color);
-        }
+@push('styles')
+<style>
+.dashboard-card {
+    transition: all 0.3s ease;
+}
+.dashboard-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 10px 20px rgba(0,0,0,0.1);
+}
+.alert-badge {
+    animation: pulse 2s infinite;
+}
+@keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+}
+</style>
+@endpush
 
-        .desktop-nav .navbar-brand {
-            font-weight: bold;
-            color: var(--primary-color) !important;
-            font-size: 1.5rem;
-        }
+@section('content')
+<div class="d-flex flex-column flex-column-fluid">
+    <!--begin::Toolbar-->
+    <div id="kt_app_toolbar" class="app-toolbar py-3 py-lg-6">
+        <div id="kt_app_toolbar_container" class="app-container d-flex flex-stack">
+            <div class="page-title d-flex flex-column justify-content-center flex-wrap me-3">
+                <h1 class="page-heading d-flex text-dark fw-bold fs-3 flex-column justify-content-center my-0">
+                    <i class="ki-duotone ki-element-11 fs-2 me-2">
+                        <span class="path1"></span>
+                        <span class="path2"></span>
+                        <span class="path3"></span>
+                        <span class="path4"></span>
+                    </i>
+                    Dashboard Admin HR System
+                </h1>
+                <ul class="breadcrumb breadcrumb-separatorless fw-semibold fs-7 my-0 pt-1">
+                    <li class="breadcrumb-item text-muted">
+                        <a href="{{ route('dashboard.admin') }}" class="text-muted text-hover-primary">Dashboard</a>
+                    </li>
+                    <li class="breadcrumb-item"><span class="bullet bg-gray-400 w-5px h-2px"></span></li>
+                    <li class="breadcrumb-item text-muted">Overview</li>
+                </ul>
+            </div>
+            <div class="d-flex align-items-center gap-2 gap-lg-3">
+                <button class="btn btn-sm btn-flex bg-body btn-color-gray-700 btn-active-color-primary fw-bold" onclick="location.reload()">
+                    <i class="ki-duotone ki-arrows-circle fs-6 text-muted me-1">
+                        <span class="path1"></span>
+                        <span class="path2"></span>
+                    </i>
+                    Refresh Data
+                </button>
+            </div>
+        </div>
+    </div>
 
-        .desktop-nav .nav-link {
-            color: var(--text-color) !important;
-            font-weight: 500;
-            padding: 0.75rem 1rem !important;
-            margin: 0 0.25rem;
-            border-radius: 0.5rem;
-            transition: all 0.3s ease;
-            position: relative;
-        }
-
-        .desktop-nav .nav-link:hover {
-            color: var(--hover-color) !important;
-            background-color: rgba(13, 110, 253, 0.1);
-            transform: translateY(-2px);
-        }
-
-        .desktop-nav .nav-link.active {
-            color: var(--primary-color) !important;
-            background-color: rgba(64, 92, 245, 0.1);
-        }
-
-        /* Mobile Bottom Navbar */
-        .mobile-nav {
-            position: fixed;
-            bottom: 0;
-            left: 0;
-            right: 0;
-            background: var(--bg-color);
-            border-top: 1px solid var(--border-color);
-            z-index: 1000;
-            box-shadow: 0 -2px 20px rgba(0,0,0,0.15);
-            backdrop-filter: blur(10px);
-        }
-
-        .mobile-nav .nav {
-            display: flex;
-            justify-content: space-around;
-            align-items: center;
-            padding: 0.5rem 0;
-        }
-
-        .mobile-nav .nav-item {
-            flex: 1;
-            text-align: center;
-        }
-
-        .mobile-nav .nav-link {
-            color: var(--secondary-color) !important;
-            padding: 0.5rem;
-            border-radius: 0.75rem;
-            transition: all 0.3s ease;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            text-decoration: none;
-        }
-
-        .mobile-nav .nav-link:hover {
-            color: var(--hover-color) !important;
-            background-color: rgba(13, 110, 253, 0.1);
-            transform: translateY(-3px);
-        }
-
-        .mobile-nav .nav-link.active {
-            color: var(--primary-color) !important;
-            background-color: rgba(64, 92, 245, 0.1);
-        }
-
-        .mobile-nav .nav-link i {
-            font-size: 1.5rem;
-            margin-bottom: 0.25rem;
-        }
-
-        .mobile-nav .nav-link span {
-            font-size: 0.75rem;
-            font-weight: 500;
-        }
-
-        /* Active indicator for mobile */
-        .mobile-nav .nav-link.active::before {
-            content: '';
-            position: absolute;
-            top: -2px;
-            left: 50%;
-            transform: translateX(-50%);
-            width: 20px;
-            height: 3px;
-            background: var(--primary-color);
-            border-radius: 0 0 3px 3px;
-        }
-
-        /* Content styling */
-        .content-section {
-            min-height: 100vh;
-            padding: 2rem 0;
-            display: none;
-        }
-
-        .content-section.active {
-            display: block;
-        }
-
-        .content-card {
-            background: var(--bg-color);
-            border-radius: 1rem;
-            padding: 2rem;
-            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
-            margin-bottom: 2rem;
-            border: 1px solid var(--border-color);
-        }
-
-        .content-card h2 {
-            color: var(--primary-color);
-            margin-bottom: 1rem;
-        }
-
-        /* Responsive breakpoints */
-        @media (max-width: 991.98px) {
-            .desktop-nav {
-                display: none !important;
-            }
-            body {
-                padding-top: 0;
-            }
-        }
-
-        @media (min-width: 992px) {
-            .mobile-nav {
-                display: none !important;
-            }
-            body {
-                padding-top: 80px;
-                padding-bottom: 0;
-            }
-        }
-
-        /* Animation for smooth transitions */
-        .fade-in {
-            animation: fadeIn 0.5s ease-in;
-        }
-
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(20px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-
-        /* Custom scrollbar */
-        ::-webkit-scrollbar {
-            width: 6px;
-        }
-
-        ::-webkit-scrollbar-track {
-            background: #f1f1f1;
-        }
-
-        ::-webkit-scrollbar-thumb {
-            background: var(--primary-color);
-            border-radius: 3px;
-        }
-    </style>
-</head>
-<body>
-    <!-- Desktop Navigation (Top) -->
-    <nav class="navbar navbar-expand-lg desktop-nav fixed-top">
-        <div class="container">
-            <a class="navbar-brand" href="#home">
-                <i class="fas fa-cube me-2"></i>MyApp
-            </a>
+    <!--begin::Content-->
+    <div id="kt_app_content" class="app-content flex-column-fluid">
+        <div id="kt_app_content_container" class="app-container">
             
-            <div class="navbar-nav ms-auto">
-                <a class="nav-link active" href="#home" data-section="home">
-                    <i class="fas fa-home me-2"></i>Beranda
-                </a>
-                <a class="nav-link" href="#explore" data-section="explore">
-                    <i class="fas fa-search me-2"></i>Jelajah
-                </a>
-                <a class="nav-link" href="#notifications" data-section="notifications">
-                    <i class="fas fa-bell me-2"></i>Notifikasi
-                </a>
-                <a class="nav-link" href="#messages" data-section="messages">
-                    <i class="fas fa-envelope me-2"></i>Pesan
-                </a>
-                <a class="nav-link" href="#profile" data-section="profile">
-                    <i class="fas fa-user me-2"></i>Profil
-                </a>
-            </div>
-        </div>
-    </nav>
-
-    <!-- Mobile Bottom Navigation -->
-    <nav class="mobile-nav d-lg-none">
-        <div class="nav">
-            <div class="nav-item">
-                <a class="nav-link active" href="#home" data-section="home">
-                    <i class="fas fa-home"></i>
-                    <span>Beranda</span>
-                </a>
-            </div>
-            <div class="nav-item">
-                <a class="nav-link" href="#explore" data-section="explore">
-                    <i class="fas fa-search"></i>
-                    <span>Jelajah</span>
-                </a>
-            </div>
-            <div class="nav-item">
-                <a class="nav-link" href="#notifications" data-section="notifications">
-                    <i class="fas fa-bell"></i>
-                    <span>Notifikasi</span>
-                </a>
-            </div>
-            <div class="nav-item">
-                <a class="nav-link" href="#messages" data-section="messages">
-                    <i class="fas fa-envelope"></i>
-                    <span>Pesan</span>
-                </a>
-            </div>
-            <div class="nav-item">
-                <a class="nav-link" href="#profile" data-section="profile">
-                    <i class="fas fa-user"></i>
-                    <span>Profil</span>
-                </a>
-            </div>
-        </div>
-    </nav>
-
-    <!-- Main Content -->
-    <main class="container-fluid">
-        <!-- Home Section -->
-        <section id="home" class="content-section active fade-in">
-            <div class="container">
-                <div class="content-card">
-                    <h2><i class="fas fa-home me-2"></i>Selamat Datang di Beranda</h2>
-                    <p class="lead">Ini adalah halaman beranda aplikasi Anda. Di desktop, menu berada di atas seperti navbar tradisional. Di tablet dan mobile, menu berada di bawah seperti Instagram untuk kemudahan akses dengan jempol.</p>
-                    <div class="row">
-                        <div class="col-md-6">
-                            <h4>Fitur Desktop:</h4>
-                            <ul>
-                                <li>Menu navbar di bagian atas</li>
-                                <li>Hover effects yang menarik</li>
-                                <li>Layout horizontal tradisional</li>
-                            </ul>
+            <!-- SECTION 1: Overview Cards dengan Notifikasi Pending -->
+            <div class="row g-5 g-xl-10 mb-5 mb-xl-10">
+                <!-- Total Karyawan -->
+                <div class="col-md-6 col-xl-3">
+                    <div class="card card-flush dashboard-card bgi-no-repeat bgi-size-contain bgi-position-x-end" style="background-color: #F1416C;background-image:url('{{ asset('assets/media/patterns/vector-1.png') }}')">
+                        <div class="card-header pt-5">
+                            <div class="card-title d-flex flex-column">
+                                <span class="fs-2hx fw-bold text-white me-2 lh-1 ls-n2">{{ $stats['total_users'] }}</span>
+                                <span class="text-white opacity-75 pt-1 fw-semibold fs-6">Total Karyawan</span>
+                            </div>
                         </div>
-                        <div class="col-md-6">
-                            <h4>Fitur Mobile:</h4>
-                            <ul>
-                                <li>Bottom navigation bar</li>
-                                <li>Icon dengan label</li>
-                                <li>Mudah dijangkau dengan jempol</li>
-                            </ul>
+                        <div class="card-body d-flex align-items-end pt-0">
+                            <div class="d-flex align-items-center flex-column mt-3 w-100">
+                                <div class="d-flex justify-content-between fw-bold fs-6 text-white opacity-75 w-100 mt-auto mb-2">
+                                    <span>Aktif: {{ $stats['active_users'] }}</span>
+                                    <span>{{ $stats['total_users'] > 0 ? number_format(($stats['active_users'] / $stats['total_users']) * 100, 1) : 0 }}%</span>
+                                </div>
+                                <div class="h-8px mx-3 w-100 bg-white bg-opacity-50 rounded">
+                                    <div class="bg-white rounded h-8px" style="width: {{ $stats['total_users'] > 0 ? ($stats['active_users'] / $stats['total_users']) * 100 : 0 }}%;"></div>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
-            </div>
-        </section>
 
-        <!-- Explore Section -->
-        <section id="explore" class="content-section">
-            <div class="container">
-                <div class="content-card">
-                    <h2><i class="fas fa-search me-2"></i>Halaman Jelajah</h2>
-                    <p>Temukan konten menarik di halaman jelajah. Navbar akan menyesuaikan dengan ukuran layar secara otomatis.</p>
-                    <div class="row">
-                        <div class="col-lg-4 col-md-6 mb-3">
-                            <div class="card">
-                                <div class="card-body">
-                                    <h5 class="card-title">Konten 1</h5>
-                                    <p class="card-text">Deskripsi konten yang menarik.</p>
+                <!-- Hadir Hari Ini -->
+                <div class="col-md-6 col-xl-3">
+                    <div class="card card-flush dashboard-card bgi-no-repeat bgi-size-contain bgi-position-x-end" style="background-color: #7239EA;background-image:url('{{ asset('assets/media/patterns/vector-2.png') }}')">
+                        <div class="card-header pt-5">
+                            <div class="card-title d-flex flex-column">
+                                <span class="fs-2hx fw-bold text-white me-2 lh-1 ls-n2">{{ $todayStats['present_today'] }}</span>
+                                <span class="text-white opacity-75 pt-1 fw-semibold fs-6">Hadir Hari Ini</span>
+                            </div>
+                        </div>
+                        <div class="card-body d-flex align-items-end pt-0">
+                            <div class="d-flex align-items-center flex-column mt-3 w-100">
+                                <div class="d-flex justify-content-between fw-bold fs-6 text-white opacity-75 w-100 mt-auto mb-2">
+                                    <span>{{ date('d M Y') }}</span>
+                                    <span>{{ $stats['active_users'] > 0 ? number_format(($todayStats['present_today'] / $stats['active_users']) * 100, 1) : 0 }}%</span>
+                                </div>
+                                <div class="h-8px mx-3 w-100 bg-white bg-opacity-50 rounded">
+                                    <div class="bg-white rounded h-8px" style="width: {{ $stats['active_users'] > 0 ? ($todayStats['present_today'] / $stats['active_users']) * 100 : 0 }}%;"></div>
                                 </div>
                             </div>
                         </div>
-                        <div class="col-lg-4 col-md-6 mb-3">
-                            <div class="card">
-                                <div class="card-body">
-                                    <h5 class="card-title">Konten 2</h5>
-                                    <p class="card-text">Deskripsi konten yang menarik.</p>
+                    </div>
+                </div>
+
+                <!-- Pending Approvals -->
+                <div class="col-md-6 col-xl-3">
+                    <div class="card card-flush dashboard-card bgi-no-repeat bgi-size-contain bgi-position-x-end" style="background-color: #FFC700;background-image:url('{{ asset('assets/media/patterns/vector-4.png') }}')">
+                        <div class="card-header pt-5">
+                            <div class="card-title d-flex flex-column">
+                                <span class="fs-2hx fw-bold text-white me-2 lh-1 ls-n2">{{ $pendingApprovals['total_pending'] }}</span>
+                                <span class="text-white opacity-75 pt-1 fw-semibold fs-6">Perlu Approval</span>
+                                @if($pendingApprovals['total_pending'] > 0)
+                                    <span class="badge badge-light-danger alert-badge mt-2">Butuh Tindakan!</span>
+                                @endif
+                            </div>
+                        </div>
+                        <div class="card-body d-flex align-items-end pt-0">
+                            <div class="d-flex align-items-center flex-column mt-3 w-100">
+                                <div class="d-flex justify-content-between fw-bold fs-7 text-white opacity-75 w-100 mt-auto mb-2">
+                                    <span>Cuti: {{ $pendingApprovals['pending_cuti'] }}</span>
+                                    <span>Sakit: {{ $pendingApprovals['pending_sakit'] }}</span>
+                                    <span>WFH: {{ $pendingApprovals['pending_wfh'] }}</span>
                                 </div>
                             </div>
                         </div>
-                        <div class="col-lg-4 col-md-6 mb-3">
-                            <div class="card">
-                                <div class="card-body">
-                                    <h5 class="card-title">Konten 3</h5>
-                                    <p class="card-text">Deskripsi konten yang menarik.</p>
+                    </div>
+                </div>
+
+                <!-- Lokasi & Jadwal -->
+                <div class="col-md-6 col-xl-3">
+                    <div class="card card-flush dashboard-card bgi-no-repeat bgi-size-contain bgi-position-x-end" style="background-color: #17C653;background-image:url('{{ asset('assets/media/patterns/vector-3.png') }}')">
+                        <div class="card-header pt-5">
+                            <div class="card-title d-flex flex-column">
+                                <span class="fs-2hx fw-bold text-white me-2 lh-1 ls-n2">{{ $stats['total_geozones'] }}</span>
+                                <span class="text-white opacity-75 pt-1 fw-semibold fs-6">Lokasi Kerja Aktif</span>
+                            </div>
+                        </div>
+                        <div class="card-body d-flex align-items-end pt-0">
+                            <div class="d-flex align-items-center flex-column mt-3 w-100">
+                                <div class="d-flex justify-content-between fw-bold fs-6 text-white opacity-75 w-100 mt-auto mb-2">
+                                    <span>Jadwal: {{ $stats['total_schedules'] }}</span>
+                                    <span>Perusahaan: {{ $stats['total_companies'] }}</span>
                                 </div>
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
-        </section>
 
-        <!-- Notifications Section -->
-        <section id="notifications" class="content-section">
-            <div class="container">
-                <div class="content-card">
-                    <h2><i class="fas fa-bell me-2"></i>Notifikasi</h2>
-                    <p>Lihat semua notifikasi terbaru Anda di sini.</p>
-                    <div class="list-group">
-                        <div class="list-group-item">
-                            <div class="d-flex w-100 justify-content-between">
-                                <h5 class="mb-1">Notifikasi Baru</h5>
-                                <small>3 hari yang lalu</small>
-                            </div>
-                            <p class="mb-1">Anda memiliki pesan baru dari sistem.</p>
+            <!-- SECTION 2: Today's Detailed Stats -->
+            <div class="row g-5 g-xl-10 mb-5 mb-xl-10">
+                <div class="col-xl-8">
+                    <div class="card card-flush h-md-100">
+                        <div class="card-header pt-7">
+                            <h3 class="card-title align-items-start flex-column">
+                                <span class="card-label fw-bold text-dark">Statistik Hari Ini</span>
+                                <span class="text-muted mt-1 fw-semibold fs-7">{{ date('l, d F Y') }}</span>
+                            </h3>
                         </div>
-                        <div class="list-group-item">
-                            <div class="d-flex w-100 justify-content-between">
-                                <h5 class="mb-1">Update Aplikasi</h5>
-                                <small class="text-muted">1 minggu yang lalu</small>
-                            </div>
-                            <p class="mb-1">Aplikasi telah diperbarui ke versi terbaru.</p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- Messages Section -->
-        <section id="messages" class="content-section">
-            <div class="container">
-                <div class="content-card">
-                    <h2><i class="fas fa-envelope me-2"></i>Pesan</h2>
-                    <p>Kelola semua percakapan Anda di sini.</p>
-                    <div class="row">
-                        <div class="col-md-8">
-                            <div class="list-group">
-                                <a href="#" class="list-group-item list-group-item-action">
-                                    <div class="d-flex w-100 justify-content-between">
-                                        <h5 class="mb-1">John Doe</h5>
-                                        <small>12:30</small>
+                        <div class="card-body">
+                            <div class="row g-5">
+                                <!-- Hadir -->
+                                <div class="col-md-3">
+                                    <div class="border border-dashed border-gray-300 rounded text-center p-5">
+                                        <i class="ki-duotone ki-check-circle fs-3x text-success mb-3">
+                                            <span class="path1"></span>
+                                            <span class="path2"></span>
+                                        </i>
+                                        <div class="fs-2hx fw-bold text-gray-800" data-kt-countup="true" data-kt-countup-value="{{ $todayStats['present_today'] }}">0</div>
+                                        <div class="fw-semibold text-gray-400 mt-2">Hadir</div>
                                     </div>
-                                    <p class="mb-1">Halo, bagaimana kabarmu?</p>
-                                    <small>Aktif sekarang</small>
-                                </a>
-                                <a href="#" class="list-group-item list-group-item-action">
-                                    <div class="d-flex w-100 justify-content-between">
-                                        <h5 class="mb-1">Jane Smith</h5>
-                                        <small>11:45</small>
+                                </div>
+                                <!-- Terlambat -->
+                                <div class="col-md-3">
+                                    <div class="border border-dashed border-gray-300 rounded text-center p-5">
+                                        <i class="ki-duotone ki-time fs-3x text-danger mb-3">
+                                            <span class="path1"></span>
+                                            <span class="path2"></span>
+                                        </i>
+                                        <div class="fs-2hx fw-bold text-gray-800" data-kt-countup="true" data-kt-countup-value="{{ $todayStats['late_today'] }}">0</div>
+                                        <div class="fw-semibold text-gray-400 mt-2">Terlambat</div>
                                     </div>
-                                    <p class="mb-1">Terima kasih untuk bantuannya!</p>
-                                    <small>Terakhir online 2 jam lalu</small>
-                                </a>
+                                </div>
+                                <!-- Belum Checkout -->
+                                <div class="col-md-3">
+                                    <div class="border border-dashed border-gray-300 rounded text-center p-5">
+                                        <i class="ki-duotone ki-entrance-right fs-3x text-warning mb-3">
+                                            <span class="path1"></span>
+                                            <span class="path2"></span>
+                                        </i>
+                                        <div class="fs-2hx fw-bold text-gray-800" data-kt-countup="true" data-kt-countup-value="{{ $todayStats['not_checkout'] }}">0</div>
+                                        <div class="fw-semibold text-gray-400 mt-2">Belum Checkout</div>
+                                    </div>
+                                </div>
+                                <!-- Cuti/Izin -->
+                                <div class="col-md-3">
+                                    <div class="border border-dashed border-gray-300 rounded text-center p-5">
+                                        <i class="ki-duotone ki-calendar fs-3x text-info mb-3">
+                                            <span class="path1"></span>
+                                            <span class="path2"></span>
+                                        </i>
+                                        <div class="fs-2hx fw-bold text-gray-800" data-kt-countup="true" data-kt-countup-value="{{ $todayStats['on_leave'] + $todayStats['sick_leave'] + $todayStats['wfh_today'] }}">0</div>
+                                        <div class="fw-semibold text-gray-400 mt-2">Cuti/Sakit/WFH</div>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>
                 </div>
-            </div>
-        </section>
 
-        <!-- Profile Section -->
-        <section id="profile" class="content-section">
-            <div class="container">
-                <div class="content-card">
-                    <h2><i class="fas fa-user me-2"></i>Profil Pengguna</h2>
-                    <div class="row">
-                        <div class="col-md-4 text-center">
-                            <div class="profile-avatar mb-3">
-                                <i class="fas fa-user-circle fa-5x text-primary"></i>
-                            </div>
-                            <h4>Nama Pengguna</h4>
-                            <p class="text-muted">@username</p>
+                <!-- Contract Expiring Soon -->
+                <div class="col-xl-4">
+                    <div class="card card-flush h-md-100">
+                        <div class="card-header pt-7">
+                            <h3 class="card-title align-items-start flex-column">
+                                <span class="card-label fw-bold text-dark">Kontrak Akan Habis</span>
+                                <span class="text-muted mt-1 fw-semibold fs-7">30 hari ke depan</span>
+                            </h3>
                         </div>
-                        <div class="col-md-8">
-                            <h4>Informasi Profil</h4>
-                            <form>
-                                <div class="mb-3">
-                                    <label for="fullName" class="form-label">Nama Lengkap</label>
-                                    <input type="text" class="form-control" id="fullName" value="Nama Pengguna">
+                        <div class="card-body pt-5">
+                            @forelse($contractExpiring as $contract)
+                                <div class="d-flex align-items-center mb-5">
+                                    <div class="symbol symbol-40px me-3">
+                                        <div class="symbol-label bg-light-danger">
+                                            <i class="ki-duotone ki-document fs-2 text-danger">
+                                                <span class="path1"></span>
+                                                <span class="path2"></span>
+                                            </i>
+                                        </div>
+                                    </div>
+                                    <div class="flex-grow-1">
+                                        <a href="#" class="text-dark fw-bold text-hover-primary fs-6">{{ $contract->karyawan->nama_lengkap ?? 'N/A' }}</a>
+                                        <span class="text-muted fw-semibold d-block">{{ \Carbon\Carbon::parse($contract->end_date_kontrak)->format('d M Y') }}</span>
+                                    </div>
+                                    <span class="badge badge-light-danger">{{ \Carbon\Carbon::parse($contract->end_date_kontrak)->diffInDays(now()) }} hari</span>
                                 </div>
-                                <div class="mb-3">
-                                    <label for="email" class="form-label">Email</label>
-                                    <input type="email" class="form-control" id="email" value="user@example.com">
+                            @empty
+                                <div class="text-center text-muted">
+                                    <i class="ki-duotone ki-information-5 fs-3x mb-3">
+                                        <span class="path1"></span>
+                                        <span class="path2"></span>
+                                        <span class="path3"></span>
+                                    </i>
+                                    <p>Tidak ada kontrak yang akan habis</p>
                                 </div>
-                                <div class="mb-3">
-                                    <label for="bio" class="form-label">Bio</label>
-                                    <textarea class="form-control" id="bio" rows="3">Deskripsi singkat tentang diri Anda...</textarea>
-                                </div>
-                                <button type="submit" class="btn btn-primary">Simpan Perubahan</button>
-                            </form>
+                            @endforelse
                         </div>
                     </div>
                 </div>
             </div>
-        </section>
-    </main>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-    <script>
-        // Navigation functionality
-        document.addEventListener('DOMContentLoaded', function() {
-            const navLinks = document.querySelectorAll('.nav-link[data-section]');
-            const sections = document.querySelectorAll('.content-section');
+            <!-- SECTION 3: Charts -->
+            <div class="row g-5 g-xl-10 mb-5 mb-xl-10">
+                <!-- Attendance Trend Chart -->
+                <div class="col-xl-8">
+                    <div class="card card-flush h-xl-100">
+                        <div class="card-header pt-7">
+                            <h3 class="card-title align-items-start flex-column">
+                                <span class="card-label fw-bold text-dark">Tren Kehadiran 7 Hari Terakhir</span>
+                                <span class="text-muted mt-1 fw-semibold fs-7">Grafik kehadiran harian</span>
+                            </h3>
+                        </div>
+                        <div class="card-body pt-6">
+                            <div id="kt_charts_attendance_trend" style="height: 350px"></div>
+                        </div>
+                    </div>
+                </div>
 
-            function showSection(sectionId) {
-                // Hide all sections
-                sections.forEach(section => {
-                    section.classList.remove('active');
-                });
+                <!-- Top Performers -->
+                <div class="col-xl-4">
+                    <div class="card card-flush h-xl-100">
+                        <div class="card-header pt-7">
+                            <h3 class="card-title align-items-start flex-column">
+                                <span class="card-label fw-bold text-dark">Top Performers</span>
+                                <span class="text-muted mt-1 fw-semibold fs-7">Kehadiran terbaik bulan ini</span>
+                            </h3>
+                        </div>
+                        <div class="card-body">
+                            @forelse($topPerformers as $index => $performer)
+                                <div class="d-flex align-items-center mb-6">
+                                    <div class="symbol symbol-45px me-4">
+                                        @if($performer->photo)
+                                            <img src="{{ asset('storage/' . $performer->photo) }}" alt="{{ $performer->name }}" />
+                                        @else
+                                            <div class="symbol-label bg-light-primary text-primary fw-bold fs-5">
+                                                {{ strtoupper(substr($performer->name, 0, 1)) }}
+                                            </div>
+                                        @endif
+                                    </div>
+                                    <div class="flex-grow-1">
+                                        <span class="text-dark fw-bold text-hover-primary fs-6 d-block">{{ $performer->name }}</span>
+                                        <span class="text-muted fw-semibold">{{ $performer->attendances_count }} kehadiran</span>
+                                    </div>
+                                    @if($index == 0)
+                                        <i class="ki-duotone ki-crown fs-2 text-warning"></i>
+                                    @elseif($index == 1)
+                                        <i class="ki-duotone ki-medal-star fs-2 text-primary"></i>
+                                    @elseif($index == 2)
+                                        <i class="ki-duotone ki-star fs-2 text-success"></i>
+                                    @else
+                                        <span class="badge badge-light-primary">#{{ $index + 1 }}</span>
+                                    @endif
+                                </div>
+                            @empty
+                                <div class="text-center text-muted py-10">Belum ada data</div>
+                            @endforelse
+                        </div>
+                    </div>
+                </div>
+            </div>
 
-                // Show target section
-                const targetSection = document.getElementById(sectionId);
-                if (targetSection) {
-                    targetSection.classList.add('active', 'fade-in');
-                }
+            <!-- SECTION 4: Recent Activities & Distribution -->
+            <div class="row g-5 g-xl-10 mb-5 mb-xl-10">
+                <!-- Recent Attendances -->
+                <div class="col-xl-6">
+                    <div class="card card-flush h-xl-100">
+                        <div class="card-header pt-7">
+                            <h3 class="card-title align-items-start flex-column">
+                                <span class="card-label fw-bold text-dark">Aktivitas Terbaru</span>
+                                <span class="text-muted mt-1 fw-semibold fs-7">10 absensi terakhir</span>
+                            </h3>
+                            <div class="card-toolbar">
+                                <a href="{{ route('attendancereport.index') }}" class="btn btn-sm btn-light-primary">Lihat Semua</a>
+                            </div>
+                        </div>
+                        <div class="card-body">
+                            <div class="scroll-y h-400px pe-3">
+                                @forelse($recentAttendances as $attendance)
+                                    <div class="d-flex align-items-center mb-7">
+                                        <div class="symbol symbol-50px me-4">
+                                            @if($attendance->user->photo)
+                                                <img src="{{ asset('storage/' . $attendance->user->photo) }}" alt="{{ $attendance->user->name }}" />
+                                            @else
+                                                <div class="symbol-label bg-light-primary text-primary fw-bold">
+                                                    {{ strtoupper(substr($attendance->user->name, 0, 1)) }}
+                                                </div>
+                                            @endif
+                                        </div>
+                                        <div class="flex-grow-1">
+                                            <a href="#" class="text-dark fw-bold text-hover-primary fs-6">{{ $attendance->user->name }}</a>
+                                            <span class="text-muted fw-semibold d-block fs-7">
+                                                @if($attendance->time_in && $attendance->time_out)
+                                                    In: {{ \Carbon\Carbon::parse($attendance->time_in)->format('H:i') }} | Out: {{ \Carbon\Carbon::parse($attendance->time_out)->format('H:i') }}
+                                                @elseif($attendance->time_in)
+                                                    Check-in: {{ \Carbon\Carbon::parse($attendance->time_in)->format('H:i') }}
+                                                @endif
+                                            </span>
+                                        </div>
+                                        <div class="text-end">
+                                            @if($attendance->time_in && $attendance->time_out)
+                                                <span class="badge badge-light-success">Selesai</span>
+                                            @elseif($attendance->time_in)
+                                                <span class="badge badge-light-warning">Aktif</span>
+                                            @endif
+                                            <div class="text-muted fs-8 mt-1">{{ \Carbon\Carbon::parse($attendance->created_at)->diffForHumans() }}</div>
+                                        </div>
+                                    </div>
+                                @empty
+                                    <div class="text-center py-10 text-muted">Belum ada aktivitas</div>
+                                @endforelse
+                            </div>
+                        </div>
+                    </div>
+                </div>
 
-                // Update active nav links
-                navLinks.forEach(link => {
-                    link.classList.remove('active');
-                });
+                <div class="col-xl-6">
+                    <!-- Birthday This Month -->
+                    <div class="card card-flush">
+                        <div class="card-header pt-5">
+                            <h3 class="card-title align-items-start flex-column">
+                                <span class="card-label fw-bold text-dark">Ulang Tahun Bulan Ini</span>
+                            </h3>
+                        </div>
+                        <div class="card-body pt-5">
+                            @forelse($birthdaysThisMonth as $birthday)
+                                <div class="d-flex align-items-center mb-5">
+                                    <div class="symbol symbol-40px me-3">
+                                        <div class="symbol-label bg-light-{{ $birthday->is_birthday_today ? 'success' : ($birthday->is_birthday_passed ? 'secondary' : 'warning') }}">
+                                            <i class="ki-duotone ki-gift fs-2 text-{{ $birthday->is_birthday_today ? 'success' : ($birthday->is_birthday_passed ? 'secondary' : 'warning') }}">
+                                                <span class="path1"></span>
+                                                <span class="path2"></span>
+                                                <span class="path3"></span>
+                                                <span class="path4"></span>
+                                            </i>
+                                        </div>
+                                    </div>
+                                    <div class="flex-grow-1">
+                                        <span class="text-gray-800 fw-bold fs-6 d-block">
+                                            {{ $birthday->nama_lengkap }}
+                                            @if($birthday->is_birthday_today)
+                                                <span class="badge badge-success ms-2">Hari Ini! 🎉</span>
+                                            @elseif($birthday->is_birthday_passed)
+                                                <span class="badge badge-secondary ms-2">Sudah Lewat</span>
+                                            @endif
+                                        </span>
+                                        <span class="text-muted fw-semibold fs-7">
+                                            {{ $birthday->tanggal_lahir_only->format('d M Y') }}
+                                            ({{ $birthday->tanggal_lahir_only->age }} tahun)
+                                        </span>
+                                    </div>
+                                </div>
+                            @empty
+                                <div class="text-center py-5 text-muted">Tidak ada ulang tahun bulan ini</div>
+                            @endforelse
+                        </div>
+                    </div>
+                </div>
+                
+            </div>
 
-                // Set active nav links
-                const activeLinks = document.querySelectorAll(`[data-section="${sectionId}"]`);
-                activeLinks.forEach(link => {
-                    link.classList.add('active');
-                });
-            }
+          
+            <!-- SECTION 6: Geozone & Leave Stats -->
+            <div class="row g-5 g-xl-10 mb-5 mb-xl-10">
+                <!-- Geozone Usage -->
+                <div class="col-xl-8">
+                    <div class="card card-flush h-xl-100">
+                        <div class="card-header pt-7">
+                            <h3 class="card-title align-items-start flex-column">
+                                <span class="card-label fw-bold text-dark">Penggunaan Lokasi Kerja</span>
+                                <span class="text-muted mt-1 fw-semibold fs-7">5 lokasi dengan pengguna terbanyak</span>
+                            </h3>
+                        </div>
+                        <div class="card-body">
+                            <div class="row">
+                                @forelse($geozoneStats as $index => $geozone)
+                                    <div class="col-md-6 col-lg-4 mb-7">
+                                        <div class="d-flex align-items-center p-5 rounded bg-light-{{ ['primary', 'success', 'warning', 'danger', 'info'][$index % 5] }}">
+                                            <div class="symbol symbol-50px me-4">
+                                                <div class="symbol-label bg-{{ ['primary', 'success', 'warning', 'danger', 'info'][$index % 5] }}">
+                                                    <i class="ki-duotone ki-geolocation fs-2x text-white">
+                                                        <span class="path1"></span>
+                                                        <span class="path2"></span>
+                                                    </i>
+                                                </div>
+                                            </div>
+                                            <div class="flex-grow-1">
+                                                <span class="text-gray-800 fw-bold fs-6 d-block">{{ $geozone->name }}</span>
+                                                <span class="text-muted fw-semibold fs-7">{{ $geozone->users_count }} pengguna</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                @empty
+                                    <div class="col-12 text-center py-10 text-muted">Belum ada data lokasi</div>
+                                @endforelse
+                            </div>
+                        </div>
+                    </div>
+                </div>
 
-            // Add click event listeners
-            navLinks.forEach(link => {
-                link.addEventListener('click', function(e) {
-                    e.preventDefault();
-                    const sectionId = this.getAttribute('data-section');
-                    showSection(sectionId);
+                <!-- Leave Statistics & Birthday -->
+                <div class="col-xl-4">
+                    <!-- Leave Stats -->
+                    <div class="card card-flush mb-5">
+                        <div class="card-header pt-5">
+                            <h3 class="card-title align-items-start flex-column">
+                                <span class="card-label fw-bold text-dark">Statistik Cuti Bulan Ini</span>
+                            </h3>
+                        </div>
+                        <div class="card-body pt-5">
+                            <div class="d-flex align-items-center mb-5">
+                                <div class="symbol symbol-40px me-3">
+                                    <div class="symbol-label bg-light-primary">
+                                        <i class="ki-duotone ki-calendar-tick fs-2 text-primary"></i>
+                                    </div>
+                                </div>
+                                <div class="flex-grow-1">
+                                    <span class="text-gray-800 fw-semibold fs-6">Cuti</span>
+                                </div>
+                                <span class="badge badge-light-primary fs-3">{{ $leaveStats['approved_cuti'] }}</span>
+                            </div>
+                            <div class="d-flex align-items-center mb-5">
+                                <div class="symbol symbol-40px me-3">
+                                    <div class="symbol-label bg-light-danger">
+                                        <i class="ki-duotone ki-cross-circle fs-2 text-danger"></i>
+                                    </div>
+                                </div>
+                                <div class="flex-grow-1">
+                                    <span class="text-gray-800 fw-semibold fs-6">Sakit</span>
+                                </div>
+                                <span class="badge badge-light-danger fs-3">{{ $leaveStats['approved_sakit'] }}</span>
+                            </div>
+                            <div class="d-flex align-items-center">
+                                <div class="symbol symbol-40px me-3">
+                                    <div class="symbol-label bg-light-info">
+                                        <i class="ki-duotone ki-home fs-2 text-info"></i>
+                                    </div>
+                                </div>
+                                <div class="flex-grow-1">
+                                    <span class="text-gray-800 fw-semibold fs-6">Work From Home</span>
+                                </div>
+                                <span class="badge badge-light-info fs-3">{{ $leaveStats['approved_wfh'] }}</span>
+                            </div>
+                        </div>
+                    </div>
+
                     
-                    // Smooth scroll to top on mobile
-                    if (window.innerWidth < 992) {
-                        window.scrollTo({
-                            top: 0,
-                            behavior: 'smooth'
-                        });
-                    }
-                });
-            });
+                </div>
+            </div>
 
-            // Handle window resize
-            window.addEventListener('resize', function() {
-                // Force recalculation of layouts on resize
-                const activeSection = document.querySelector('.content-section.active');
-                if (activeSection) {
-                    activeSection.classList.remove('fade-in');
-                    setTimeout(() => {
-                        activeSection.classList.add('fade-in');
-                    }, 10);
-                }
-            });
-        });
 
-        // Add some interactive elements
-        document.addEventListener('click', function(e) {
-            if (e.target.classList.contains('nav-link')) {
-                // Add ripple effect
-                const ripple = document.createElement('span');
-                ripple.style.cssText = `
-                    position: absolute;
-                    border-radius: 50%;
-                    background: rgba(255,255,255,0.6);
-                    transform: scale(0);
-                    animation: ripple 0.6s linear;
-                    pointer-events: none;
-                `;
-                
-                const rect = e.target.getBoundingClientRect();
-                const size = Math.max(rect.width, rect.height);
-                ripple.style.width = ripple.style.height = size + 'px';
-                ripple.style.left = (e.clientX - rect.left - size / 2) + 'px';
-                ripple.style.top = (e.clientY - rect.top - size / 2) + 'px';
-                
-                e.target.style.position = 'relative';
-                e.target.appendChild(ripple);
-                
-                setTimeout(() => {
-                    ripple.remove();
-                }, 600);
+        </div>
+    </div>
+</div>
+
+@push('scripts')
+<script>
+// Initialize attendance trend chart
+var initAttendanceTrendChart = function() {
+    var element = document.getElementById("kt_charts_attendance_trend");
+    
+    if (!element) {
+        return;
+    }
+    
+    var attendanceData = @json($attendanceTrend);
+    
+    var options = {
+        series: [{
+            name: 'Kehadiran',
+            data: attendanceData.map(item => item.count)
+        }],
+        chart: {
+            fontFamily: 'inherit',
+            type: 'area',
+            height: 350,
+            toolbar: {
+                show: false
             }
-        });
-
-        // Add CSS for ripple animation
-        const style = document.createElement('style');
-        style.textContent = `
-            @keyframes ripple {
-                to {
-                    transform: scale(4);
-                    opacity: 0;
+        },
+        plotOptions: {},
+        legend: {
+            show: false
+        },
+        dataLabels: {
+            enabled: false
+        },
+        fill: {
+            type: 'gradient',
+            gradient: {
+                shadeIntensity: 1,
+                opacityFrom: 0.4,
+                opacityTo: 0.1,
+                stops: [0, 90, 100]
+            }
+        },
+        stroke: {
+            curve: 'smooth',
+            show: true,
+            width: 3,
+            colors: ['#5E72E4']
+        },
+        xaxis: {
+            categories: attendanceData.map(item => item.date),
+            axisBorder: {
+                show: false,
+            },
+            axisTicks: {
+                show: false
+            },
+            labels: {
+                style: {
+                    colors: '#8c9097',
+                    fontSize: '13px'
                 }
             }
-        `;
-        document.head.appendChild(style);
-    </script>
-</body>
-</html>
+        },
+        yaxis: {
+            labels: {
+                style: {
+                    colors: '#8c9097',
+                    fontSize: '13px'
+                },
+                formatter: function (val) {
+                    return Math.floor(val);
+                }
+            }
+        },
+        states: {
+            normal: {
+                filter: {
+                    type: 'none',
+                    value: 0
+                }
+            },
+            hover: {
+                filter: {
+                    type: 'none',
+                    value: 0
+                }
+            },
+            active: {
+                allowMultipleDataPointsSelection: false,
+                filter: {
+                    type: 'none',
+                    value: 0
+                }
+            }
+        },
+        tooltip: {
+            style: {
+                fontSize: '12px'
+            },
+            y: {
+                formatter: function (val) {
+                    return val + ' orang'
+                }
+            }
+        },
+        colors: ['#5E72E4'],
+        grid: {
+            borderColor: '#e5e7eb',
+            strokeDashArray: 4,
+            yaxis: {
+                lines: {
+                    show: true
+                }
+            }
+        },
+        markers: {
+            size: 5,
+            colors: ['#5E72E4'],
+            strokeColors: '#fff',
+            strokeWidth: 3,
+            hover: {
+                size: 7
+            }
+        }
+    };
+    
+    var chart = new ApexCharts(element, options);
+    chart.render();
+}
+
+// Counter animation
+var initCounters = function() {
+    var elements = [].slice.call(document.querySelectorAll('[data-kt-countup="true"]'));
+    elements.map(function (element) {
+        var odometer = new KTCountUp(element, {
+            duration: 2000
+        });
+        
+        if (odometer) {
+            odometer.start();
+        }
+    });
+}
+
+// Initialize on document ready
+KTUtil.onDOMContentLoaded(function() {
+    initAttendanceTrendChart();
+    initCounters();
+});
+
+</script>
+@endpush
+@endsection
+
