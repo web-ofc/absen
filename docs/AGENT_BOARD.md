@@ -26,6 +26,7 @@ Aturan ada di [../CLAUDE.md](../CLAUDE.md). Klaim lock sebelum edit, lepas setel
 
 | Tanggal | Hash | Ringkasan |
 |---|---|---|
+| 2026-12-09 | `757fe84` | Web dirampingkan: halaman yang pakai wajah/peta/kalender wajib `@section('butuh-faceapi' / 'butuh-peta' / 'butuh-kalender', '1')`; skrip demo Metronic dicabut; cache aset vendor 7 hari di `public/.htaccess` |
 | 2026-12-08 | `507c44d` | Absen web kembali ke versi tombol (seperti produksi); sudah di-push |
 | 2026-12-08 | `e848760` | Gabung fitur khusus server produksi ke repo (absen WFH/luar zona, calon karyawan, matriks, login); sudah di-push |
 | 2026-12-08 | `828062b` | Fix collation `v_daily_attendance_log` (dashboard 500), dites lokal; sudah di-push |
