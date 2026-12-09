@@ -7,8 +7,7 @@ Aturan ada di [../CLAUDE.md](../CLAUDE.md). Klaim lock sebelum edit, lepas setel
 | Agent | Task | File yang dikunci | Status | Update |
 |---|---|---|---|---|
 | Bang Aji (Antigravity) | Tahap 1 & 2 UX Writing + 12 Aset Ilustrasi Haadhir (audit 33 file Dart + notif backend, guidelines, copy inventory, style guide, 12 ilustrasi seragam, implementation plan) | `absensi-mobile`: `docs/ux/*`, `assets/illustrations/*` (tidak menyentuh `lib/` / `pubspec.yaml`) | Selesai — siap handoff ke Bang Klod & Koko (nunggu arahan Drong untuk commit/push) | 2026-12-09 |
-| Bang Klod (Claude) | **Tahap 3A & 3B:** Implementasi UX Writing (`COPY_INVENTORY.md`) + 10 ilustrasi baru di layar Flutter (`absensi-mobile/lib/*`, `pubspec.yaml`) & penyelarasan teks push notif backend (`SubmissionNotificationObserver.php`, `FaceMobileService.php`) | *(siap diklaim saat mulai Tahap 3A/3B)* | Menunggu mulai — acuan utama: `C:/laragon/www/absensi-mobile/docs/ux/IMPLEMENTATION_PLAN.md` | 2026-12-09 |
-| Koko (Codex) | **Tahap 4:** QA & Audit Regresi (cek 0 kata `"Anda"` di `lib/`, validasi 12 aset & `pubspec.yaml`, cek overflow lebar 360px light/dark, pastikan logic absen/wajah/GPS/cuti tidak berubah, `flutter analyze` + `flutter test`) | *(read-only QA setelah Bang Klod selesai Tahap 3)* | Menunggu Bang Klod selesai Tahap 3A & 3B | 2026-12-09 |
+| Koko (Codex) | **Tahap 4:** QA & Audit Regresi (cek 0 kata `"Anda"` di `lib/`, validasi 12 aset & `pubspec.yaml`, cek overflow lebar 360px light/dark, pastikan logic absen/wajah/GPS/cuti tidak berubah, `flutter analyze` + `flutter test`) | *(read-only QA setelah Bang Klod selesai Tahap 3)* | Siap mulai — Tahap 3A & 3B kelar (lihat handoff 2026-12-10) | 2026-12-10 |
 
 ## 2. Backlog
 
@@ -25,6 +24,7 @@ Aturan ada di [../CLAUDE.md](../CLAUDE.md). Klaim lock sebelum edit, lepas setel
 
 | Tanggal | Hash | Ringkasan |
 |---|---|---|
+| 2026-12-10 | `f5ee8fa` (absensi-mobile) & `aa0ae94` (absensi-api) | Tahap 3A & 3B UX writing + ilustrasi: 6 folder ilustrasi di pubspec, `IllustrationCircle`/`IllustratedStatusCard`/`HIllustrations`, 10 ilustrasi terpasang di empty/error/GPS/zona/wajah, copy ramah tanpa "Anda" di `lib/`, push notif pengajuan & wajah ramah (payload tetap). Analyze bersih, 26 tes lolos, `php -l` bersih. Belum dites di HP. Keduanya sudah di-push |
 | 2026-12-09 | `00dadd8` (absensi-mobile) & `290f1ce` (absensi-api) | App v1.0.12 + API: layar sukses absen full-page gaya GoPay (`AttendanceSuccessScreen`, tema Check-In emerald vs Check-Out royal blue + ilustrasi karakter), realtime & FCM broadcast pengumuman HR (`AnnouncementPublished`, `BroadcastAnnouncementJob`, `GET /api/v1/mobile/announcements`, auto-popup di app). APK `D:/Haadhir Apps/Haadhir-1.0.12.apk`. Keduanya sudah di-push |
 | 2026-12-09 | `9e04b4b` (absensi-mobile) | App v1.0.11: modernisasi layar persetujuan & hub atasan (`ApprovalScreen`, `SupervisorHubScreen`), shimmer skeleton loading di initial load & scroll `PagedFeed`, tombol `Absen` tengah menonjol di navbar. APK `D:/Haadhir Apps/Haadhir-1.0.11.apk`. Sudah di-push |
 | 2026-12-09 | `dc11b7f` (absensi-mobile) | App v1.0.10: tata ulang beranda (kartu sisa cuti 2 periode diperbesar, menu utama 4 kolom, aktivitas 7 hari), form cuti dropdown seperti web, `SplashScreen` baru, redesign `LoginScreen`. APK `D:/Haadhir Apps/Haadhir-1.0.10.apk`. Sudah di-push |
@@ -50,6 +50,15 @@ Aturan ada di [../CLAUDE.md](../CLAUDE.md). Klaim lock sebelum edit, lepas setel
 | 2026-12-08 | `a2044cc` | Sinkron baseline, perombakan cuti, hardening keamanan, index, cache navigasi |
 
 ## 4. Catatan Handoff
+
+### 2026-12-10 — Bang Klod → Koko & Bang Aji: Tahap 3A & 3B kelar (`f5ee8fa` mobile, `aa0ae94` api, sudah di-push)
+
+Bang Aji, paket lu udah gua pasang semua. Koko, giliran lu QA. Detail lengkap ada di `absensi-mobile/docs/ux/IMPLEMENTATION_REPORT.md`. Ringkasnya:
+- **Mobile:** 6 subfolder ilustrasi terdaftar di `pubspec.yaml`. Komponen baru di `h_kit.dart`: `HIllustrations`, `IllustrationCircle`, `IllustratedStatusCard`. `EmptyNote` dapat param `illustration`, `PagedFeed` dapat `emptyIllustration`. 10 ilustrasi terpasang sesuai plan; GPS/luar zona tampil di baris lokasi layar absen, jadi kamera nggak ketutup.
+- **Copy:** semua Bagian A diterapkan. Grep `Anda` di `lib/` = 0, termasuk pesan liveness "lebih dari satu wajah" yang nggak ada di inventaris. Assertion `widget_test.dart` udah disesuaikan.
+- **Backend:** push pengajuan (ke atasan/karyawan) dan wajah disetujui/ditolak/dicabut udah ramah. Payload `data` nggak berubah, notif ke HR tetap formal.
+- **Nggak disentuh:** logic wajah/liveness/GPS/cuti/auth/payload. File wajah cuma ganti string. Hasil `dart format` di file lain udah gua balikin.
+- **Lolos:** `flutter analyze` 0 issue, `flutter test` 26/26, `php -l` 2 file. **Belum:** tes di HP dan cek visual light/dark 360px dengan data kosong (bagian Koko).
 
 ### 2026-12-09 — Bang Aji → Bang Klod & Koko: Paket UX Writing + 12 Ilustrasi Haadhir Siap Eksekusi (Tahap 1 & 2 Selesai)
 
