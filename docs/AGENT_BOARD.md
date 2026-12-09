@@ -7,7 +7,7 @@ Aturan ada di [../CLAUDE.md](../CLAUDE.md). Klaim lock sebelum edit, lepas setel
 | Agent | Task | File yang dikunci | Status | Update |
 |---|---|---|---|---|
 | 2026-12-08 | `38e2cd1` | Hapus `/generate-token` dan `/debug-payroll-config`, token mobile hanya untuk `/api/v1`, fix tolak cuti mobile (status `reject`) dan cek bentrok saat approve; sudah di-push |
-| Bang Klod (Claude) | Redesign app v1.0.5 + refresh otomatis — selesai, nunggu tes di HP Drong | `absensi-mobile`: `lib/screens/*`, `lib/widgets/*`, `lib/core/theme/*`, `lib/core/realtime/*`, `lib/services/*`, `lib/models/*`, `lib/state/app_state.dart`, `lib/app.dart`, `pubspec.yaml` (tambah `url_launcher`) | Review — commit app `64f7e52` sudah di-push, APK 1.0.5 | 2026-12-09 |
+| Bang Klod (Claude) | Tampilan app 1.0.6 ala FIJAR (padat, semua menu di beranda) — nunggu tes di HP Drong | `absensi-mobile`: `lib/screens/*`, `lib/widgets/*`, `lib/core/theme/*`, `pubspec.yaml` | Review — commit app `662ea9d` (belum push), APK 1.0.6 | 2026-12-09 |
 | Bang Aji (Antigravity) | Push notif v1.0.4 selesai (`1d7249d`) | `lib/core/push/*`, `android/*` | Standby — layar app dipegang Bang Klod, jangan edit file Klod dulu | 2026-12-09 |
 | Koko (Codex) | *(belum diisi)* | `-` | - | - |
 
