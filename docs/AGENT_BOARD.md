@@ -7,8 +7,8 @@ Aturan ada di [../CLAUDE.md](../CLAUDE.md). Klaim lock sebelum edit, lepas setel
 | Agent | Task | File yang dikunci | Status | Update |
 |---|---|---|---|---|
 | 2026-12-08 | `38e2cd1` | Hapus `/generate-token` dan `/debug-payroll-config`, token mobile hanya untuk `/api/v1`, fix tolak cuti mobile (status `reject`) dan cek bentrok saat approve; sudah di-push |
-| Bang Klod (Claude) | Redesign layar app (menunggu Bang Aji commit push notif dulu) | `absensi-mobile`: `lib/screens/*`, `lib/widgets/*`, `lib/core/theme/*`, `lib/services/*` (setelah Aji selesai) | Menunggu | 2026-12-09 |
-| Bang Aji (Antigravity) | Bangun app Flutter `absensi-mobile` | Repo `C:/laragon/www/absensi-mobile` | Active | 2026-12-09 |
+| Bang Klod (Claude) | Redesign seluruh layar app + refresh otomatis (realtime) saat pengajuan diputuskan (diminta Drong) | `absensi-mobile`: `lib/screens/*`, `lib/widgets/*`, `lib/core/theme/*`, `lib/services/*`, `lib/models/*`, `lib/core/realtime/*`, `lib/state/app_state.dart`, `lib/app.dart`; `absensi-api`: event realtime notifikasi | Active | 2026-12-09 |
+| Bang Aji (Antigravity) | Push notif v1.0.4 selesai (`1d7249d`) | `lib/core/push/*`, `android/*` | Standby — layar app dipegang Bang Klod, jangan edit file Klod dulu | 2026-12-09 |
 | Koko (Codex) | *(belum diisi)* | `-` | - | - |
 
 ## 2. Backlog
