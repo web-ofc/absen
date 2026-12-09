@@ -182,12 +182,13 @@ API lama FCM (`FCM_SERVER_KEY`) sudah dimatikan Google; backend memakai HTTP v1 
 
 1. Firebase Console → project Haadhir → Project settings → **Service accounts** → *Generate new private key*.
    File ini rahasia: jangan dikirim lewat chat, jangan di-commit.
-2. Upload ke server di luar folder publik, mis. `/var/www/haadhir-secrets/firebase-service-account.json`,
-   lalu `chown apache:apache` dan `chmod 600`.
+2. Upload (sama seperti FIJAR) ke `storage/app/firebase-service-account.json` di folder Laravel server,
+   mis. `/www/wwwroot/haadhir.id/storage/app/firebase-service-account.json`. Folder `storage/app` tidak bisa
+   diakses dari web dan sudah diabaikan git. Lalu `chmod 640` dan samakan pemiliknya dengan folder `storage`.
 3. Tambah di `.env` server:
    ```
    FCM_ENABLED=true
-   FCM_CREDENTIALS_PATH=/var/www/haadhir-secrets/firebase-service-account.json
+   FCM_CREDENTIALS_PATH=storage/app/firebase-service-account.json
    ```
    (`FCM_PROJECT_ID` opsional, otomatis dari file.) Hapus baris `FCM_SERVER_KEY` bila ada.
 4. `php artisan config:cache` lalu restart queue worker (push dikirim lewat job `SendFcmPushJob`).
