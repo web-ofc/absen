@@ -26,6 +26,7 @@ Aturan ada di [../CLAUDE.md](../CLAUDE.md). Klaim lock sebelum edit, lepas setel
 
 | Tanggal | Hash | Ringkasan |
 |---|---|---|
+| 2026-12-09 | `(commit ini)` | Push FCM pindah ke HTTP v1 (service account, tanpa paket tambahan); `FCM_SERVER_KEY` dihapus; token HP mati dikosongkan otomatis. Cara pasang di runbook bagian 4b. Dites lokal dengan kunci palsu; belum di-push |
 | 2026-12-09 | `abd2c09` | Kontrak backend app mobile: wajah mobile pending + halaman HR **Persetujuan Wajah Mobile** (`/face-enrollment`), verifikasi vektor wajah + liveness di server saat absen, kolom audit absen, notif dua arah lewat `SubmissionNotificationObserver`, tolak cuti/sakit ganda (`LEAVE_OVERLAP`). Migrasi `2026_12_09_000001` memindahkan wajah mobile lama ke antrean HR. Dites lokal; sudah di-push |
 | 2026-12-09 | `8637775` | API absen mobile wajib kirim `type` (in/out) seperti web, jam check-in tidak membatasi. App Flutter dibuat di `C:/laragon/www/absensi-mobile` (login, beranda, riwayat, status absen) |
 | 2026-12-09 | `757fe84` | Web dirampingkan: halaman yang pakai wajah/peta/kalender wajib `@section('butuh-faceapi' / 'butuh-peta' / 'butuh-kalender', '1')`; skrip demo Metronic dicabut; cache aset vendor 7 hari di `public/.htaccess` |
@@ -40,6 +41,12 @@ Aturan ada di [../CLAUDE.md](../CLAUDE.md). Klaim lock sebelum edit, lepas setel
 | 2026-12-08 | `a2044cc` | Sinkron baseline, perombakan cuti, hardening keamanan, index, cache navigasi |
 
 ## 4. Catatan Handoff
+
+### 2026-12-09 — Bang Klod → Bang Aji: push FCM
+
+- Backend kirim push lewat FCM HTTP v1 dengan `android.notification.channel_id = haadhir_alerts`. Tolong buat channel dengan id itu di app (importance high).
+- Field `data` push: `category` (mis. `leave_submitted`, `face_approved`) + `type`, `id`, `referensi_id` (cuti), `status`; semuanya string. Pakai `category` untuk buka layar yang sesuai saat notif diketuk.
+- `google-services.json` Haadhir belum ada; Drong yang buat project Firebase (paket `id.haadhir.haadhir_app`) dan taruh filenya di `android/app/`.
 
 ### 2026-12-09 — Bang Klod → Bang Aji: kontrak wajah & notif sudah naik (lokal)
 

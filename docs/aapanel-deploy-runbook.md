@@ -176,6 +176,25 @@ Lalu jalankan `php artisan config:cache` dan tambahkan daemon di **aaPanel → S
 
 ---
 
+## 4b. Push Notif HP (Firebase Cloud Messaging HTTP v1)
+
+API lama FCM (`FCM_SERVER_KEY`) sudah dimatikan Google; backend memakai HTTP v1 dengan file service account.
+
+1. Firebase Console → project Haadhir → Project settings → **Service accounts** → *Generate new private key*.
+   File ini rahasia: jangan dikirim lewat chat, jangan di-commit.
+2. Upload ke server di luar folder publik, mis. `/var/www/haadhir-secrets/firebase-service-account.json`,
+   lalu `chown apache:apache` dan `chmod 600`.
+3. Tambah di `.env` server:
+   ```
+   FCM_ENABLED=true
+   FCM_CREDENTIALS_PATH=/var/www/haadhir-secrets/firebase-service-account.json
+   ```
+   (`FCM_PROJECT_ID` opsional, otomatis dari file.) Hapus baris `FCM_SERVER_KEY` bila ada.
+4. `php artisan config:cache` lalu restart queue worker (push dikirim lewat job `SendFcmPushJob`).
+5. Cek: kirim pengajuan dari akun uji, lalu `grep FCM storage/logs/laravel.log` — tidak ada log berarti terkirim.
+
+Android: channel notifikasi di app harus `haadhir_alerts` (`FcmPushService::ANDROID_CHANNEL`).
+
 ## 5. Daftar Endpoint Mobile REST API v1 (`/api/v1/*`) — 43 Routes Lengkap
 - **Auth & Realtime:** `POST /api/v1/auth/login`, `GET /api/v1/auth/me`, `POST /api/v1/auth/logout`, `POST /api/v1/broadcasting/auth`, `POST /api/v1/mobile/devices/fcm-token`
 - **Home & Daily Log:** `GET /api/v1/mobile/home` (1-call Home + Rekap + Sisa Cuti Reguler/Additional + Alert Minus + Badges), `GET /api/v1/mobile/daily-logs`

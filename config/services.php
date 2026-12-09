@@ -39,8 +39,8 @@ return [
     'fcm' => [
         'enabled' => env('FCM_ENABLED', false),
         'project_id' => env('FCM_PROJECT_ID'),
+        // File service account Firebase (HTTP v1). Disimpan di server, jangan di-commit.
         'credentials_path' => env('FCM_CREDENTIALS_PATH'),
-        'server_key' => env('FCM_SERVER_KEY'),
     ],
 
     

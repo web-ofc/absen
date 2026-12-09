@@ -21,3 +21,8 @@ yarn-error.log
 *.zip
 *.sql
 *.bak
+
+# Kunci service account Firebase (FCM) - simpan di server saja
+*firebase*service*account*.json
+*-firebase-adminsdk-*.json
+storage/app/firebase/
