@@ -72,6 +72,7 @@ class AttendanceApiController extends Controller
     public function submit(Request $request)
     {
         $request->validate([
+            'type' => ['required', 'in:in,out'],
             'attendance_token' => ['required', 'string'],
             'latitude' => ['nullable', 'numeric'],
             'longitude' => ['nullable', 'numeric'],
@@ -82,7 +83,7 @@ class AttendanceApiController extends Controller
 
         $result = $this->attendanceService->submit(
             $request->user(),
-            $request->only(['attendance_token', 'latitude', 'longitude', 'accuracy', 'photo']),
+            $request->only(['type', 'attendance_token', 'latitude', 'longitude', 'accuracy', 'photo']),
             $request->file('photo_file')
         );
 

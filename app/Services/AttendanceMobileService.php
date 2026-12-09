@@ -43,6 +43,10 @@ class AttendanceMobileService
             'server_time' => $now->toIso8601String(),
             'can_attend_anywhere' => (bool) $user->can_attend_anywhere,
             'can_anytime' => (bool) $user->can_anytime,
+            // true bila hari ini boleh absen di luar zona (bebas lokasi, WFH, atau luar zona disetujui)
+            'skip_geozone' => (bool) $user->can_attend_anywhere
+                || $user->hasWFHScheduleToday()
+                || $user->hasOutsideZonecheduleToday(),
             'max_gps_accuracy_meters' => self::MAX_GPS_ACCURACY_METERS,
             'has_mobile_face_descriptor' => !empty($user->face_descriptor_mobile),
             'face_descriptor_mobile' => $user->face_descriptor_mobile ? json_decode($user->face_descriptor_mobile, true) : null,
@@ -116,9 +120,22 @@ class AttendanceMobileService
             return $this->fail(422, 'PHOTO_REQUIRED', 'Foto absen wajib disertakan.');
         }
 
+        // 3. Masuk/pulang mengikuti tombol yang ditekan karyawan (sama seperti web)
         $last = Attendance::where('user_id', $user->id)->latest('time_in')->first();
-        if ($last && !$last->time_out) {
+
+        if (($input['type'] ?? null) === 'out') {
+            if (!$last) {
+                return $this->fail(422, 'NO_CHECK_IN', 'Belum ada absen masuk.', ['next_action' => 'in']);
+            }
+            if ($last->time_out) {
+                return $this->fail(422, 'ALREADY_CHECKED_OUT', 'Anda sudah absen pulang.');
+            }
+
             return $this->doCheckOut($user, $last, $now, $lat, $lng, $photoFile, $input['photo'] ?? null);
+        }
+
+        if ($last && !$last->time_out) {
+            return $this->fail(422, 'PENDING_CHECKOUT', 'Anda belum check-out dari absen sebelumnya.', ['next_action' => 'out']);
         }
 
         return $this->doCheckIn($user, $now, $lat, $lng, $photoFile, $input['photo'] ?? null);
@@ -127,14 +144,6 @@ class AttendanceMobileService
     private function doCheckIn(User $user, Carbon $now, ?float $lat, ?float $lng, ?UploadedFile $photoFile, ?string $base64): array
     {
         $checkIn = $this->resolveCheckIn($user, $now);
-        if (!$checkIn['allowed']) {
-            return $this->fail(422, $checkIn['error_code'], $checkIn['message'], [
-                'window_open' => $checkIn['window_open'],
-                'window_close' => $checkIn['window_close'],
-                'next_action' => 'in',
-            ]);
-        }
-
         $actualTimeIn = $checkIn['time_in'];
         $alreadyToday = Attendance::where('user_id', $user->id)
             ->whereBetween('time_in', [$actualTimeIn->copy()->startOfDay(), $actualTimeIn->copy()->endOfDay()])
@@ -214,7 +223,7 @@ class AttendanceMobileService
         return [
             'http_status' => 200,
             'success' => true,
-            'message' => $missed ? 'Absen sebelumnya ditutup (lupa check-out). Silakan scan lagi untuk check-in hari ini.' : 'Berhasil check-out!',
+            'message' => $missed ? 'Absen sebelumnya ditutup (lupa check-out). Silakan check-in untuk hari ini.' : 'Berhasil check-out!',
             'data' => [
                 'action' => $missed ? 'missed_out' : 'out',
                 'forgot_checkout' => $missed,
@@ -315,40 +324,27 @@ class AttendanceMobileService
     {
         $schedule = $user->workSchedule;
         if (!$schedule || $user->can_anytime) {
-            return ['allowed' => true, 'time_in' => $now->copy(), 'status' => 'on_time', 'minutes_late' => 0];
+            return ['time_in' => $now->copy(), 'status' => 'on_time', 'minutes_late' => 0];
         }
 
-        $candidates = [$this->shiftWindow($schedule, $now->toDateString())];
-        if (!empty($schedule->cross_midnight)) {
-            $candidates[] = $this->shiftWindow($schedule, $now->copy()->subDay()->toDateString());
-        }
-
-        foreach ($candidates as $window) {
-            if (!$now->between($window['open'], $window['close'], true)) {
-                continue;
+        $window = $this->shiftWindow($schedule, $now->toDateString());
+        if (!empty($schedule->cross_midnight) && !$now->between($window['open'], $window['close'], true)) {
+            $yesterday = $this->shiftWindow($schedule, $now->copy()->subDay()->toDateString());
+            if ($now->between($yesterday['open'], $yesterday['close'], true)) {
+                $window = $yesterday;
             }
-            if ($now->lt($window['start'])) {
-                return ['allowed' => true, 'time_in' => $window['start']->copy(), 'status' => 'early', 'minutes_late' => 0];
-            }
-            $minutesLate = (int) floor(abs($window['start']->diffInSeconds($now)) / 60);
-            return [
-                'allowed' => true,
-                'time_in' => $now->copy(),
-                'status' => $minutesLate > 0 ? 'late' : 'on_time',
-                'minutes_late' => $minutesLate,
-            ];
         }
 
-        $today = $candidates[0];
-        $tooEarly = $now->lt($today['open']);
+        if ($now->lt($window['start'])) {
+            return ['time_in' => $window['start']->copy(), 'status' => 'early', 'minutes_late' => 0];
+        }
+
+        $minutesLate = (int) floor(abs($window['start']->diffInSeconds($now)) / 60);
+
         return [
-            'allowed' => false,
-            'error_code' => $tooEarly ? 'CHECKIN_NOT_OPEN' : 'CHECKIN_CLOSED',
-            'window_open' => $today['open']->format('H:i'),
-            'window_close' => $today['close']->format('H:i'),
-            'message' => $tooEarly
-                ? 'Check-in belum dibuka. Bisa dilakukan mulai pukul ' . $today['open']->format('H:i') . '.'
-                : 'Waktu check-in hari ini sudah ditutup (pukul ' . $today['close']->format('H:i') . ').',
+            'time_in' => $now->copy(),
+            'status' => $minutesLate > 0 ? 'late' : 'on_time',
+            'minutes_late' => $minutesLate,
         ];
     }
 
