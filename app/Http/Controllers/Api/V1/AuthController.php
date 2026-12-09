@@ -116,23 +116,38 @@ class AuthController extends Controller
 
     public function registerDevice(Request $request)
     {
+        // App lama/baru mengirim `token`; kontrak awal memakai `fcm_token`. Terima keduanya.
+        if (!$request->filled('fcm_token') && $request->filled('token')) {
+            $request->merge(['fcm_token' => $request->input('token')]);
+        }
+
         $validated = $request->validate([
-            'device_id' => ['required', 'string', 'max:120'],
+            'device_id' => ['nullable', 'string', 'max:120'],
             'device_name' => ['nullable', 'string', 'max:150'],
             'platform' => ['required', 'in:android,ios'],
             'fcm_token' => ['required', 'string', 'max:512'],
             'app_version' => ['nullable', 'string', 'max:32'],
         ]);
 
+        $userId = $request->user()->id;
+        $token = $validated['fcm_token'];
+        // Tanpa device_id: pakai baris yang token-nya sama, kalau tidak ada buat id dari token.
+        $deviceId = $validated['device_id']
+            ?? UserDevice::where('user_id', $userId)->where('fcm_token', $token)->value('device_id')
+            ?? 'fcm-' . substr(hash('sha256', $token), 0, 40);
+
+        // Satu HP dipakai login akun lain: token lama jangan ikut mengirim ke akun sebelumnya.
+        UserDevice::where('fcm_token', $token)->where('user_id', '!=', $userId)->update(['fcm_token' => null]);
+
         $device = UserDevice::updateOrCreate(
             [
-                'user_id' => $request->user()->id,
-                'device_id' => $validated['device_id'],
+                'user_id' => $userId,
+                'device_id' => $deviceId,
             ],
             [
                 'device_name' => $validated['device_name'] ?? 'Mobile Device',
                 'platform' => $validated['platform'],
-                'fcm_token' => $validated['fcm_token'],
+                'fcm_token' => $token,
                 'app_version' => $validated['app_version'] ?? null,
                 'last_active_at' => now(),
             ]
