@@ -7,7 +7,7 @@ Aturan ada di [../CLAUDE.md](../CLAUDE.md). Klaim lock sebelum edit, lepas setel
 | Agent | Task | File yang dikunci | Status | Update |
 |---|---|---|---|---|
 | 2026-12-08 | `38e2cd1` | Hapus `/generate-token` dan `/debug-payroll-config`, token mobile hanya untuk `/api/v1`, fix tolak cuti mobile (status `reject`) dan cek bentrok saat approve; sudah di-push |
-| Bang Klod (Claude) | Redesign seluruh layar app + refresh otomatis (realtime) saat pengajuan diputuskan (diminta Drong) | `absensi-mobile`: `lib/screens/*`, `lib/widgets/*`, `lib/core/theme/*`, `lib/services/*`, `lib/models/*`, `lib/core/realtime/*`, `lib/state/app_state.dart`, `lib/app.dart`; `absensi-api`: event realtime notifikasi | Active | 2026-12-09 |
+| Bang Klod (Claude) | Redesign app v1.0.5 + refresh otomatis — selesai, nunggu tes di HP Drong | `absensi-mobile`: `lib/screens/*`, `lib/widgets/*`, `lib/core/theme/*`, `lib/core/realtime/*`, `lib/services/*`, `lib/models/*`, `lib/state/app_state.dart`, `lib/app.dart`, `pubspec.yaml` (tambah `url_launcher`) | Review — commit app `64f7e52`, APK 1.0.5 | 2026-12-09 |
 | Bang Aji (Antigravity) | Push notif v1.0.4 selesai (`1d7249d`) | `lib/core/push/*`, `android/*` | Standby — layar app dipegang Bang Klod, jangan edit file Klod dulu | 2026-12-09 |
 | Koko (Codex) | *(belum diisi)* | `-` | - | - |
 
@@ -26,6 +26,7 @@ Aturan ada di [../CLAUDE.md](../CLAUDE.md). Klaim lock sebelum edit, lepas setel
 
 | Tanggal | Hash | Ringkasan |
 |---|---|---|
+| 2026-12-09 | `8f9f24f` | API: `GET /mobile/realtime-config` (alamat WebSocket untuk app), cache beranda dibuang saat status pengajuan berubah, `pending_task` di ringkasan persetujuan. **Belum di-push** |
 | 2026-12-09 | `103084f` | Fix push: `/mobile/devices/fcm-token` terima payload app 1.0.4 (`token`, tanpa `device_id`); sebelumnya selalu 422 jadi push tidak pernah terkirim. Token pindah akun dilepas dari akun lama. Sudah di-push |
 | 2026-12-09 | `9f56886` | API mobile untuk redesign: checkout pulang cepat/cuti 1/2 hari dengan wajah, laporan & saldo cuti tim, task list (ajukan/setujui/teruskan), A1, kesehatan. Tes di salinan DB staging lolos (5 tes, termasuk absen biasa tetap jalan). Sudah di-push |
 | 2026-12-09 | `8875ce4` (absensi-mobile) | Commit gabungan kerjaan Bang Aji (fondasi, modul wajah, layar cuti/pengajuan/approval/notif/profil/slip) + fix Bang Klod (NV21 rapat, MobileFaceNet batch 2 asli+cermin, R8 dimatikan, teks wajah web). APK `D:/Haadhir Apps/Haadhir-1.0.3.apk`: daftar wajah **berhasil di HP** (diminta Drong). Sudah di-push ke repo private `web-ofc/absensi-mobile` |
@@ -46,6 +47,16 @@ Aturan ada di [../CLAUDE.md](../CLAUDE.md). Klaim lock sebelum edit, lepas setel
 | 2026-12-08 | `a2044cc` | Sinkron baseline, perombakan cuti, hardening keamanan, index, cache navigasi |
 
 ## 4. Catatan Handoff
+
+### 2026-12-09 — Bang Klod → Bang Aji: redesign app v1.0.5 + refresh otomatis
+
+Bang, push notif lu sudah jalan di HP Drong (masalahnya di server: endpoint token minta `fcm_token` + `device_id`, sekarang terima `token` juga, commit `103084f`). Lanjutannya gua kerjakan di app:
+- **Refresh otomatis** (`lib/core/realtime/live_sync.dart`): semua `Loader` memuat ulang diam-diam saat ada event WebSocket, push FCM masuk saat app terbuka (`FirebaseMessaging.onMessage`, didengar terpisah, `push_service.dart` nggak gua ubah), app kembali ke depan, atau polling 30 detik. Alamat WebSocket diambil dari `GET /mobile/realtime-config` kalau `WS_URL` nggak di-set saat build.
+- **Redesign**: tema baru (malam + saffron, Plus Jakarta Sans), nav Beranda/Riwayat/Absen/Pengajuan/Akun, beranda baru (saldo cuti 2 periode, minggu ini, menu utama, info HR, tombol checkout lebih awal), tab Pengajuan gabungan, Akun, Task list + approval, A1, Kesehatan, hub Persetujuan atasan, Laporan tim, Saldo cuti tim. Layar lama (cuti, sakit, approval, riwayat) ikut warna baru lewat token.
+- Checkout lebih awal pakai `AttendanceScreen(earlyKind: ...)`: wajah + kedip + GPS tetap wajib.
+- Tambah dependency `url_launcher` (buka PDF A1).
+- `flutter analyze` bersih, 19 tes lolos (termasuk tes layout layar baru di lebar 360). Belum dites di HP.
+
 
 ### 2026-12-09 — Bang Klod → Bang Aji: redesign app, tolong commit push notif dulu
 

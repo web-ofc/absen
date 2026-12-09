@@ -139,6 +139,12 @@ Mockup layar: `absensi-mobile/docs/design/haadhir-redesign.html`.
 - `GET /documents/a1?year=` → `year`, `years[]`, `items[]`: `file_name`, `extension`, `file_url`, `created_at`. Sumbernya payroll API (sama dengan menu A1 web); 502 kalau payroll API mati.
 - `GET /health-checks` → `golongan_darah`, `items[]`: `tanggal_periksa`, `periode`, `berat_badan`, `tensi_darah`, `gula_darah`, `gula_darah_jenis`, `asam_urat`, `kolesterol`. Hanya data yang sudah dipublikasikan HR.
 
+**Realtime (refresh otomatis)**
+- `GET /realtime-config` → `enabled`, `ws_url` (Soketi lewat Nginx `/ws`, key publik saja), `fallback_poll_seconds`. App konek WebSocket kalau `enabled`, kalau tidak pakai polling 30 detik.
+- App (`LiveSync`) memuat ulang layar yang terbuka saat: event WebSocket, push FCM masuk saat app terbuka, app kembali dari latar belakang, dan polling saat WebSocket putus.
+- Server membuang cache beranda karyawan setiap status pengajuan berubah (observer), jadi data langsung segar.
+- `approvals/summary` sekarang punya `pending_task`.
+
 **Sudah ada sebelumnya (dipakai layar baru):** `home` (saldo cuti 2 periode di `leave.cards[].kind` = `rollover|aktif|upcoming`, `monthly_summary`, `announcements`, `flags`), `daily-logs`, `attendance/history`, `leave/*`, `sick-leaves`, `early-leaves` (tidak ada jam pulang, hanya tanggal + alasan), `outside-zones`, `wfh`, `approvals/*`, `team/attendance`, `profile`, `payrolls`, `notifications`.
 
 ## Urutan kerja (Paralel)
