@@ -19,3 +19,10 @@
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteRule ^ index.php [L]
 </IfModule>
+
+# Cache 7 hari untuk aset vendor yang jarang berubah. File buatan sendiri tidak ikut.
+<IfModule mod_headers.c>
+    <If "%{REQUEST_URI} =~ m#/assets/(plugins|media)/|\.bundle\.(js|css)$|/assets/js/face-api\.js$#">
+        Header set Cache-Control "public, max-age=604800"
+    </If>
+</IfModule>

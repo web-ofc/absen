@@ -1,4 +1,6 @@
 @extends('layouts.master')
+@section('butuh-faceapi', '1')
+@section('butuh-peta', '1')
 
 @push('css')
 <style>

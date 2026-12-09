@@ -1,4 +1,5 @@
 @extends('layouts.master')
+@section('butuh-kalender', '1')
 @section('title', 'Pengajuan WFH Planner')
 
 @push('styles')

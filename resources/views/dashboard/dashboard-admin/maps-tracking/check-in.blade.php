@@ -1,4 +1,5 @@
 @extends('layouts.master')
+@section('butuh-peta', '1')
 
 @section('title', 'Maps Tracking - Attendance')
 

@@ -30,14 +30,18 @@
     <link rel="shortcut icon" href="{{ asset('assets/media/Haadhir.png') }}" />
     <link href="https://cdn.jsdelivr.net/npm/remixicon@4.2.0/fonts/remixicon.css" rel="stylesheet" />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Inter:300,400,500,600,700" />
+    @hasSection('butuh-kalender')
     <link href="{{ asset('assets/plugins/custom/fullcalendar/fullcalendar.bundle.css') }}" rel="stylesheet" type="text/css" />
+    @endif
     <link href="{{ asset('assets/plugins/custom/datatables/datatables.bundle.css') }}" rel="stylesheet" type="text/css" />
     <link href="{{ asset('assets/plugins/global/plugins.bundle.css') }}" rel="stylesheet" type="text/css" />
     <link href="{{ asset('assets/css/style.bundle.css') }}" rel="stylesheet" type="text/css" />
 
     {{-- Tambahkan setelah link CSS yang sudah ada --}}
     <link href="{{ asset('assets/css/mobile-nav.css') }}" rel="stylesheet" type="text/css" />
+    @hasSection('butuh-peta')
     <link rel="stylesheet" href="{{ asset('leaflet/leaflet.css') }}" />
+    @endif
     
     @stack('css')
 

@@ -1,5 +1,8 @@
 {{-- <script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script> --}}
+{{-- Library berat hanya dimuat di halaman yang memintanya lewat @section('butuh-...') --}}
+@hasSection('butuh-faceapi')
 <script src="{{ asset('assets/js/face-api.js') }}"></script>
+@endif
 
 <script>
     var hostUrl = "{{ asset('assets/') }}";
@@ -9,15 +12,13 @@
 <script src="{{ asset('assets/plugins/global/plugins.bundle.js') }}"></script>
 <script src="{{ asset('assets/js/scripts.bundle.js') }}"></script>
 <script src="{{ asset('assets/plugins/custom/datatables/datatables.bundle.js') }}"></script>
+@hasSection('butuh-kalender')
 <script src="{{ asset('assets/plugins/custom/fullcalendar/fullcalendar.bundle.js') }}"></script>
-<script src="{{ asset('assets/js/widgets.bundle.js') }}"></script>
-<script src="{{ asset('assets/js/custom/widgets.js') }}"></script>
-<script src="{{ asset('assets/js/custom/apps/chat/chat.js') }}"></script>
-<script src="{{ asset('assets/js/custom/utilities/modals/upgrade-plan.js') }}"></script>
-<script src="{{ asset('assets/js/custom/utilities/modals/create-app.js') }}"></script>
-<script src="{{ asset('assets/js/custom/utilities/modals/users-search.js') }}"></script>
+@endif
 <script src="{{ asset('assets/js/custom/mobile-nav.js') }}"></script>
+@hasSection('butuh-peta')
 <script src="{{ asset('leaflet/leaflet.js') }}"></script>
+@endif
 @auth
 @if(config('realtime.enabled') && config('realtime.app_key'))
 @php

@@ -1,4 +1,5 @@
 @extends('layouts.master')
+@section('butuh-faceapi', '1')
 
 @section('content')
 <div class="container">

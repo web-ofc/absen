@@ -1,4 +1,5 @@
 @extends('layouts.master')
+@section('butuh-kalender', '1')
 
 @section('styles')
 <link href="{{ asset('assets/plugins/custom/fullcalendar/fullcalendar.bundle.css') }}" rel="stylesheet" type="text/css" />
