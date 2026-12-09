@@ -26,6 +26,7 @@ Aturan ada di [../CLAUDE.md](../CLAUDE.md). Klaim lock sebelum edit, lepas setel
 
 | Tanggal | Hash | Ringkasan |
 |---|---|---|
+| 2026-12-09 | `103084f` | Fix push: `/mobile/devices/fcm-token` terima payload app 1.0.4 (`token`, tanpa `device_id`); sebelumnya selalu 422 jadi push tidak pernah terkirim. Token pindah akun dilepas dari akun lama. Sudah di-push |
 | 2026-12-09 | `9f56886` | API mobile untuk redesign: checkout pulang cepat/cuti 1/2 hari dengan wajah, laporan & saldo cuti tim, task list (ajukan/setujui/teruskan), A1, kesehatan. Tes di salinan DB staging lolos (5 tes, termasuk absen biasa tetap jalan). Sudah di-push |
 | 2026-12-09 | `8875ce4` (absensi-mobile) | Commit gabungan kerjaan Bang Aji (fondasi, modul wajah, layar cuti/pengajuan/approval/notif/profil/slip) + fix Bang Klod (NV21 rapat, MobileFaceNet batch 2 asli+cermin, R8 dimatikan, teks wajah web). APK `D:/Haadhir Apps/Haadhir-1.0.3.apk`: daftar wajah **berhasil di HP** (diminta Drong). Sudah di-push ke repo private `web-ofc/absensi-mobile` |
 | 2026-12-09 | `cdfc002` | `has_web_face_descriptor` di status wajah supaya app menjelaskan scan sekali; sudah di-push |
