@@ -50,6 +50,13 @@ class SubmissionNotificationObserver
 
     public function updated(Model $row): void
     {
+        if ($row->wasChanged('status')) {
+            // Beranda app (flag izin hari ini, saldo cuti) langsung segar, tidak menunggu TTL cache.
+            \App\Services\UserContextCacheService::forgetForKaryawan(
+                $row->getAttribute('karyawan_id') ? (int) $row->getAttribute('karyawan_id') : null
+            );
+        }
+
         if ($row->wasChanged('status') && $this->isDecision($row->status)) {
             $this->toEmployee($row, $row->status, 'diputuskan');
         }

@@ -61,6 +61,12 @@ class ApprovalApiController extends Controller
             ->where('status_resign', 0)
             ->pluck('id');
 
+        // Task list: ditujukan ke atasan ini (termasuk terusan) dan masih pending.
+        $pendingTask = DB::table('task_list_progress')
+            ->where('atasan_id', $atasanId)
+            ->where('status', 'pending')
+            ->count();
+
         $teamUserIds = $subordinateIds->isNotEmpty()
             ? DB::table('users')->whereIn('karyawan_id', $subordinateIds)->pluck('id')
             : collect();
@@ -79,7 +85,8 @@ class ApprovalApiController extends Controller
                 'pending_cuti' => (int) $pendingCuti,
                 'pending_ipc' => (int) $pendingIpc,
                 'pending_outside_zone' => (int) $pendingOutside,
-                'total_pending' => (int) $pendingCuti + (int) $pendingIpc + (int) $pendingOutside,
+                'pending_task' => (int) $pendingTask,
+                'total_pending' => (int) $pendingCuti + (int) $pendingIpc + (int) $pendingOutside + (int) $pendingTask,
                 'team_size' => $subordinateIds->count(),
                 'team_present_today' => $presentToday,
             ],

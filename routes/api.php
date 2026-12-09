@@ -21,6 +21,7 @@ use App\Http\Controllers\Api\V1\DocumentApiController as MobileDocumentControlle
 use App\Http\Controllers\Api\V1\EarlyCheckoutApiController as MobileEarlyCheckoutController;
 use App\Http\Controllers\Api\V1\TaskApiController as MobileTaskController;
 use App\Http\Controllers\Api\V1\TeamApiController as MobileTeamController;
+use App\Http\Controllers\Api\V1\RealtimeConfigApiController as MobileRealtimeConfigController;
 use App\Http\Controllers\PayrollController;
 use App\Http\Controllers\PayrollViewController;
 use Illuminate\Http\Request;
@@ -130,6 +131,7 @@ Route::prefix('v1')->group(function () {
 
             // Dokumen pribadi
             Route::get('/documents/a1', [MobileDocumentController::class, 'a1']);
+            Route::get('/realtime-config', [MobileRealtimeConfigController::class, 'show']);
             Route::get('/health-checks', [MobileDocumentController::class, 'healthChecks']);
 
             // Akun: Profile, Ganti Password, Slip Gaji Saya
