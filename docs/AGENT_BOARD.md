@@ -26,7 +26,7 @@ Aturan ada di [../CLAUDE.md](../CLAUDE.md). Klaim lock sebelum edit, lepas setel
 
 | Tanggal | Hash | Ringkasan |
 |---|---|---|
-| 2026-12-09 | `26bcf27` | Wajah mobile disetujui otomatis bila karyawan sudah punya wajah web (keputusan Drong); HR bisa **Cabut** di riwayat halaman Persetujuan Wajah Mobile. Migrasi `2026_12_09_000002` mengosongkan antrean wajah mobile lama tanpa foto. Dites lokal; belum di-push |
+| 2026-12-09 | `26bcf27` | Wajah mobile disetujui otomatis bila karyawan sudah punya wajah web (keputusan Drong); HR bisa **Cabut** di riwayat halaman Persetujuan Wajah Mobile. Migrasi `2026_12_09_000002` mengosongkan antrean wajah mobile lama tanpa foto. Dites lokal; sudah di-push |
 | 2026-12-09 | `d6d639c` | Push FCM pindah ke HTTP v1 (service account, tanpa paket tambahan); `FCM_SERVER_KEY` dihapus; token HP mati dikosongkan otomatis. Cara pasang di runbook bagian 4b. Dites lokal dengan kunci palsu; sudah di-push |
 | 2026-12-09 | `abd2c09` | Kontrak backend app mobile: wajah mobile pending + halaman HR **Persetujuan Wajah Mobile** (`/face-enrollment`), verifikasi vektor wajah + liveness di server saat absen, kolom audit absen, notif dua arah lewat `SubmissionNotificationObserver`, tolak cuti/sakit ganda (`LEAVE_OVERLAP`). Migrasi `2026_12_09_000001` memindahkan wajah mobile lama ke antrean HR. Dites lokal; sudah di-push |
 | 2026-12-09 | `8637775` | API absen mobile wajib kirim `type` (in/out) seperti web, jam check-in tidak membatasi. App Flutter dibuat di `C:/laragon/www/absensi-mobile` (login, beranda, riwayat, status absen) |
