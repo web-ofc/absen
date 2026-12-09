@@ -74,7 +74,7 @@ class AccountApiController extends Controller
                     'photo_url' => $user->photo_url,
                     'can_anytime' => (bool) $user->can_anytime,
                     'can_attend_anywhere' => (bool) $user->can_attend_anywhere,
-                    'has_mobile_face_descriptor' => !empty($user->face_descriptor_mobile),
+                    ...app(\App\Services\FaceMobileService::class)->status($user),
                     'active_devices_count' => UserDevice::where('user_id', $user->id)->count(),
                 ],
                 'karyawan' => $karyawan ? [

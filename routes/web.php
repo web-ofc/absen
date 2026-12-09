@@ -8,6 +8,7 @@ use App\Http\Controllers\AttendanceInpuByAdminController;
 use App\Http\Controllers\AttendanceUserController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\AturanCutiTambahanController;
+use App\Http\Controllers\FaceEnrollmentController;
 use App\Http\Controllers\BalanceCutiController;
 use App\Http\Controllers\CalonKaryawanController;
 use App\Http\Controllers\CompanyController;
@@ -350,6 +351,13 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
     Route::resource('/aturan-cuti-tambahan', AturanCutiTambahanController::class)
         ->only(['index', 'store', 'update', 'destroy'])
         ->parameters(['aturan-cuti-tambahan' => 'aturan']);
+
+    Route::prefix('face-enrollment')->name('face-enrollment.')->controller(FaceEnrollmentController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/{user}/photo', 'photo')->name('photo');
+        Route::post('/{user}/approve', 'approve')->name('approve');
+        Route::post('/{user}/reject', 'reject')->name('reject');
+    });
 
    
     Route::resource('/manage-kontrak', KontrakKaryawanController::class);

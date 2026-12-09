@@ -160,6 +160,10 @@ class LeaveApiController extends Controller
         $start = Carbon::createFromFormat('Y-m-d', $validated['start_date'], 'Asia/Jakarta')->startOfDay();
         $end = Carbon::createFromFormat('Y-m-d', $validated['end_date'], 'Asia/Jakarta')->startOfDay();
 
+        if ($overlap = $this->pengajuanCutiService->findOverlap((int) $user->karyawan_id, $start->format('Y-m-d'), $end->format('Y-m-d'))) {
+            return response()->json(['success' => false, 'code' => 'LEAVE_OVERLAP', 'message' => $overlap], 422);
+        }
+
         $docPath = $request->hasFile('document')
             ? $request->file('document')->store('dokumen-cuti', 'public')
             : null;
@@ -228,18 +232,7 @@ class LeaveApiController extends Controller
                 'end_date' => $validated['end_date'],
                 'status' => 'pending',
             ]);
-
-            if ($atasanId) {
-                $atasanUser = User::where('karyawan_id', $atasanId)->first();
-                if ($atasanUser) {
-                    $atasanUser->notify(new HaadhirAppNotification(
-                        'Pengajuan Cuti Baru',
-                        ($karyawan->nama_lengkap ?? $user->name) . " mengajukan {$cuti->kategori_cuti} ({$validated['start_date']} s/d {$validated['end_date']}).",
-                        'leave_submitted',
-                        ['referensi_id' => $referensiId]
-                    ));
-                }
-            }
+            // Notifikasi ke atasan dikirim SubmissionNotificationObserver.
         } catch (\Throwable $e) {
             Log::warning('Leave realtime notify failed', ['error' => $e->getMessage()]);
         }

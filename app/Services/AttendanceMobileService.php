@@ -29,6 +29,10 @@ class AttendanceMobileService
     private const CHECKIN_FALLBACK_SHIFT_HOURS = 9;
     private const MISSED_CHECKOUT_GRACE_HOURS = 6;
 
+    public function __construct(private readonly FaceMobileService $faceService)
+    {
+    }
+
     public function getConfig(User $user): array
     {
         $now = Carbon::now(self::TZ);
@@ -48,7 +52,8 @@ class AttendanceMobileService
                 || $user->hasWFHScheduleToday()
                 || $user->hasOutsideZonecheduleToday(),
             'max_gps_accuracy_meters' => self::MAX_GPS_ACCURACY_METERS,
-            'has_mobile_face_descriptor' => !empty($user->face_descriptor_mobile),
+            ...$this->faceService->status($user),
+            'face_max_distance' => (float) config('face.mobile_max_distance'),
             'face_descriptor_mobile' => $user->face_descriptor_mobile ? json_decode($user->face_descriptor_mobile, true) : null,
             'geozones' => $geozones,
             'next_action' => $state['next_action'],
@@ -83,7 +88,29 @@ class AttendanceMobileService
             return $this->fail(422, 'TOKEN_EXPIRED', 'Sesi verifikasi wajah sudah kedaluwarsa. Silakan scan wajah ulang.');
         }
 
-        // 2. Validasi GPS & Geozone (kecuali can_attend_anywhere, jadwal WFH, atau luar zona approved hari ini)
+        // 2. Wajah: wajib sudah disetujui HR, lolos cek wajah hidup, dan cocok menurut hitungan server
+        if (empty($user->face_descriptor_mobile)) {
+            return $this->fail(403, 'FACE_NOT_APPROVED', $user->face_mobile_status === 'pending'
+                ? 'Data wajah Anda masih menunggu persetujuan HR.'
+                : 'Data wajah belum terdaftar atau belum disetujui HR.', $this->faceService->status($user));
+        }
+        if (!filter_var($input['liveness_verified'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
+            return $this->fail(422, 'LIVENESS_FAILED', 'Verifikasi wajah hidup gagal. Silakan scan ulang.');
+        }
+        $face = $this->faceService->verify($user, (array) ($input['face_descriptor'] ?? []));
+        if ($face['error']) {
+            Log::warning('Mobile attendance face rejected', [
+                'user_id' => $user->id, 'code' => $face['error'], 'distance' => $face['distance'],
+            ]);
+            return $this->fail(422, $face['error'], match ($face['error']) {
+                'FACE_DIMENSION_MISMATCH' => 'Versi data wajah tidak cocok. Silakan daftar ulang wajah.',
+                'FACE_REPLAY', 'FACE_INVALID' => 'Data wajah tidak valid. Silakan scan ulang.',
+                default => 'Wajah tidak cocok dengan data yang terdaftar.',
+            });
+        }
+        $faceDistance = $face['distance'];
+
+        // 3. Validasi GPS & Geozone (kecuali can_attend_anywhere, jadwal WFH, atau luar zona approved hari ini)
         $skipGeozone = (bool) $user->can_attend_anywhere
             || $user->hasWFHScheduleToday()
             || $user->hasOutsideZonecheduleToday();
@@ -120,7 +147,7 @@ class AttendanceMobileService
             return $this->fail(422, 'PHOTO_REQUIRED', 'Foto absen wajib disertakan.');
         }
 
-        // 3. Masuk/pulang mengikuti tombol yang ditekan karyawan (sama seperti web)
+        // 4. Masuk/pulang mengikuti tombol yang ditekan karyawan (sama seperti web)
         $last = Attendance::where('user_id', $user->id)->latest('time_in')->first();
 
         if (($input['type'] ?? null) === 'out') {
@@ -131,17 +158,17 @@ class AttendanceMobileService
                 return $this->fail(422, 'ALREADY_CHECKED_OUT', 'Anda sudah absen pulang.');
             }
 
-            return $this->doCheckOut($user, $last, $now, $lat, $lng, $photoFile, $input['photo'] ?? null);
+            return $this->doCheckOut($user, $last, $now, $lat, $lng, $photoFile, $input['photo'] ?? null, $faceDistance);
         }
 
         if ($last && !$last->time_out) {
             return $this->fail(422, 'PENDING_CHECKOUT', 'Anda belum check-out dari absen sebelumnya.', ['next_action' => 'out']);
         }
 
-        return $this->doCheckIn($user, $now, $lat, $lng, $photoFile, $input['photo'] ?? null);
+        return $this->doCheckIn($user, $now, $lat, $lng, $photoFile, $input['photo'] ?? null, $faceDistance);
     }
 
-    private function doCheckIn(User $user, Carbon $now, ?float $lat, ?float $lng, ?UploadedFile $photoFile, ?string $base64): array
+    private function doCheckIn(User $user, Carbon $now, ?float $lat, ?float $lng, ?UploadedFile $photoFile, ?string $base64, ?float $faceDistance = null): array
     {
         $checkIn = $this->resolveCheckIn($user, $now);
         $actualTimeIn = $checkIn['time_in'];
@@ -160,7 +187,7 @@ class AttendanceMobileService
             'photo_in' => $photoPath,
             'check_in_lat' => $lat,
             'check_in_lng' => $lng,
-        ]);
+        ] + $this->auditColumns(['source' => 'mobile', 'face_distance_in' => $faceDistance, 'liveness_verified' => true]));
 
         UserContextCacheService::forgetForUser($user->id);
         $this->dispatchRealtime($user, 'in', $attendance, $checkIn['status'], $checkIn['minutes_late']);
@@ -180,7 +207,7 @@ class AttendanceMobileService
         ];
     }
 
-    private function doCheckOut(User $user, Attendance $attendance, Carbon $now, ?float $lat, ?float $lng, ?UploadedFile $photoFile, ?string $base64): array
+    private function doCheckOut(User $user, Attendance $attendance, Carbon $now, ?float $lat, ?float $lng, ?UploadedFile $photoFile, ?string $base64, ?float $faceDistance = null): array
     {
         $timeIn = Carbon::parse($attendance->time_in, self::TZ);
         $expected = $this->expectedCheckout($user, $timeIn);
@@ -201,13 +228,13 @@ class AttendanceMobileService
 
         $photoPath = $this->storePhoto($photoFile, $base64, 'attendance/out');
 
-        DB::transaction(function () use ($attendance, $now, $photoPath, $lat, $lng, $missed) {
+        DB::transaction(function () use ($attendance, $now, $photoPath, $lat, $lng, $missed, $faceDistance) {
             $data = [
                 'time_out' => $now,
                 'photo_out' => $photoPath,
                 'check_out_lat' => $lat,
                 'check_out_lng' => $lng,
-            ];
+            ] + $this->auditColumns(['face_distance_out' => $faceDistance]);
 
             if ($this->hasMissedCheckoutColumns()) {
                 $data['forgot_checkout'] = $missed;
@@ -420,6 +447,15 @@ class AttendanceMobileService
         }
 
         return ['next_action' => 'in', 'missed_date' => null];
+    }
+
+    /** Kolom audit hanya diisi bila migrasinya sudah dijalankan. */
+    private function auditColumns(array $values): array
+    {
+        static $has = null;
+        $has ??= Schema::hasColumn((new Attendance())->getTable(), 'face_distance_in');
+
+        return $has ? $values : [];
     }
 
     private function hasMissedCheckoutColumns(): bool

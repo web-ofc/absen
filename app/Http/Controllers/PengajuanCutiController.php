@@ -1135,6 +1135,10 @@ public function store(Request $request)
             $data['atasan_id']   = $karyawan->atasan_id ?? null;
         }
 
+        if ($overlap = $this->pengajuanCutiService->findOverlap((int) $data['karyawan_id'], $data['start_date'], $data['end_date'])) {
+            return response()->json(['success' => false, 'message' => $overlap], 422);
+        }
+
         $cuti = \App\Models\Cuti::find($request->cuti_id);
 
         // === VALIDASI DAILY LOG (HANYA UNTUK APPROVED) ===
@@ -1326,6 +1330,11 @@ public function store(Request $request)
             $data['atasan_id']   = $karyawan->atasan_id ?? null;
             $data['status']      = $pengajuan->status; // user biasa tidak bisa ubah status
             $data['note_approval'] = $pengajuan->note_approval;
+        }
+
+        if (in_array($data['status'], ['pending', 'approved'], true)
+            && ($overlap = $this->pengajuanCutiService->findOverlap((int) $data['karyawan_id'], $data['start_date'], $data['end_date'], (int) $pengajuan->id))) {
+            return response()->json(['success' => false, 'message' => $overlap], 422);
         }
 
         $karyawanId = $data['karyawan_id'];

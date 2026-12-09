@@ -816,6 +816,23 @@
                         </div>
                         @endcan
 
+                        @if(Auth::user()->role === 'admin')
+                        @php $pendingFaceMobile = \App\Models\User::where('face_mobile_status', 'pending')->count(); @endphp
+                        <div class="menu-item">
+                            <a class="menu-link {{ request()->routeIs('face-enrollment.*') ? 'active' : '' }}" href="{{ route('face-enrollment.index') }}">
+                                <span class="menu-icon">
+                                    <i class="ki-outline ki-scan-barcode fs-2"></i>
+                                </span>
+                                <span class="menu-title">Persetujuan Wajah Mobile</span>
+                                @if($pendingFaceMobile > 0)
+                                    <span class="menu-badge">
+                                        <span class="badge badge-danger">{{ $pendingFaceMobile }}</span>
+                                    </span>
+                                @endif
+                            </a>
+                        </div>
+                        @endif
+
                         @can('manage-karyawan')
                         <div class="menu-item">
                             <a class="menu-link" href="{{ route('manage-karyawan.index') }}">

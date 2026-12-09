@@ -77,11 +77,44 @@ Layar boleh dibuang dan dibangun ulang.
 | Fondasi Flutter (`ApiShield`, `OfflineCache`, `RealtimeService` Soketi, `PushService` FCM), modul kamera + ML Kit liveness + MobileFaceNet TFLite, dan seluruh layar sesuai Figma `Haadhir Tokens` | `absensi-mobile` | Bang Aji |
 | Desain sisa (batch 3, 5, 6) bila kuota Figma sudah tersedia; layar Flutter tidak diblokir dan langsung mengikuti `Haadhir Tokens` | Figma / Flutter | Bang Aji |
 
+## Kontrak API wajah & pengajuan (backend siap, 9 Des 2026)
+
+Prefix `https://<host>/api/v1/mobile`, header `Authorization: Bearer <token>` + `Accept: application/json`.
+
+**Status wajah** ada di `GET /attendance/config`, `GET /home` (`data.user`), `GET /profile`, dan respons login:
+
+| Field | Isi |
+|---|---|
+| `face_mobile_status` | `none` (belum daftar), `pending`, `approved`, `rejected` |
+| `face_mobile_note` | alasan HR bila `rejected`, selain itu `null` |
+| `has_mobile_face_descriptor` | `true` bila ada wajah aktif (bisa absen); tetap `true` saat daftar ulang ditolak/menunggu |
+| `has_pending_face_enrollment` | `true` bila sedang menunggu HR |
+| `face_max_distance` | (hanya di config) ambang jarak server, untuk info saja |
+
+`face_descriptor_mobile` di config tetap dikirim (vektor wajah aktif) untuk pencocokan awal di HP; keputusan akhir di server.
+
+**Daftar wajah** `POST /attendance/face-enrollment` (multipart):
+- `descriptor[]` angka 128–512 elemen (MobileFaceNet 192), `photo_file` gambar wajib maks 4 MB.
+- Respons 200: `data.face_mobile_status = pending`, `data.dimensions`. Wajah aktif lama tidak berubah sampai HR setuju.
+- HR menerima notif `face_enrollment`; karyawan menerima `face_approved` / `face_rejected` (push + daftar notifikasi).
+
+**Absen** `POST /attendance/submit` (alur token tetap: `POST /attendance/token` dulu, berlaku 60 detik, sekali pakai):
+- Wajib tambahan: `face_descriptor[]` (vektor scan saat itu), `liveness_verified` (boolean, `true` setelah lolos kedip/toleh ML Kit). Foto bukti tetap lewat `photo_file`.
+- Server menormalisasi L2 lalu menghitung jarak Euclidean terhadap wajah yang disetujui (ambang awal 1.0, `FACE_MOBILE_MAX_DISTANCE`; perlu kalibrasi dengan data HP nyata).
+- Kode galat (`error_code`): `FACE_NOT_APPROVED` (403, `data` berisi status wajah), `LIVENESS_FAILED`, `FACE_MISMATCH`, `FACE_DIMENSION_MISMATCH` (versi model beda, minta daftar ulang), `FACE_REPLAY` (vektor persis sama dengan yang tersimpan), `FACE_INVALID` — semua 422. Token sudah terpakai, jadi minta token baru sebelum mencoba lagi.
+- Absen mobile tercatat `source = mobile`, `face_distance_in/out`, `liveness_verified` untuk audit HR.
+
+**Pengajuan & notif dua arah** (web dan app memakai satu sumber, `SubmissionNotificationObserver`):
+- Pengajuan baru (cuti, sakit, IPC, luar kantor, WFH) → atasan dapat notif `<jenis>_submitted`.
+- Disetujui/ditolak (dari web atau app) → karyawan dapat `<jenis>_approved` / `<jenis>_rejected`. `jenis`: `leave`, `sick`, `ipc`, `outside_zone`, `wfh`.
+- `meta` notif: `type`, `id`, `referensi_id` (cuti), `status`. Pelaku aksi tidak diberi notif atas aksinya sendiri.
+- Cuti/sakit di tanggal yang sudah ada pengajuan pending/disetujui ditolak 422 dengan `code = LEAVE_OVERLAP` dan pesan siap tampil.
+
 ## Urutan kerja (Paralel)
 
 1. ~~Keputusan Drong + review Bang Aji atas dokumen ini.~~ **(Selesai 9 Des 2026)**
 2. **Paralel:**
-   - **Bang Klod (`absensi-api`):** tutup lubang 1–3 (migration kolom status/pending wajah, endpoint & halaman web approval wajah HR, verifikasi vektor wajah server-side di `AttendanceMobileService`, notif 2 arah dari web + mobile, cegah cuti ganda), lalu tes.
+   - **Bang Klod (`absensi-api`):** ✅ selesai di lokal 9 Des 2026 (lihat bagian Kontrak API). Tutup lubang 1–3 (migration kolom status/pending wajah, endpoint & halaman web approval wajah HR, verifikasi vektor wajah server-side di `AttendanceMobileService`, notif 2 arah dari web + mobile, cegah cuti ganda), lalu tes.
    - **Bang Aji (`absensi-mobile`):** bangun fondasi app (`ApiShield`, `OfflineCache`, `RealtimeService`, `PushService`), modul kamera + ML Kit liveness + MobileFaceNet TFLite, dan layar per batch mengikuti Figma `Haadhir Tokens`.
 3. Integrasi ujung ke ujung absen wajah + approval HR + notif FCM/Soketi, dites di HP sungguhan.
 4. Uji staging oleh Drong, baru rilis.

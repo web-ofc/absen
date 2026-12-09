@@ -175,7 +175,7 @@ class AuthController extends Controller
             'karyawan_id' => $user->karyawan_id,
             'can_anytime' => (bool) $user->can_anytime,
             'can_attend_anywhere' => (bool) $user->can_attend_anywhere,
-            'has_mobile_face_descriptor' => !empty($user->face_descriptor_mobile),
+            ...app(\App\Services\FaceMobileService::class)->status($user),
             'is_atasan' => (bool) ($ctx['is_atasan'] ?? false),
             'show_fitur_cuti' => (bool) ($ctx['show_fitur_cuti'] ?? true),
             'karyawan' => $karyawan ? [

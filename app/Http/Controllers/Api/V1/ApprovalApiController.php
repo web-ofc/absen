@@ -306,7 +306,6 @@ class ApprovalApiController extends Controller
         $row->update(['status' => $newStatus, 'approved_at' => now(), 'updated_by_id' => $user->id]);
         UserContextCacheService::forgetForKaryawan((int) $row->karyawan_id);
         UserContextCacheService::forgetForKaryawan((int) $user->karyawan_id);
-        $this->notifyEmployee((int) $row->karyawan_id, 'Izin Pulang Cepat ' . ($newStatus === 'approved' ? 'Disetujui' : 'Ditolak'), "Pengajuan IPC tanggal {$row->date} telah diproses oleh {$user->name}.", 'ipc_' . $newStatus, ['id' => $row->id]);
 
         return response()->json(['success' => true, 'message' => 'Status IPC berhasil diperbarui.', 'data' => ['id' => $row->id, 'status' => $newStatus]]);
     }
@@ -373,7 +372,6 @@ class ApprovalApiController extends Controller
         $row->update(['status' => $newStatus, 'approved_at' => now(), 'updated_by_id' => $user->id]);
         UserContextCacheService::forgetForKaryawan((int) $row->karyawan_id);
         UserContextCacheService::forgetForKaryawan((int) $user->karyawan_id);
-        $this->notifyEmployee((int) $row->karyawan_id, 'Lokasi Luar Kantor ' . ($newStatus === 'approved' ? 'Disetujui' : 'Ditolak'), "Pengajuan lokasi luar kantor ({$row->start_date} s/d {$row->end_date}) telah diproses oleh {$user->name}.", 'outside_zone_' . $newStatus, ['id' => $row->id]);
 
         return response()->json(['success' => true, 'message' => 'Status lokasi luar kantor berhasil diperbarui.', 'data' => ['id' => $row->id, 'status' => $newStatus]]);
     }
@@ -489,17 +487,6 @@ class ApprovalApiController extends Controller
         return null;
     }
 
-    private function notifyEmployee(int $karyawanId, string $title, string $body, string $category, array $meta): void
-    {
-        try {
-            $empUser = User::where('karyawan_id', $karyawanId)->first();
-            if ($empUser) {
-                $empUser->notify(new HaadhirAppNotification($title, $body, $category, $meta));
-            }
-        } catch (\Throwable $e) {
-            Log::warning('Notify employee failed', ['error' => $e->getMessage()]);
-        }
-    }
 
     /**
      * Aturan sama dengan approval di web: tanggal cuti penuh tidak boleh sudah punya

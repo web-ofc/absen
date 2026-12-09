@@ -5,13 +5,17 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\Attendance;
 use App\Services\AttendanceMobileService;
+use App\Services\FaceMobileService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class AttendanceApiController extends Controller
 {
-    public function __construct(private readonly AttendanceMobileService $attendanceService)
+    public function __construct(
+        private readonly AttendanceMobileService $attendanceService,
+        private readonly FaceMobileService $faceService
+    )
     {
     }
 
@@ -29,28 +33,24 @@ class AttendanceApiController extends Controller
 
     /**
      * POST /api/v1/mobile/attendance/face-enrollment
-     * Simpan embedding TFLite on-device ke `users.face_descriptor_mobile` (dual descriptor terpisah dari web).
+     * Disimpan sebagai pending; wajah aktif baru berubah setelah HR menyetujui di web.
      */
     public function enrollFace(Request $request)
     {
+        $min = (int) config('face.mobile_min_dimensions');
+        $max = (int) config('face.mobile_max_dimensions');
         $validated = $request->validate([
-            'descriptor' => ['required', 'array', 'min:128', 'max:512'],
+            'descriptor' => ['required', 'array', "min:{$min}", "max:{$max}"],
             'descriptor.*' => ['required', 'numeric'],
+            'photo_file' => ['required', 'image', 'max:4096'],
         ]);
 
-        $floats = array_map(fn ($v) => round((float) $v, 6), $validated['descriptor']);
-
-        $user = $request->user();
-        $user->face_descriptor_mobile = json_encode($floats);
-        $user->save();
+        $data = $this->faceService->enroll($request->user(), $validated['descriptor'], $request->file('photo_file'));
 
         return response()->json([
             'success' => true,
-            'message' => 'Data wajah mobile (TFLite) berhasil disimpan.',
-            'data' => [
-                'dimensions' => count($floats),
-                'has_mobile_face_descriptor' => true,
-            ],
+            'message' => 'Data wajah terkirim dan menunggu persetujuan HR.',
+            'data' => $data,
         ]);
     }
 
@@ -74,6 +74,9 @@ class AttendanceApiController extends Controller
         $request->validate([
             'type' => ['required', 'in:in,out'],
             'attendance_token' => ['required', 'string'],
+            'face_descriptor' => ['required', 'array', 'min:' . config('face.mobile_min_dimensions'), 'max:' . config('face.mobile_max_dimensions')],
+            'face_descriptor.*' => ['required', 'numeric'],
+            'liveness_verified' => ['required', 'boolean'],
             'latitude' => ['nullable', 'numeric'],
             'longitude' => ['nullable', 'numeric'],
             'accuracy' => ['nullable', 'numeric'],
@@ -83,7 +86,7 @@ class AttendanceApiController extends Controller
 
         $result = $this->attendanceService->submit(
             $request->user(),
-            $request->only(['type', 'attendance_token', 'latitude', 'longitude', 'accuracy', 'photo']),
+            $request->only(['type', 'attendance_token', 'face_descriptor', 'liveness_verified', 'latitude', 'longitude', 'accuracy', 'photo']),
             $request->file('photo_file')
         );
 

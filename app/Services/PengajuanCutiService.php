@@ -291,21 +291,70 @@ class PengajuanCutiService
      */
     public function createBundle(array $records): array
     {
-        $created = [];
-        $referensiId = null;
+        // Satu transaksi: notifikasi (afterCommit) baru dikirim setelah semua baris punya referensi_id.
+        return \Illuminate\Support\Facades\DB::transaction(function () use ($records) {
+            $created = [];
+            $referensiId = null;
 
-        foreach ($records as $index => $recordData) {
-            $pengajuan = PengajuanCuti::create($recordData);
+            foreach ($records as $index => $recordData) {
+                if ($referensiId !== null) {
+                    $recordData['referensi_id'] = $referensiId;
+                }
+                $pengajuan = PengajuanCuti::create($recordData);
 
-            if ($index === 0) {
-                $referensiId = $pengajuan->id;
+                if ($index === 0) {
+                    $referensiId = $pengajuan->id;
+                }
+
+                $pengajuan->update(['referensi_id' => $referensiId]);
+                $created[] = $pengajuan;
             }
 
-            $pengajuan->update(['referensi_id' => $referensiId]);
-            $created[] = $pengajuan;
+            return $created;
+        });
+    }
+
+    /**
+     * Cari pengajuan cuti/sakit (pending atau disetujui) yang tanggalnya bertabrakan.
+     * Mengembalikan pesan galat, atau null bila aman.
+     */
+    public function findOverlap(int $karyawanId, string $start, string $end, ?int $excludeCutiId = null): ?string
+    {
+        $cuti = PengajuanCuti::with('cuti:id,kategori_cuti')
+            ->where('karyawan_id', $karyawanId)
+            ->whereIn('status', ['pending', 'approved'])
+            ->where('start_date', '<=', $end)
+            ->where('end_date', '>=', $start)
+            ->when($excludeCutiId, fn ($q) => $q->where('id', '!=', $excludeCutiId))
+            ->orderBy('start_date')
+            ->first();
+        if ($cuti) {
+            $label = $cuti->status === 'approved' ? 'disetujui' : 'menunggu persetujuan';
+
+            return sprintf(
+                'Tanggal bertabrakan dengan pengajuan %s (%s s.d. %s) yang %s.',
+                $cuti->cuti->kategori_cuti ?? 'cuti',
+                Carbon::parse($cuti->start_date)->format('d/m/Y'),
+                Carbon::parse($cuti->end_date)->format('d/m/Y'),
+                $label
+            );
         }
 
-        return $created;
+        $sakit = \App\Models\PengajuanSakit::where('karyawan_id', $karyawanId)
+            ->whereIn('status', ['pending', 'approved'])
+            ->where('start_date', '<=', $end)
+            ->where('end_date', '>=', $start)
+            ->orderBy('start_date')
+            ->first();
+        if ($sakit) {
+            return sprintf(
+                'Tanggal bertabrakan dengan pengajuan sakit (%s s.d. %s).',
+                Carbon::parse($sakit->start_date)->format('d/m/Y'),
+                Carbon::parse($sakit->end_date)->format('d/m/Y')
+            );
+        }
+
+        return null;
     }
 
     /**

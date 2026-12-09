@@ -24,6 +24,8 @@ class User extends Authenticatable
 
     protected $casts = [
         'email_verified_at' => 'datetime',
+        'face_mobile_submitted_at' => 'datetime',
+        'face_mobile_reviewed_at' => 'datetime',
     ];
 
     /**
@@ -36,6 +38,7 @@ class User extends Authenticatable
         'remember_token',
         'face_descriptor',
         'face_descriptor_mobile',
+        'face_descriptor_mobile_pending',
     ];
 
     /**

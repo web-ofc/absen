@@ -61,6 +61,12 @@ class SubmissionApiController extends Controller
             'upload' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:4096'],
         ]);
 
+        $overlap = app(\App\Services\PengajuanCutiService::class)
+            ->findOverlap((int) $user->karyawan_id, $validated['start_date'], $validated['end_date']);
+        if ($overlap) {
+            return response()->json(['success' => false, 'code' => 'LEAVE_OVERLAP', 'message' => $overlap], 422);
+        }
+
         $karyawan = DB::table('karyawans')->where('id', $user->karyawan_id)->first(['id', 'atasan_id', 'nama_lengkap']);
         $uploadPath = $request->hasFile('upload')
             ? $request->file('upload')->store('surat-sakit', 'public')
@@ -400,16 +406,9 @@ class SubmissionApiController extends Controller
     private function invalidateAndNotify(int $karyawanId, ?int $atasanId, string $title, string $body, string $category, array $meta): void
     {
         UserContextCacheService::forgetForKaryawan($karyawanId);
+        // Notifikasi ke atasan dikirim SubmissionNotificationObserver saat baris dibuat.
         if ($atasanId) {
             UserContextCacheService::forgetForKaryawan($atasanId);
-            try {
-                $atasanUser = User::where('karyawan_id', $atasanId)->first();
-                if ($atasanUser) {
-                    $atasanUser->notify(new HaadhirAppNotification($title, $body, $category, $meta));
-                }
-            } catch (\Throwable $e) {
-                Log::warning('Notify atasan failed', ['error' => $e->getMessage()]);
-            }
         }
     }
 }
