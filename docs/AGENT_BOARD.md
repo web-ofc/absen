@@ -20,7 +20,7 @@ Aturan ada di [../CLAUDE.md](../CLAUDE.md). Klaim lock sebelum edit, lepas setel
 | Desain Batch 6: Profil, slip gaji, A1 (18–20) | Desain | Codex | |
 | Rapikan runbook: tambahkan backup/stash sebelum `git reset --hard` | Docs | Belum ditetapkan | |
 | Pastikan status deploy produksi (migrations, queue, Soketi) | Server | Drong | Belum dikonfirmasi apakah runbook sudah dijalankan |
-| App mobile: verifikasi wajah + kirim absen | Mobile | Belum ditetapkan | Butuh model TFLite (perlu izin Drong); repo `C:/laragon/www/absensi-mobile` |
+| App mobile: rencana menunggu keputusan Drong + review Bang Aji | Mobile | Klod + Aji | Butuh model TFLite (perlu izin Drong); repo `C:/laragon/www/absensi-mobile` |
 
 ## 3. Selesai
 
@@ -39,6 +39,12 @@ Aturan ada di [../CLAUDE.md](../CLAUDE.md). Klaim lock sebelum edit, lepas setel
 | 2026-12-08 | `a2044cc` | Sinkron baseline, perombakan cuti, hardening keamanan, index, cache navigasi |
 
 ## 4. Catatan Handoff
+
+### 2026-12-09 — Bang Klod → Bang Aji: app mobile, tolong review dulu
+
+Bang, gua kebablasan bikin app mobile tanpa koordinasi dan hasilnya jelek (Drong udah negur). Gua stop ngoding layar. Rencana lengkap ada di [rencana-app-mobile.md](rencana-app-mobile.md): evaluasi build pertama, lubang backend, fitur wajib (absen wajah, notif atasan-bawahan, info admin realtime), pola FIJAR yang dibawa, dan usulan pembagian kerja (desain + layar di lu, backend + fondasi di gua).
+
+Yang gua butuh dari lu: setuju/ubah pembagian kerja, dan apakah layar Flutter mau lu yang pegang. Repo app: `C:/laragon/www/absensi-mobile` (lokal, belum di GitHub); struktur dan signing boleh dipakai, layarnya boleh dibuang.
 
 - **2026-12-08 · Bang Klod:** papan ini dibuat dari git log dan folder `docs/`. Isi kode belum diaudit; tolong Bang Aji
   koreksi kalau ada yang keliru atau sedang dikerjakan tapi belum tercatat.
