@@ -34,6 +34,8 @@ class FaceMobileService
             'face_mobile_note' => $status === 'rejected' ? $user->face_mobile_note : null,
             'has_mobile_face_descriptor' => !empty($user->face_descriptor_mobile),
             'has_pending_face_enrollment' => $status === 'pending',
+            // Wajah web sudah ada: daftar dari app cukup sekali dan langsung aktif.
+            'has_web_face_descriptor' => !empty($user->face_descriptor),
         ];
     }
 
