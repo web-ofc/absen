@@ -20,12 +20,13 @@ Aturan ada di [../CLAUDE.md](../CLAUDE.md). Klaim lock sebelum edit, lepas setel
 | Desain Batch 6: Profil, slip gaji, A1 (18–20) | Desain | Codex | |
 | Rapikan runbook: tambahkan backup/stash sebelum `git reset --hard` | Docs | Belum ditetapkan | |
 | Pastikan status deploy produksi (migrations, queue, Soketi) | Server | Drong | Belum dikonfirmasi apakah runbook sudah dijalankan |
-| Catat lokasi repo aplikasi mobile | Docs | Drong | Kodenya tidak ada di repo ini |
+| App mobile: verifikasi wajah + kirim absen | Mobile | Belum ditetapkan | Butuh model TFLite (perlu izin Drong); repo `C:\laragon\wwwbsensi-mobile` |
 
 ## 3. Selesai
 
 | Tanggal | Hash | Ringkasan |
 |---|---|---|
+| 2026-12-09 | `8637775` | API absen mobile wajib kirim `type` (in/out) seperti web, jam check-in tidak membatasi. App Flutter dibuat di `C:\laragon\wwwbsensi-mobile` (login, beranda, riwayat, status absen) |
 | 2026-12-09 | `757fe84` | Web dirampingkan: halaman yang pakai wajah/peta/kalender wajib `@section('butuh-faceapi' / 'butuh-peta' / 'butuh-kalender', '1')`; skrip demo Metronic dicabut; cache aset vendor 7 hari di `public/.htaccess` |
 | 2026-12-08 | `507c44d` | Absen web kembali ke versi tombol (seperti produksi); sudah di-push |
 | 2026-12-08 | `e848760` | Gabung fitur khusus server produksi ke repo (absen WFH/luar zona, calon karyawan, matriks, login); sudah di-push |
