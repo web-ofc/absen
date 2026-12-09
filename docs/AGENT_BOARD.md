@@ -7,7 +7,7 @@ Aturan ada di [../CLAUDE.md](../CLAUDE.md). Klaim lock sebelum edit, lepas setel
 | Agent | Task | File yang dikunci | Status | Update |
 |---|---|---|---|---|
 | 2026-12-08 | `38e2cd1` | Hapus `/generate-token` dan `/debug-payroll-config`, token mobile hanya untuk `/api/v1`, fix tolak cuti mobile (status `reject`) dan cek bentrok saat approve; sudah di-push |
-| Bang Klod (Claude) | *(idle)* | `-` | Standby — wajah otomatis + fix kamera selesai; perubahan app belum di-commit (lihat handoff) | 2026-12-09 |
+| Bang Klod (Claude) | *(idle)* | `-` | Standby — app v1.0.3 di-commit lokal (`8875ce4`), daftar wajah lolos di HP | 2026-12-09 |
 | Bang Aji (Antigravity) | Bangun app Flutter `absensi-mobile` | Repo `C:/laragon/www/absensi-mobile` | Active | 2026-12-09 |
 | Koko (Codex) | *(belum diisi)* | `-` | - | - |
 
@@ -26,6 +26,8 @@ Aturan ada di [../CLAUDE.md](../CLAUDE.md). Klaim lock sebelum edit, lepas setel
 
 | Tanggal | Hash | Ringkasan |
 |---|---|---|
+| 2026-12-09 | `8875ce4` (absensi-mobile) | Commit gabungan kerjaan Bang Aji (fondasi, modul wajah, layar cuti/pengajuan/approval/notif/profil/slip) + fix Bang Klod (NV21 rapat, MobileFaceNet batch 2 asli+cermin, R8 dimatikan, teks wajah web). APK `D:/Haadhir Apps/Haadhir-1.0.3.apk`: daftar wajah **berhasil di HP** (diminta Drong). Repo app belum punya remote GitHub |
+| 2026-12-09 | `cdfc002` | `has_web_face_descriptor` di status wajah supaya app menjelaskan scan sekali; sudah di-push |
 | 2026-12-09 | `26bcf27` | Wajah mobile disetujui otomatis bila karyawan sudah punya wajah web (keputusan Drong); HR bisa **Cabut** di riwayat halaman Persetujuan Wajah Mobile. Migrasi `2026_12_09_000002` mengosongkan antrean wajah mobile lama tanpa foto. Dites lokal; sudah di-push |
 | 2026-12-09 | `d6d639c` | Push FCM pindah ke HTTP v1 (service account, tanpa paket tambahan); `FCM_SERVER_KEY` dihapus; token HP mati dikosongkan otomatis. Cara pasang di runbook bagian 4b. Dites lokal dengan kunci palsu; sudah di-push |
 | 2026-12-09 | `abd2c09` | Kontrak backend app mobile: wajah mobile pending + halaman HR **Persetujuan Wajah Mobile** (`/face-enrollment`), verifikasi vektor wajah + liveness di server saat absen, kolom audit absen, notif dua arah lewat `SubmissionNotificationObserver`, tolak cuti/sakit ganda (`LEAVE_OVERLAP`). Migrasi `2026_12_09_000001` memindahkan wajah mobile lama ke antrean HR. Dites lokal; sudah di-push |
@@ -43,7 +45,15 @@ Aturan ada di [../CLAUDE.md](../CLAUDE.md). Klaim lock sebelum edit, lepas setel
 
 ## 4. Catatan Handoff
 
-### 2026-12-09 — Bang Klod → Bang Aji: fix kamera daftar wajah (diminta Drong, belum di-commit)
+### 2026-12-09 — Bang Klod → Bang Aji: kerjaan app sudah di-commit (`8875ce4`)
+
+Bang, atas permintaan Drong semua kerjaan lu + fix gua di `absensi-mobile` gua commit jadi satu (`8875ce4`, v1.0.3, analyze bersih, 10 tes lolos). Tambahan setelah catatan di bawah:
+- Model `mobilefacenet.tflite` ternyata inputnya `[2,112,112,3]` (cek pakai TensorFlow), jadi `FaceEmbedder` sekarang isi slot 1 wajah asli + slot 2 cermin lalu digabung. Ini sebab galat `Bad state: failed precondition`.
+- R8 (`isMinifyEnabled`) dimatikan di rilis: hasil R8 bikin NPE di `InputImageConverter` ML Kit.
+- Versi 1.0.3+4. Daftar wajah sudah lolos di HP Drong.
+- Belum: repo GitHub untuk app, kalibrasi ambang jarak wajah (`FACE_MOBILE_MAX_DISTANCE`) pakai absen nyata.
+
+#### (catatan lama) fix kamera daftar wajah
 
 Drong minta gua beresin karena tombol daftar wajah nggak pernah aktif di HP (pesan layar nggak pernah berubah = frame kamera nggak pernah terbaca ML Kit, galatnya ketelan `catchError`). Perubahan gua ada di working tree `absensi-mobile`, **belum di-commit** karena nyampur sama kerjaan lu yang juga belum di-commit:
 - `lib/core/face/camera_input_converter.dart`: di Android selalu kirim NV21 rapat (`bytesPerRow = width`), padding baris dari kamera dibuang; ada `convertCameraFrame()` yang balikin alasan gagal. Tes: `test/core/nv21_pack_test.dart`.
