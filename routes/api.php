@@ -50,9 +50,10 @@ Route::prefix('v1')->group(function () {
         Route::prefix('mobile')->group(function () {
             Route::post('/devices/fcm-token', [MobileAuthController::class, 'registerDevice']);
 
-            // Home & Daily Logs
+            // Home, Daily Logs & Pengumuman HR
             Route::get('/home', [MobileHomeController::class, 'index']);
             Route::get('/daily-logs', [MobileHomeController::class, 'dailyLogs']);
+            Route::get('/announcements', [MobileHomeController::class, 'announcements']);
 
             // Absensi & Dual Face Descriptor (TFLite Flutter)
             Route::prefix('attendance')->group(function () {

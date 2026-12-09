@@ -39,4 +39,19 @@ class HomeController extends Controller
             'data' => $this->dashboardService->getDailyLogs($request->user(), $days),
         ]);
     }
+
+    /**
+     * GET /api/v1/mobile/announcements
+     * Daftar pengumuman HR yang aktif hari ini.
+     */
+    public function announcements(Request $request)
+    {
+        $limit = min(max((int) $request->query('limit', 10), 1), 30);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'OK',
+            'data' => $this->dashboardService->getActiveAnnouncements($limit),
+        ]);
+    }
 }

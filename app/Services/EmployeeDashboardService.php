@@ -151,29 +151,7 @@ class EmployeeDashboardService
             : $user->geozones()->where('is_active', true)->get(['geozones.id', 'geozones.name', 'geozones.latitude', 'geozones.longitude', 'geozones.radius']);
 
         // 5. Pengumuman aktif & unread notification count
-        $announcements = [];
-        if (Schema::hasTable('announcements')) {
-            $announcements = DB::table('announcements')
-                ->where('is_active', true)
-                ->where(function ($q) use ($todayStr) {
-                    $q->whereNull('start_date')->orWhere('start_date', '<=', $todayStr);
-                })
-                ->where(function ($q) use ($todayStr) {
-                    $q->whereNull('end_date')->orWhere('end_date', '>=', $todayStr);
-                })
-                ->orderByDesc('id')
-                ->limit(5)
-                ->get(['id', 'title', 'description', 'image', 'start_date', 'end_date'])
-                ->map(fn ($a) => [
-                    'id' => $a->id,
-                    'title' => $a->title,
-                    'description' => $a->description,
-                    'image_url' => $a->image ? asset('storage/' . $a->image) : null,
-                    'start_date' => $a->start_date,
-                    'end_date' => $a->end_date,
-                ])
-                ->all();
-        }
+        $announcements = $this->getActiveAnnouncements(5, $todayStr);
 
         $unreadNotifications = Schema::hasTable('notifications')
             ? $user->unreadNotifications()->count()
@@ -242,6 +220,37 @@ class EmployeeDashboardService
             ],
             'announcements' => $announcements,
         ];
+    }
+
+    public function getActiveAnnouncements(int $limit = 10, ?string $todayStr = null): array
+    {
+        if (!Schema::hasTable('announcements')) {
+            return [];
+        }
+
+        $todayStr ??= Carbon::now(self::TZ)->toDateString();
+
+        return DB::table('announcements')
+            ->where('is_active', true)
+            ->where(function ($q) use ($todayStr) {
+                $q->whereNull('start_date')->orWhere('start_date', '<=', $todayStr);
+            })
+            ->where(function ($q) use ($todayStr) {
+                $q->whereNull('end_date')->orWhere('end_date', '>=', $todayStr);
+            })
+            ->orderByDesc('id')
+            ->limit($limit)
+            ->get(['id', 'title', 'description', 'image', 'start_date', 'end_date', 'created_at'])
+            ->map(fn ($a) => [
+                'id' => $a->id,
+                'title' => $a->title,
+                'description' => $a->description,
+                'image_url' => $a->image ? asset('storage/' . $a->image) : null,
+                'start_date' => $a->start_date,
+                'end_date' => $a->end_date,
+                'created_at' => $a->created_at,
+            ])
+            ->all();
     }
 
     public function getDailyLogs(User $user, int $days = 7): array

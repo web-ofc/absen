@@ -2,10 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Events\AnnouncementPublished;
+use App\Jobs\BroadcastAnnouncementJob;
 use App\Models\Announcement;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Yajra\DataTables\Facades\DataTables;
@@ -120,7 +123,8 @@ class AnnouncementController extends Controller
                 $data['image'] = $file->storeAs('announcements', $fileName, 'public');
             }
 
-            Announcement::create($data);
+            $announcement = Announcement::create($data);
+            $this->dispatchAnnouncementIfActive($announcement);
 
             return response()->json([
                 'success' => true,
@@ -196,7 +200,11 @@ class AnnouncementController extends Controller
                 $data['image'] = $file->storeAs('announcements', $fileName, 'public');
             }
 
+            $wasActive = (bool) $announcement->is_active;
             $announcement->update($data);
+            if (!$wasActive && $announcement->is_active) {
+                $this->dispatchAnnouncementIfActive($announcement->fresh());
+            }
 
             return response()->json([
                 'success' => true,
@@ -234,6 +242,39 @@ class AnnouncementController extends Controller
                 'success' => false,
                 'message' => 'Terjadi kesalahan: ' . $e->getMessage()
             ], 500);
+        }
+    }
+
+    /**
+     * Broadcast realtime (Soketi) + antrekan push FCM ke semua karyawan aktif.
+     */
+    private function dispatchAnnouncementIfActive(Announcement $announcement): void
+    {
+        if (!$announcement->is_active) {
+            return;
+        }
+        $today = \Carbon\Carbon::now('Asia/Jakarta')->toDateString();
+        if ($announcement->end_date && $announcement->end_date->toDateString() < $today) {
+            return;
+        }
+
+        try {
+            $payload = [
+                'id' => $announcement->id,
+                'title' => $announcement->title,
+                'description' => $announcement->description,
+                'body' => trim(preg_replace('/\s+/', ' ', strip_tags((string) $announcement->description))),
+                'image_url' => $announcement->image ? asset('storage/' . $announcement->image) : null,
+                'start_date' => optional($announcement->start_date)->toDateString(),
+                'end_date' => optional($announcement->end_date)->toDateString(),
+            ];
+            AnnouncementPublished::dispatch($payload);
+            BroadcastAnnouncementJob::dispatch($announcement->id);
+        } catch (\Throwable $e) {
+            Log::warning('Broadcast announcement failed', [
+                'announcement_id' => $announcement->id,
+                'error' => $e->getMessage(),
+            ]);
         }
     }
 }
