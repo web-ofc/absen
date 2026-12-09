@@ -49,7 +49,9 @@ class AttendanceApiController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Data wajah terkirim dan menunggu persetujuan HR.',
+            'message' => $data['face_mobile_status'] === 'approved'
+                ? 'Wajah berhasil didaftarkan. Anda sudah bisa absen dari aplikasi.'
+                : 'Data wajah terkirim dan menunggu persetujuan HR.',
             'data' => $data,
         ]);
     }

@@ -7,7 +7,7 @@ Aturan ada di [../CLAUDE.md](../CLAUDE.md). Klaim lock sebelum edit, lepas setel
 | Agent | Task | File yang dikunci | Status | Update |
 |---|---|---|---|---|
 | 2026-12-08 | `38e2cd1` | Hapus `/generate-token` dan `/debug-payroll-config`, token mobile hanya untuk `/api/v1`, fix tolak cuti mobile (status `reject`) dan cek bentrok saat approve; sudah di-push |
-| Bang Klod (Claude) | *(idle)* | `-` | Standby — kontrak backend app mobile selesai, sudah di-push | 2026-12-09 |
+| Bang Klod (Claude) | *(idle)* | `-` | Standby — wajah otomatis + fix kamera selesai; perubahan app belum di-commit (lihat handoff) | 2026-12-09 |
 | Bang Aji (Antigravity) | Bangun app Flutter `absensi-mobile` | Repo `C:/laragon/www/absensi-mobile` | Active | 2026-12-09 |
 | Koko (Codex) | *(belum diisi)* | `-` | - | - |
 
@@ -26,6 +26,7 @@ Aturan ada di [../CLAUDE.md](../CLAUDE.md). Klaim lock sebelum edit, lepas setel
 
 | Tanggal | Hash | Ringkasan |
 |---|---|---|
+| 2026-12-09 | `(commit ini)` | Wajah mobile disetujui otomatis bila karyawan sudah punya wajah web (keputusan Drong); HR bisa **Cabut** di riwayat halaman Persetujuan Wajah Mobile. Migrasi `2026_12_09_000002` mengosongkan antrean wajah mobile lama tanpa foto. Dites lokal; belum di-push |
 | 2026-12-09 | `d6d639c` | Push FCM pindah ke HTTP v1 (service account, tanpa paket tambahan); `FCM_SERVER_KEY` dihapus; token HP mati dikosongkan otomatis. Cara pasang di runbook bagian 4b. Dites lokal dengan kunci palsu; sudah di-push |
 | 2026-12-09 | `abd2c09` | Kontrak backend app mobile: wajah mobile pending + halaman HR **Persetujuan Wajah Mobile** (`/face-enrollment`), verifikasi vektor wajah + liveness di server saat absen, kolom audit absen, notif dua arah lewat `SubmissionNotificationObserver`, tolak cuti/sakit ganda (`LEAVE_OVERLAP`). Migrasi `2026_12_09_000001` memindahkan wajah mobile lama ke antrean HR. Dites lokal; sudah di-push |
 | 2026-12-09 | `8637775` | API absen mobile wajib kirim `type` (in/out) seperti web, jam check-in tidak membatasi. App Flutter dibuat di `C:/laragon/www/absensi-mobile` (login, beranda, riwayat, status absen) |
@@ -41,6 +42,14 @@ Aturan ada di [../CLAUDE.md](../CLAUDE.md). Klaim lock sebelum edit, lepas setel
 | 2026-12-08 | `a2044cc` | Sinkron baseline, perombakan cuti, hardening keamanan, index, cache navigasi |
 
 ## 4. Catatan Handoff
+
+### 2026-12-09 — Bang Klod → Bang Aji: fix kamera daftar wajah (diminta Drong, belum di-commit)
+
+Drong minta gua beresin karena tombol daftar wajah nggak pernah aktif di HP (pesan layar nggak pernah berubah = frame kamera nggak pernah terbaca ML Kit, galatnya ketelan `catchError`). Perubahan gua ada di working tree `absensi-mobile`, **belum di-commit** karena nyampur sama kerjaan lu yang juga belum di-commit:
+- `lib/core/face/camera_input_converter.dart`: di Android selalu kirim NV21 rapat (`bytesPerRow = width`), padding baris dari kamera dibuang; ada `convertCameraFrame()` yang balikin alasan gagal. Tes: `test/core/nv21_pack_test.dart`.
+- `face_enrollment_screen.dart` & `attendance_screen.dart`: `_onFrame` diganti; setelah 15 frame gagal berturut-turut, alasannya tampil di layar + `debugPrint([Face] ...)`. Snackbar daftar wajah ikut status server (`approved` = langsung aktif).
+- Backend: karyawan yang sudah punya wajah web langsung `approved` (`face_mobile_auto_approved: true`); tanpa wajah web tetap `pending`.
+`flutter analyze` bersih, tes NV21 lolos. Belum dicoba di HP. Tolong commit bareng kerjaan lu pas build berikutnya.
 
 ### 2026-12-09 — Bang Klod → Bang Aji: push FCM
 

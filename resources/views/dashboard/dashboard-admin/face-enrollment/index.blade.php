@@ -21,9 +21,10 @@
 
             <div class="card mb-6">
                 <div class="card-body text-gray-700">
-                    Bandingkan foto pendaftaran dari aplikasi dengan foto profil dan foto absen web terakhir.
-                    Setujui hanya bila orangnya sama. Sampai disetujui, karyawan tidak bisa absen wajah dari aplikasi
-                    (absen web tetap jalan).
+                    Karyawan yang sudah punya wajah web langsung <b>disetujui otomatis</b> saat mendaftar dari aplikasi;
+                    cek fotonya di riwayat dan cabut bila bukan orang yang sama. Karyawan tanpa wajah web masuk antrean di bawah:
+                    bandingkan foto pendaftaran dengan foto profil dan foto absen web terakhir, setujui hanya bila orangnya sama.
+                    Absen web tetap jalan seperti biasa.
                 </div>
             </div>
 
@@ -85,24 +86,47 @@
                         <table class="table align-middle table-row-dashed gy-3">
                             <thead>
                                 <tr class="text-muted fw-bold fs-7 text-uppercase">
-                                    <th>Karyawan</th><th>Status</th><th>Catatan</th><th>Oleh</th><th>Waktu</th>
+                                    <th>Karyawan</th><th>Foto daftar</th><th>Foto profil</th><th>Status</th><th>Catatan</th><th>Oleh</th><th>Waktu</th><th class="text-end">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 @forelse($reviewed as $r)
                                     <tr>
+                                        @php $isAuto = $r->face_mobile_note === \App\Services\FaceMobileService::AUTO_NOTE; @endphp
                                         <td>{{ $r->name }}</td>
                                         <td>
+                                            @if($r->face_mobile_photo)
+                                                <a href="{{ route('face-enrollment.photo', $r) }}" target="_blank" rel="noopener">
+                                                    <img src="{{ route('face-enrollment.photo', $r) }}" alt="Foto daftar {{ $r->name }}" class="rounded border" style="width:48px;height:58px;object-fit:cover" loading="lazy">
+                                                </a>
+                                            @else - @endif
+                                        </td>
+                                        <td>
+                                            @if($r->photo)
+                                                <img src="{{ $r->photo_url }}" alt="Foto profil {{ $r->name }}" class="rounded border" style="width:48px;height:58px;object-fit:cover" loading="lazy">
+                                            @else - @endif
+                                        </td>
+                                        <td>
                                             <span class="badge {{ $r->face_mobile_status === 'approved' ? 'badge-light-success' : 'badge-light-danger' }}">
-                                                {{ $r->face_mobile_status === 'approved' ? 'Disetujui' : 'Ditolak' }}
+                                                {{ $r->face_mobile_status === 'approved' ? ($isAuto ? 'Otomatis' : 'Disetujui') : 'Ditolak' }}
                                             </span>
                                         </td>
-                                        <td>{{ $r->face_mobile_note ?? '-' }}</td>
-                                        <td>{{ $reviewers[$r->face_mobile_reviewed_by] ?? '-' }}</td>
+                                        <td>{{ $isAuto ? '-' : ($r->face_mobile_note ?? '-') }}</td>
+                                        <td>{{ $isAuto ? 'Sistem' : ($reviewers[$r->face_mobile_reviewed_by] ?? '-') }}</td>
                                         <td>{{ optional($r->face_mobile_reviewed_at)->format('d/m/Y H:i') }}</td>
+                                        <td class="text-end">
+                                            @if($r->face_mobile_status === 'approved')
+                                                <form method="POST" action="{{ route('face-enrollment.revoke', $r) }}" class="d-flex gap-2 justify-content-end"
+                                                      onsubmit="return confirm('Cabut wajah mobile {{ addslashes($r->name) }}? Karyawan harus daftar ulang.')">
+                                                    @csrf
+                                                    <input type="text" name="note" required minlength="3" maxlength="255" class="form-control form-control-sm" style="max-width:180px" placeholder="Alasan dicabut">
+                                                    <button class="btn btn-sm btn-light-danger">Cabut</button>
+                                                </form>
+                                            @endif
+                                        </td>
                                     </tr>
                                 @empty
-                                    <tr><td colspan="5" class="text-muted">Belum ada.</td></tr>
+                                    <tr><td colspan="8" class="text-muted">Belum ada.</td></tr>
                                 @endforelse
                             </tbody>
                         </table>

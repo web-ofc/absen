@@ -357,6 +357,7 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
         Route::get('/{user}/photo', 'photo')->name('photo');
         Route::post('/{user}/approve', 'approve')->name('approve');
         Route::post('/{user}/reject', 'reject')->name('reject');
+        Route::post('/{user}/revoke', 'revoke')->name('revoke');
     });
 
    

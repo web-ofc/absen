@@ -35,8 +35,8 @@ class FaceEnrollmentController extends Controller
         $reviewed = User::whereIn('face_mobile_status', ['approved', 'rejected'])
             ->whereNotNull('face_mobile_reviewed_at')
             ->orderByDesc('face_mobile_reviewed_at')
-            ->limit(20)
-            ->get(['id', 'name', 'face_mobile_status', 'face_mobile_note', 'face_mobile_reviewed_at', 'face_mobile_reviewed_by']);
+            ->limit(50)
+            ->get(['id', 'name', 'photo', 'face_mobile_photo', 'face_mobile_status', 'face_mobile_note', 'face_mobile_reviewed_at', 'face_mobile_reviewed_by']);
         $reviewers = User::whereIn('id', $reviewed->pluck('face_mobile_reviewed_by')->filter())->pluck('name', 'id');
 
         return view('dashboard.dashboard-admin.face-enrollment.index', compact('pending', 'lastWebPhoto', 'reviewed', 'reviewers'));
@@ -60,6 +60,19 @@ class FaceEnrollmentController extends Controller
         }
 
         return back()->with('success', "Wajah {$user->name} disetujui.");
+    }
+
+    public function revoke(Request $request, User $user)
+    {
+        $validated = $request->validate(['note' => ['required', 'string', 'min:3', 'max:255']]);
+
+        try {
+            $this->faceService->revoke($user, $request->user(), $validated['note']);
+        } catch (\DomainException $e) {
+            return back()->withErrors($e->getMessage());
+        }
+
+        return back()->with('success', "Wajah mobile {$user->name} dicabut.");
     }
 
     public function reject(Request $request, User $user)
