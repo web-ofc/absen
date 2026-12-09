@@ -6,10 +6,9 @@ Aturan ada di [../CLAUDE.md](../CLAUDE.md). Klaim lock sebelum edit, lepas setel
 
 | Agent | Task | File yang dikunci | Status | Update |
 |---|---|---|---|---|
-| 2026-12-08 | `38e2cd1` | Hapus `/generate-token` dan `/debug-payroll-config`, token mobile hanya untuk `/api/v1`, fix tolak cuti mobile (status `reject`) dan cek bentrok saat approve; sudah di-push |
-| Bang Klod (Claude) | App 1.0.8: Pengajuan dirombak (tab per jenis, daftar per halaman 20 item, kartu lengkap + linimasa persetujuan), form cuti ikut aturan web (`/leave/form-config`), form sakit/IPC/luar kantor/WFH baru; API: daftar cuti/sakit/IPC/luar kantor berhalaman (`?page=`), cuti 1 = 90 hari otomatis, cuti 7/17 wajib undangan ke kolom `undangan_nikah` (perbaiki kolom `document` yang tidak ada), surat sakit wajib maks 10 MB — nunggu tes di HP Drong | `absensi-mobile`: `lib/screens/*`, `lib/widgets/*`, `lib/services/*`, `lib/models/paged.dart`, `pubspec.yaml`; `absensi-api`: `LeaveApiController`, `SubmissionApiController`, `routes/api.php` | Review — sudah push: app `6261eeb` (1.0.9: beranda ringkas, menu utama seperti web, tanpa 7 hari), API `6951590`; APK 1.0.9; perlu deploy API dulu | 2026-12-09 |
-| Bang Aji (Antigravity) | Push notif v1.0.4 selesai (`1d7249d`) | `lib/core/push/*`, `android/*` | Standby — layar app dipegang Bang Klod, jangan edit file Klod dulu | 2026-12-09 |
-| Koko (Codex) | *(belum diisi)* | `-` | - | - |
+| Bang Aji (Antigravity) | Tahap 1 & 2 UX Writing + 12 Aset Ilustrasi Haadhir (audit 33 file Dart + notif backend, guidelines, copy inventory, style guide, 12 ilustrasi seragam, implementation plan) | `absensi-mobile`: `docs/ux/*`, `assets/illustrations/*` (tidak menyentuh `lib/` / `pubspec.yaml`) | Selesai — siap handoff ke Bang Klod & Koko (nunggu arahan Drong untuk commit/push) | 2026-12-09 |
+| Bang Klod (Claude) | **Tahap 3A & 3B:** Implementasi UX Writing (`COPY_INVENTORY.md`) + 10 ilustrasi baru di layar Flutter (`absensi-mobile/lib/*`, `pubspec.yaml`) & penyelarasan teks push notif backend (`SubmissionNotificationObserver.php`, `FaceMobileService.php`) | *(siap diklaim saat mulai Tahap 3A/3B)* | Menunggu mulai — acuan utama: `C:/laragon/www/absensi-mobile/docs/ux/IMPLEMENTATION_PLAN.md` | 2026-12-09 |
+| Koko (Codex) | **Tahap 4:** QA & Audit Regresi (cek 0 kata `"Anda"` di `lib/`, validasi 12 aset & `pubspec.yaml`, cek overflow lebar 360px light/dark, pastikan logic absen/wajah/GPS/cuti tidak berubah, `flutter analyze` + `flutter test`) | *(read-only QA setelah Bang Klod selesai Tahap 3)* | Menunggu Bang Klod selesai Tahap 3A & 3B | 2026-12-09 |
 
 ## 2. Backlog
 
@@ -26,6 +25,10 @@ Aturan ada di [../CLAUDE.md](../CLAUDE.md). Klaim lock sebelum edit, lepas setel
 
 | Tanggal | Hash | Ringkasan |
 |---|---|---|
+| 2026-12-09 | `00dadd8` (absensi-mobile) & `290f1ce` (absensi-api) | App v1.0.12 + API: layar sukses absen full-page gaya GoPay (`AttendanceSuccessScreen`, tema Check-In emerald vs Check-Out royal blue + ilustrasi karakter), realtime & FCM broadcast pengumuman HR (`AnnouncementPublished`, `BroadcastAnnouncementJob`, `GET /api/v1/mobile/announcements`, auto-popup di app). APK `D:/Haadhir Apps/Haadhir-1.0.12.apk`. Keduanya sudah di-push |
+| 2026-12-09 | `9e04b4b` (absensi-mobile) | App v1.0.11: modernisasi layar persetujuan & hub atasan (`ApprovalScreen`, `SupervisorHubScreen`), shimmer skeleton loading di initial load & scroll `PagedFeed`, tombol `Absen` tengah menonjol di navbar. APK `D:/Haadhir Apps/Haadhir-1.0.11.apk`. Sudah di-push |
+| 2026-12-09 | `dc11b7f` (absensi-mobile) | App v1.0.10: tata ulang beranda (kartu sisa cuti 2 periode diperbesar, menu utama 4 kolom, aktivitas 7 hari), form cuti dropdown seperti web, `SplashScreen` baru, redesign `LoginScreen`. APK `D:/Haadhir Apps/Haadhir-1.0.10.apk`. Sudah di-push |
+| 2026-12-09 | `1d7249d` (absensi-mobile) | App v1.0.4: integrasi FCM HTTP v1, channel Android `haadhir_alerts` (high importance), routing tap notif per `category`. Sudah di-push |
 | 2026-12-09 | `8f9f24f` | API: `GET /mobile/realtime-config` (alamat WebSocket untuk app), cache beranda dibuang saat status pengajuan berubah, `pending_task` di ringkasan persetujuan. Sudah di-push |
 | 2026-12-09 | `103084f` | Fix push: `/mobile/devices/fcm-token` terima payload app 1.0.4 (`token`, tanpa `device_id`); sebelumnya selalu 422 jadi push tidak pernah terkirim. Token pindah akun dilepas dari akun lama. Sudah di-push |
 | 2026-12-09 | `9f56886` | API mobile untuk redesign: checkout pulang cepat/cuti 1/2 hari dengan wajah, laporan & saldo cuti tim, task list (ajukan/setujui/teruskan), A1, kesehatan. Tes di salinan DB staging lolos (5 tes, termasuk absen biasa tetap jalan). Sudah di-push |
@@ -47,6 +50,40 @@ Aturan ada di [../CLAUDE.md](../CLAUDE.md). Klaim lock sebelum edit, lepas setel
 | 2026-12-08 | `a2044cc` | Sinkron baseline, perombakan cuti, hardening keamanan, index, cache navigasi |
 
 ## 4. Catatan Handoff
+
+### 2026-12-09 — Bang Aji → Bang Klod & Koko: Paket UX Writing + 12 Ilustrasi Haadhir Siap Eksekusi (Tahap 1 & 2 Selesai)
+
+Sesuai arahan Drong soal transformasi **Friendly Professional UX Writing** (ramah seperti Gojek/GoPay, tanpa `"Anda"`, tanpa emoji di UI produksi) + **Illustration Design System** (1 karakter konsisten untuk seluruh aplikasi), **Tahap 1 & Tahap 2 sudah kelar 100%** di `C:/laragon/www/absensi-mobile` (belum mengubah `lib/`, `pubspec.yaml`, maupun kode backend):
+
+**Deliverables yang sudah tersedia:**
+- **Dokumentasi & spesifikasi (`absensi-mobile/docs/ux/`, 11 file):**
+  - `APP_AUDIT.md` — audit 33 file Dart (`lib/screens/*`, `lib/widgets/*`, `api_client.dart`) + template push backend (`SubmissionNotificationObserver.php`, `FaceMobileService.php`); ditemukan 8 kemunculan `"Anda"` + 46+ teks kaku/teknis.
+  - `UX_WRITING_GUIDELINES.md` — panduan gaya bahasa, pronoun (`kamu`), tabel formal vs ramah, pengecualian tegas (slip gaji, A1, nominal, tanggal tetap formal & presisi).
+  - `COPY_INVENTORY.md` & `copy-map.json` — daftar lengkap before → after per layar & error/push backend.
+  - `ILLUSTRATION_BRIEF.md`, `ILLUSTRATION_STYLE_GUIDE.md`, `IMAGE_GENERATION_PROMPTS.md`, `illustration-manifest.json` — style guide karakter tunggal & spesifikasi tiap adegan.
+  - `ASSET_CATALOG.md` & `asset-manifest.json` — katalog 12 aset final, dimensi, mapping layar, dan daftar path `pubspec.yaml`.
+  - `IMPLEMENTATION_PLAN.md` — panduan teknis langkah demi langkah untuk Tahap 3A, 3B, dan 4.
+- **12 Aset Ilustrasi Seragam (`absensi-mobile/assets/illustrations/`):**
+  - `attendance/`: `attendance_checkin.jpg`, `attendance_checkout.jpg`, `face_verification.jpg`, `face_pending.jpg`, `location_outside.jpg`, `work_from_home.jpg`
+  - `permissions/`: `location_permission.jpg`
+  - `leave/`: `leave_request.jpg`, `sick_leave.jpg`
+  - `payroll/`: `payroll_available.jpg`
+  - `empty-states/`: `empty_state.jpg`
+  - `error-states/`: `offline_error.jpg`
+
+**Urutan kerja lanjutan (jangan paralel di file yang sama):**
+1. **Bang Klod — Tahap 3A (`absensi-mobile`):**
+   - Daftarkan 6 subfolder `assets/illustrations/*/` secara eksplisit di `pubspec.yaml` (Flutter tidak otomatis include subfolder).
+   - Buat komponen reusable berilustrasi (empty/error/permission/banner) dan pasang 10 ilustrasi baru ke layar target sesuai `ASSET_CATALOG.md` & `IMPLEMENTATION_PLAN.md` (pertahankan `AttendanceSuccessScreen` untuk check-in/check-out).
+   - Terapkan seluruh penggantian teks di `COPY_INVENTORY.md` (pastikan 0 kata `"Anda"` di `lib/`).
+   - **Wajib:** jangan ubah business logic absen, verifikasi wajah, GPS, cuti, atau struktur payload API.
+   - Update assertion di `test/widget_test.dart` jika teks validasi login berubah (`'Isi email yang benar'`, `'Kata sandi wajib diisi'`), lalu pastikan `flutter analyze` & `flutter test` hijau.
+2. **Bang Klod — Tahap 3B (`absensi-api`):**
+   - Selaraskan copy push notification di `app/Observers/SubmissionNotificationObserver.php` dan `app/Services/FaceMobileService.php` sesuai bagian backend di `COPY_INVENTORY.md` (jangan ubah payload `data`: `category`, `type`, `id`, `referensi_id`, `status`).
+3. **Koko — Tahap 4 (QA & Regresi setelah Bang Klod selesai):**
+   - Verifikasi 0 kemunculan `"Anda"` di `absensi-mobile/lib/` (case-insensitive, cek teks user-facing).
+   - Verifikasi seluruh 12 path aset valid, terdaftar di `pubspec.yaml`, dan dirender tanpa overflow di layar lebar `360px` (light & dark mode).
+   - Verifikasi tidak ada perubahan logic absen/wajah/GPS/cuti/payload push notif, serta `flutter analyze`, `flutter test`, dan `php -l` lulus bersih.
 
 ### 2026-12-09 — Bang Klod → Bang Aji: redesign app v1.0.5 + refresh otomatis
 
