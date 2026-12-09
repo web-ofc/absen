@@ -1,6 +1,6 @@
 # Rencana App Mobile Haadhir
 
-Status: **draft, menunggu keputusan Drong dan review Bang Aji**. Belum ada fase yang boleh dikerjakan
+Status: **draft; keputusan 1 sudah, keputusan 2–3 dan review Bang Aji menunggu**. Belum ada fase yang boleh dikerjakan
 sebelum bagian "Keputusan" terisi.
 
 Repo app: `C:/laragon/www/absensi-mobile` (belum ada di GitHub). Desain: Figma `Y8s4W9Zu6Ug0rs79l2L2tN`
@@ -61,9 +61,8 @@ Layar boleh dibuang dan dibangun ulang.
 ## Keputusan yang dibutuhkan dari Drong
 
 1. **Cara daftar wajah di HP**
-   - (a) Karyawan daftar di HP, status "menunggu", HR setujui di web setelah membandingkan dengan foto
-     profil. *Saran Bang Klod.*
-   - (b) Hanya HR yang mendaftarkan, di HP HR, dengan karyawan hadir di depannya.
+   - **Diputuskan Drong (9 Des 2026): karyawan daftar di HP, status "menunggu", HR setujui di web**
+     setelah membandingkan dengan foto profil. Selama belum disetujui, absen wajah di HP ditolak server.
 2. **Model pengenal wajah**: Google ML Kit (deteksi + liveness, gratis, di HP) dan MobileFaceNet
    (TFLite, lisensi perlu dicek sebelum dipakai). Butuh izin untuk mengunduh modelnya.
 3. **Pembagian kerja**: usulan di bawah.
