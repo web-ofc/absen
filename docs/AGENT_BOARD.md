@@ -26,7 +26,7 @@ Aturan ada di [../CLAUDE.md](../CLAUDE.md). Klaim lock sebelum edit, lepas setel
 
 | Tanggal | Hash | Ringkasan |
 |---|---|---|
-| 2026-12-09 | `(commit ini)` | Push FCM pindah ke HTTP v1 (service account, tanpa paket tambahan); `FCM_SERVER_KEY` dihapus; token HP mati dikosongkan otomatis. Cara pasang di runbook bagian 4b. Dites lokal dengan kunci palsu; belum di-push |
+| 2026-12-09 | `d6d639c` | Push FCM pindah ke HTTP v1 (service account, tanpa paket tambahan); `FCM_SERVER_KEY` dihapus; token HP mati dikosongkan otomatis. Cara pasang di runbook bagian 4b. Dites lokal dengan kunci palsu; belum di-push |
 | 2026-12-09 | `abd2c09` | Kontrak backend app mobile: wajah mobile pending + halaman HR **Persetujuan Wajah Mobile** (`/face-enrollment`), verifikasi vektor wajah + liveness di server saat absen, kolom audit absen, notif dua arah lewat `SubmissionNotificationObserver`, tolak cuti/sakit ganda (`LEAVE_OVERLAP`). Migrasi `2026_12_09_000001` memindahkan wajah mobile lama ke antrean HR. Dites lokal; sudah di-push |
 | 2026-12-09 | `8637775` | API absen mobile wajib kirim `type` (in/out) seperti web, jam check-in tidak membatasi. App Flutter dibuat di `C:/laragon/www/absensi-mobile` (login, beranda, riwayat, status absen) |
 | 2026-12-09 | `757fe84` | Web dirampingkan: halaman yang pakai wajah/peta/kalender wajib `@section('butuh-faceapi' / 'butuh-peta' / 'butuh-kalender', '1')`; skrip demo Metronic dicabut; cache aset vendor 7 hari di `public/.htaccess` |
