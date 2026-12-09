@@ -98,7 +98,7 @@ class FaceMobileService
             'face_mobile_reviewed_at' => now(),
         ])->save();
 
-        $this->notifyUser($user, 'Wajah Dicabut', "Wajah mobile Anda dicabut HR: {$note}. Silakan daftar ulang.", 'face_rejected');
+        $this->notifyUser($user, 'Wajahmu perlu didaftarkan ulang', "Catatan HR: {$note}. Yuk daftar ulang wajahmu dari aplikasi.", 'face_rejected');
     }
 
     public function approve(User $user, User $reviewer): void
@@ -118,7 +118,7 @@ class FaceMobileService
             ])->save();
         });
 
-        $this->notifyUser($user, 'Wajah Disetujui', 'Data wajah Anda sudah disetujui HR. Anda bisa absen dari aplikasi.', 'face_approved');
+        $this->notifyUser($user, 'Wajahmu udah aktif!', 'Data wajahmu udah disetujui HR. Sekarang kamu bisa langsung absen dari aplikasi.', 'face_approved');
     }
 
     public function reject(User $user, User $reviewer, string $note): void
@@ -135,7 +135,7 @@ class FaceMobileService
             'face_mobile_reviewed_at' => now(),
         ])->save();
 
-        $this->notifyUser($user, 'Wajah Ditolak', "Pendaftaran wajah ditolak HR: {$note}. Silakan daftar ulang.", 'face_rejected');
+        $this->notifyUser($user, 'Foto wajahmu perlu diulang, nih', "Catatan HR: {$note}. Yuk daftar ulang dengan foto wajah yang lebih jelas.", 'face_rejected');
     }
 
     /**

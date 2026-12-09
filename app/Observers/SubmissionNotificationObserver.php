@@ -83,8 +83,8 @@ class SubmissionNotificationObserver
         $type = self::TYPES[$row::class];
         $this->send(
             User::where('karyawan_id', $atasanId)->first(),
-            "Pengajuan {$type['label']} Baru",
-            "{$this->employeeName($row)} mengajukan {$this->subject($row)} {$this->period($row)}.",
+            "Ada pengajuan {$type['label']} baru",
+            "{$this->employeeName($row)} mengajukan {$this->subject($row)} {$this->period($row)}. Cek dan putuskan, yuk.",
             "{$type['key']}_submitted",
             $row
         );
@@ -101,17 +101,20 @@ class SubmissionNotificationObserver
         $word = $approved ? 'disetujui' : 'ditolak';
         $actor = Auth::user()?->name;
         $note = $row->getAttribute('note_approval') ?: $row->getAttribute('catatan_approval');
+        $by = $actor ? " oleh {$actor}" : '';
 
-        $body = $mode === 'dicatat'
-            ? "Pengajuan {$this->subject($row)} {$this->period($row)} dicatat HR dengan status {$word}."
-            : "Pengajuan {$this->subject($row)} {$this->period($row)} telah {$word}" . ($actor ? " oleh {$actor}" : '') . '.';
+        $body = match (true) {
+            $mode === 'dicatat' => "Pengajuan {$this->subject($row)} {$this->period($row)} udah dicatat HR dengan status {$word}.",
+            $approved => "Pengajuan {$this->subject($row)} {$this->period($row)} udah disetujui{$by}.",
+            default => "Pengajuan {$this->subject($row)} {$this->period($row)} belum bisa disetujui{$by}.",
+        };
         if ($note) {
             $body .= " Catatan: {$note}";
         }
 
         $this->send(
             User::where('karyawan_id', $row->karyawan_id)->first(),
-            "{$type['label']} " . ($approved ? 'Disetujui' : 'Ditolak'),
+            $approved ? "{$type['label']} kamu disetujui!" : "Pengajuan {$type['label']} belum disetujui",
             $body,
             "{$type['key']}_" . ($approved ? 'approved' : 'rejected'),
             $row
