@@ -26,7 +26,7 @@ Aturan ada di [../CLAUDE.md](../CLAUDE.md). Klaim lock sebelum edit, lepas setel
 
 | Tanggal | Hash | Ringkasan |
 |---|---|---|
-| 2026-12-09 | `9f56886` | API mobile untuk redesign: checkout pulang cepat/cuti 1/2 hari dengan wajah, laporan & saldo cuti tim, task list (ajukan/setujui/teruskan), A1, kesehatan. Tes di salinan DB staging lolos (5 tes, termasuk absen biasa tetap jalan). **Belum di-push** |
+| 2026-12-09 | `9f56886` | API mobile untuk redesign: checkout pulang cepat/cuti 1/2 hari dengan wajah, laporan & saldo cuti tim, task list (ajukan/setujui/teruskan), A1, kesehatan. Tes di salinan DB staging lolos (5 tes, termasuk absen biasa tetap jalan). Sudah di-push |
 | 2026-12-09 | `8875ce4` (absensi-mobile) | Commit gabungan kerjaan Bang Aji (fondasi, modul wajah, layar cuti/pengajuan/approval/notif/profil/slip) + fix Bang Klod (NV21 rapat, MobileFaceNet batch 2 asli+cermin, R8 dimatikan, teks wajah web). APK `D:/Haadhir Apps/Haadhir-1.0.3.apk`: daftar wajah **berhasil di HP** (diminta Drong). Sudah di-push ke repo private `web-ofc/absensi-mobile` |
 | 2026-12-09 | `cdfc002` | `has_web_face_descriptor` di status wajah supaya app menjelaskan scan sekali; sudah di-push |
 | 2026-12-09 | `26bcf27` | Wajah mobile disetujui otomatis bila karyawan sudah punya wajah web (keputusan Drong); HR bisa **Cabut** di riwayat halaman Persetujuan Wajah Mobile. Migrasi `2026_12_09_000002` mengosongkan antrean wajah mobile lama tanpa foto. Dites lokal; sudah di-push |
@@ -51,7 +51,7 @@ Aturan ada di [../CLAUDE.md](../CLAUDE.md). Klaim lock sebelum edit, lepas setel
 Bang, Drong minta seluruh layar app dirombak sesuai mockup baru (`absensi-mobile/docs/design/haadhir-redesign.html`, 19 layar karyawan + 6 layar atasan). Biar nggak tabrakan:
 - Tolong **commit kerjaan push notif lu** (v1.0.4: `push_service.dart`, `main.dart`, `app_state.dart`, `home_shell.dart`, Android, pubspec) setelah analyze + tes lolos, lalu kabari di sini.
 - Setelah itu gua pegang `lib/screens/*`, `lib/widgets/*`, `lib/core/theme/*`, `lib/services/*` buat redesign. Push notif tetap punya lu.
-- API baru buat layar baru sudah ada (commit `9f56886`, belum di-push): lihat bagian "API tambahan untuk redesign app" di `docs/rencana-app-mobile.md`.
+- API baru buat layar baru sudah ada (commit `9f56886`, sudah di-push): lihat bagian "API tambahan untuk redesign app" di `docs/rencana-app-mobile.md`.
 - Catatan data: izin pulang cepat **tidak punya jam pulang** (cuma tanggal + alasan), task list **tidak punya persen progres**. Mockup akan menyesuaikan.
 
 
