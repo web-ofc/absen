@@ -19,33 +19,93 @@ class SubmissionApiController extends Controller
 {
     private const TZ = 'Asia/Jakarta';
 
+    /**
+     * Daftar berhalaman untuk app baru (`?page=`). Status `reject` mencakup `reject` & `rejected`.
+     * @return array{items: mixed, meta: array}
+     */
+    private function pagedList(Request $request, $baseQuery, string $orderColumn, callable $map): array
+    {
+        $perPage = min(max((int) $request->query('per_page', 20), 5), 50);
+        $page = max((int) $request->query('page', 1), 1);
+        $status = $request->query('status');
+
+        $counts = (clone $baseQuery)->reorder()
+            ->selectRaw('status, COUNT(*) as n')
+            ->groupBy('status')
+            ->pluck('n', 'status');
+
+        $query = clone $baseQuery;
+        if ($status === 'reject') {
+            $query->whereIn('status', ['reject', 'rejected']);
+        } elseif (in_array($status, ['pending', 'approved'], true)) {
+            $query->where('status', $status);
+        }
+
+        $rows = $query->orderByDesc($orderColumn)->orderByDesc('id')
+            ->offset(($page - 1) * $perPage)->limit($perPage + 1)->get();
+        $hasMore = $rows->count() > $perPage;
+
+        return [
+            'items' => $rows->take($perPage)->map($map)->values(),
+            'meta' => [
+                'page' => $page,
+                'per_page' => $perPage,
+                'has_more' => $hasMore,
+                'counts' => [
+                    'pending' => (int) ($counts['pending'] ?? 0),
+                    'approved' => (int) ($counts['approved'] ?? 0),
+                    'reject' => (int) (($counts['reject'] ?? 0) + ($counts['rejected'] ?? 0)),
+                    'all' => (int) $counts->sum(),
+                ],
+            ],
+        ];
+    }
+
+    private static function dateOnly($v): ?string
+    {
+        return $v ? Carbon::parse($v)->toDateString() : null;
+    }
+
+    private static function iso($v): ?string
+    {
+        return $v ? Carbon::parse($v)->toIso8601String() : null;
+    }
+
     // ==================== PENGAJUAN SAKIT ====================
 
     public function listSickLeaves(Request $request)
     {
         $user = $request->user();
+        $paged = $request->has('page');
         if (!$user->karyawan_id) {
-            return response()->json(['success' => true, 'message' => 'OK', 'data' => []]);
+            return response()->json(['success' => true, 'message' => 'OK', 'data' => $paged ? ['items' => [], 'meta' => ['page' => 1, 'has_more' => false]] : []]);
         }
 
-        $query = PengajuanSakit::where('karyawan_id', $user->karyawan_id)->orderByDesc('created_at');
+        $map = fn ($r) => [
+            'id' => $r->id,
+            'start_date' => self::dateOnly($r->start_date),
+            'end_date' => self::dateOnly($r->end_date),
+            'total_hari' => Carbon::parse($r->start_date)->diffInDays(Carbon::parse($r->end_date)) + 1,
+            'status' => $r->status,
+            'catatan_approval' => $r->catatan_approval,
+            'approved_at' => self::iso($r->approved_at),
+            'atasan_name' => $r->atasan->nama_lengkap ?? null,
+            'upload_url' => $r->upload ? asset('storage/' . $r->upload) : null,
+            'tanggal_terima_fisik' => self::dateOnly($r->tanggal_terima_fisik),
+            'created_at' => optional($r->created_at)->toIso8601String(),
+        ];
+
+        $base = PengajuanSakit::with('atasan:id,nama_lengkap')->where('karyawan_id', $user->karyawan_id);
+        if ($paged) {
+            return response()->json(['success' => true, 'message' => 'OK', 'data' => $this->pagedList($request, $base, 'created_at', $map)]);
+        }
+
+        $query = $base->orderByDesc('created_at');
         if ($request->filled('status') && in_array($request->status, ['pending', 'approved', 'rejected'], true)) {
             $query->where('status', $request->status);
         }
 
-        $items = $query->limit(50)->get()->map(fn ($r) => [
-            'id' => $r->id,
-            'start_date' => $r->start_date,
-            'end_date' => $r->end_date,
-            'total_hari' => Carbon::parse($r->start_date)->diffInDays(Carbon::parse($r->end_date)) + 1,
-            'status' => $r->status,
-            'catatan_approval' => $r->catatan_approval,
-            'upload_url' => $r->upload ? asset('storage/' . $r->upload) : null,
-            'tanggal_terima_fisik' => $r->tanggal_terima_fisik,
-            'created_at' => optional($r->created_at)->toIso8601String(),
-        ]);
-
-        return response()->json(['success' => true, 'message' => 'OK', 'data' => $items]);
+        return response()->json(['success' => true, 'message' => 'OK', 'data' => $query->limit(50)->get()->map($map)]);
     }
 
     public function storeSickLeave(Request $request)
@@ -58,7 +118,10 @@ class SubmissionApiController extends Controller
         $validated = $request->validate([
             'start_date' => ['required', 'date_format:Y-m-d'],
             'end_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:start_date'],
-            'upload' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:4096'],
+            'upload' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
+        ], [
+            'upload.required' => 'Surat dokter wajib diunggah (foto atau PDF).',
+            'upload.max' => 'Ukuran surat dokter maksimal 10 MB.',
         ]);
 
         $overlap = app(\App\Services\PengajuanCutiService::class)
@@ -130,23 +193,27 @@ class SubmissionApiController extends Controller
         }
 
         $today = Carbon::now(self::TZ)->toDateString();
-        $items = IzinPulangCepat::where('karyawan_id', $user->karyawan_id)
-            ->orderByDesc('created_at')
-            ->limit(50)
-            ->get()
-            ->map(fn ($r) => [
-                'id' => $r->id,
-                'date' => $r->date,
-                'alasan' => $r->alasan,
-                'status' => $r->status,
-                'approved_at' => $r->approved_at,
-                'created_at' => optional($r->created_at)->toIso8601String(),
-            ]);
+        $map = fn ($r) => [
+            'id' => $r->id,
+            'date' => self::dateOnly($r->date),
+            'alasan' => $r->alasan,
+            'status' => $r->status,
+            'approved_at' => self::iso($r->approved_at),
+            'atasan_name' => $r->atasan->nama_lengkap ?? null,
+            'created_at' => optional($r->created_at)->toIso8601String(),
+        ];
+        $base = IzinPulangCepat::with('atasan:id,nama_lengkap')->where('karyawan_id', $user->karyawan_id);
 
         $hasActiveToday = IzinPulangCepat::where('karyawan_id', $user->karyawan_id)
             ->where('status', 'approved')
             ->where('date', $today)
             ->exists();
+
+        if ($request->has('page')) {
+            return response()->json(['success' => true, 'message' => 'OK', 'data' => $this->pagedList($request, $base, 'created_at', $map) + ['has_active_today' => $hasActiveToday]]);
+        }
+
+        $items = $base->orderByDesc('created_at')->limit(50)->get()->map($map);
 
         return response()->json([
             'success' => true,
@@ -228,19 +295,24 @@ class SubmissionApiController extends Controller
             return response()->json(['success' => true, 'message' => 'OK', 'data' => ['has_active_today' => false, 'items' => []]]);
         }
 
-        $items = OutsideZone::where('karyawan_id', $user->karyawan_id)
-            ->orderByDesc('created_at')
-            ->limit(50)
-            ->get()
-            ->map(fn ($r) => [
-                'id' => $r->id,
-                'start_date' => $r->start_date,
-                'end_date' => $r->end_date,
-                'alasan' => $r->alasan,
-                'status' => $r->status,
-                'approved_at' => $r->approved_at,
-                'created_at' => optional($r->created_at)->toIso8601String(),
-            ]);
+        $map = fn ($r) => [
+            'id' => $r->id,
+            'start_date' => self::dateOnly($r->start_date),
+            'end_date' => self::dateOnly($r->end_date),
+            'total_hari' => Carbon::parse($r->start_date)->diffInDays(Carbon::parse($r->end_date)) + 1,
+            'alasan' => $r->alasan,
+            'status' => $r->status,
+            'approved_at' => self::iso($r->approved_at),
+            'atasan_name' => $r->atasan->nama_lengkap ?? null,
+            'created_at' => optional($r->created_at)->toIso8601String(),
+        ];
+        $base = OutsideZone::with('atasan:id,nama_lengkap')->where('karyawan_id', $user->karyawan_id);
+
+        if ($request->has('page')) {
+            return response()->json(['success' => true, 'message' => 'OK', 'data' => $this->pagedList($request, $base, 'created_at', $map) + ['has_active_today' => $user->hasOutsideZonecheduleToday()]]);
+        }
+
+        $items = $base->orderByDesc('created_at')->limit(50)->get()->map($map);
 
         return response()->json([
             'success' => true,

@@ -200,7 +200,8 @@ Android: channel notifikasi di app harus `haadhir_alerts` (`FcmPushService::ANDR
 - **Auth & Realtime:** `POST /api/v1/auth/login`, `GET /api/v1/auth/me`, `POST /api/v1/auth/logout`, `POST /api/v1/broadcasting/auth`, `POST /api/v1/mobile/devices/fcm-token`
 - **Home & Daily Log:** `GET /api/v1/mobile/home` (1-call Home + Rekap + Sisa Cuti Reguler/Additional + Alert Minus + Badges), `GET /api/v1/mobile/daily-logs`
 - **Absensi & Dual TFLite Face:** `GET .../attendance/config`, `POST .../attendance/face-enrollment`, `POST .../attendance/token`, `POST .../attendance/submit`, `GET .../attendance/history`
-- **Cuti Date-Only:** `GET .../leave/balance`, `GET .../leave/types`, `GET/POST .../leave/requests`, `DELETE .../leave/requests/{referensi}`
+- **Cuti Date-Only:** `GET .../leave/balance`, `GET .../leave/types`, `GET .../leave/form-config` (jenis + aturan web, saldo, libur nasional), `GET/POST .../leave/requests`, `DELETE .../leave/requests/{referensi}`
+- **Daftar berhalaman:** `leave/requests`, `sick-leaves`, `early-leaves`, `outside-zones` menerima `?page=&per_page=&status=pending|approved|reject` → `{items, meta:{page, per_page, has_more, counts}}`. Tanpa `page` bentuk lama tetap (app lama aman).
 - **Pengajuan Lainnya:** `GET/POST/DELETE .../sick-leaves`, `.../early-leaves`, `.../outside-zones`, `GET/POST .../wfh`
 - **Khusus Atasan:** `GET .../approvals/summary`, `GET/POST .../approvals/leave[/{referensi}/decision]`, `.../approvals/early-leaves[/{id}/decision]`, `.../approvals/outside-zones[/{id}/decision]`, `GET .../team/attendance`
 - **Akun & Notifikasi:** `GET .../profile`, `PUT .../profile/password`, `GET .../payrolls`, `GET .../payrolls/{id}`, `GET .../notifications`, `POST .../notifications/read-all`, `POST .../notifications/{id}/read`

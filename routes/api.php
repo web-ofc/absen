@@ -68,6 +68,7 @@ Route::prefix('v1')->group(function () {
             Route::prefix('leave')->group(function () {
                 Route::get('/balance', [MobileLeaveController::class, 'balance']);
                 Route::get('/types', [MobileLeaveController::class, 'types']);
+                Route::get('/form-config', [MobileLeaveController::class, 'formConfig']);
                 Route::get('/requests', [MobileLeaveController::class, 'index']);
                 Route::post('/requests', [MobileLeaveController::class, 'store']);
                 Route::delete('/requests/{referensi}', [MobileLeaveController::class, 'destroy']);

@@ -7,7 +7,7 @@ Aturan ada di [../CLAUDE.md](../CLAUDE.md). Klaim lock sebelum edit, lepas setel
 | Agent | Task | File yang dikunci | Status | Update |
 |---|---|---|---|---|
 | 2026-12-08 | `38e2cd1` | Hapus `/generate-token` dan `/debug-payroll-config`, token mobile hanya untuk `/api/v1`, fix tolak cuti mobile (status `reject`) dan cek bentrok saat approve; sudah di-push |
-| Bang Klod (Claude) | App 1.0.7: dark mode, tab Menu lengkap, cuti 2 periode, riwayat baru, animasi — nunggu tes di HP Drong | `absensi-mobile`: `lib/screens/*`, `lib/widgets/*`, `lib/core/theme/*`, `lib/state/app_state.dart`, `lib/app.dart`, `pubspec.yaml` | Review — commit app `e4d64d3` (belum push), APK 1.0.7 | 2026-12-09 |
+| Bang Klod (Claude) | App 1.0.8: Pengajuan dirombak (tab per jenis, daftar per halaman 20 item, kartu lengkap + linimasa persetujuan), form cuti ikut aturan web (`/leave/form-config`), form sakit/IPC/luar kantor/WFH baru; API: daftar cuti/sakit/IPC/luar kantor berhalaman (`?page=`), cuti 1 = 90 hari otomatis, cuti 7/17 wajib undangan ke kolom `undangan_nikah` (perbaiki kolom `document` yang tidak ada), surat sakit wajib maks 10 MB — nunggu tes di HP Drong | `absensi-mobile`: `lib/screens/*`, `lib/widgets/*`, `lib/services/*`, `lib/models/paged.dart`, `pubspec.yaml`; `absensi-api`: `LeaveApiController`, `SubmissionApiController`, `routes/api.php` | Review — app 1.0.7 + 1.0.8 & API belum push, APK 1.0.8 | 2026-12-09 |
 | Bang Aji (Antigravity) | Push notif v1.0.4 selesai (`1d7249d`) | `lib/core/push/*`, `android/*` | Standby — layar app dipegang Bang Klod, jangan edit file Klod dulu | 2026-12-09 |
 | Koko (Codex) | *(belum diisi)* | `-` | - | - |
 

@@ -6,6 +6,7 @@ use App\Events\LeaveRequestUpdated;
 use App\Http\Controllers\Controller;
 use App\Models\Cuti;
 use App\Models\PengajuanCuti;
+use App\Models\PublicHoliday;
 use App\Models\User;
 use App\Notifications\HaadhirAppNotification;
 use App\Services\EmployeeDashboardService;
@@ -20,6 +21,15 @@ use Illuminate\Support\Facades\Log;
 class LeaveApiController extends Controller
 {
     private const UNPAID_LEAVE_IDS = [11, 21];
+
+    /** Sama dengan web: cuti melahirkan (id 1) otomatis 90 hari kalender. */
+    private const FIXED_90_DAYS_IDS = [1];
+
+    /** Sama dengan web: cuti menikah (7) & menikahkan anak (17) wajib unggah undangan. */
+    private const NEEDS_INVITATION_IDS = [7, 17];
+
+    /** Sama dengan web: hanya cuti tahunan (2) & setengah hari (3) yang mengisi alasan sendiri. */
+    private const FREE_REASON_IDS = [2, 3];
 
     public function __construct(
         private readonly PeriodeCutiService $periodeCutiService,
@@ -65,26 +75,158 @@ class LeaveApiController extends Controller
     }
 
     /**
-     * GET /api/v1/mobile/leave/requests?status=pending
+     * GET /api/v1/mobile/leave/form-config
+     * Semua yang dibutuhkan form cuti di app, mengikuti aturan form web:
+     * jenis cuti + aturannya, saldo periode, batas periode, dan hari libur nasional.
+     */
+    public function formConfig(Request $request)
+    {
+        $user = $request->user();
+        $now = Carbon::now('Asia/Jakarta');
+
+        $types = Cuti::whereNotIn('id', self::UNPAID_LEAVE_IDS)
+            ->orderBy('id')
+            ->get(['id', 'kategori_cuti', 'status_saldo', 'is_half_day', 'deskripsi'])
+            ->map(fn ($c) => [
+                'id' => $c->id,
+                'kategori_cuti' => $c->kategori_cuti,
+                'deskripsi' => $c->deskripsi,
+                'potong_saldo' => (int) $c->status_saldo === 1,
+                'is_half_day' => (bool) $c->is_half_day,
+                'needs_reason' => in_array((int) $c->id, self::FREE_REASON_IDS, true),
+                'needs_invitation' => in_array((int) $c->id, self::NEEDS_INVITATION_IDS, true),
+                'fixed_days' => in_array((int) $c->id, self::FIXED_90_DAYS_IDS, true) ? 90 : null,
+            ])
+            ->values();
+
+        $rollover = $this->periodeCutiService->getRolloverPeriod($now);
+        $aktif = $this->periodeCutiService->getActivePeriod($now);
+
+        $holidays = PublicHoliday::query()
+            ->where('is_active', 1)
+            ->whereBetween('date', [$now->copy()->subDays(60)->toDateString(), $now->copy()->addDays(400)->toDateString()])
+            ->orderBy('date')
+            ->get(['date', 'holiday_name'])
+            ->mapWithKeys(fn ($h) => [Carbon::parse($h->date)->toDateString() => $h->holiday_name]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'OK',
+            'data' => [
+                'types' => $types,
+                'balance' => $this->dashboardService->buildCutiSummary(
+                    $user->karyawan_id ? (int) $user->karyawan_id : null,
+                    $now,
+                    true
+                ),
+                'rollover_end' => $rollover?->expired_cuti_end
+                    ? Carbon::parse($rollover->expired_cuti_end)->toDateString()
+                    : null,
+                'active_end' => $aktif?->expired_cuti_end
+                    ? Carbon::parse($aktif->expired_cuti_end)->toDateString()
+                    : null,
+                'holidays' => $holidays->isEmpty() ? (object) [] : $holidays,
+                'max_document_kb' => 2048,
+            ],
+        ]);
+    }
+
+    /**
+     * GET /api/v1/mobile/leave/requests?status=pending&page=1&per_page=20
+     * Tanpa `page`: bentuk lama (array, maks 100) supaya app versi lama tetap jalan.
+     * Dengan `page`: {items, meta:{page, per_page, has_more, counts}} — dipotong per pengajuan (referensi).
      */
     public function index(Request $request)
     {
         $user = $request->user();
+        $paged = $request->has('page');
         if (!$user->karyawan_id) {
-            return response()->json(['success' => true, 'message' => 'OK', 'data' => []]);
+            return response()->json(['success' => true, 'message' => 'OK', 'data' => $paged
+                ? ['items' => [], 'meta' => ['page' => 1, 'per_page' => 20, 'has_more' => false, 'counts' => (object) []]]
+                : []]);
         }
 
-        $query = PengajuanCuti::with(['cuti:id,kategori_cuti,is_half_day', 'periodecuti:id,periode_tahun'])
-            ->where('karyawan_id', $user->karyawan_id)
-            ->orderByDesc('created_at');
+        $status = in_array($request->status, ['pending', 'approved', 'reject'], true) ? $request->status : null;
+        $karyawanId = (int) $user->karyawan_id;
 
-        if ($request->filled('status') && in_array($request->status, ['pending', 'approved', 'reject'], true)) {
-            $query->where('status', $request->status);
+        if (!$paged) {
+            $query = PengajuanCuti::with(['cuti:id,kategori_cuti,is_half_day', 'periodecuti:id,periode_tahun'])
+                ->where('karyawan_id', $karyawanId)
+                ->orderByDesc('created_at');
+            if ($status) {
+                $query->where('status', $status);
+            }
+
+            return response()->json([
+                'success' => true,
+                'message' => 'OK',
+                'data' => $this->groupLeaveRows($query->limit(100)->get()),
+            ]);
         }
 
-        $rows = $query->limit(100)->get();
+        $perPage = min(max((int) $request->query('per_page', 20), 5), 50);
+        $page = max((int) $request->query('page', 1), 1);
 
-        $grouped = $rows->groupBy(fn ($r) => $r->referensi_id ? (string) $r->referensi_id : ('single-' . $r->id))
+        // Satu baris per pengajuan (referensi), terbaru dulu.
+        $refQuery = DB::table('pengajuan_cutis')
+            ->where('karyawan_id', $karyawanId)
+            ->when($status, fn ($q) => $q->where('status', $status))
+            ->selectRaw('COALESCE(referensi_id, id) as ref, MAX(created_at) as latest')
+            ->groupBy(DB::raw('COALESCE(referensi_id, id)'))
+            ->orderByDesc('latest')
+            ->orderByDesc('ref');
+
+        $refs = (clone $refQuery)->offset(($page - 1) * $perPage)->limit($perPage + 1)->pluck('ref');
+        $hasMore = $refs->count() > $perPage;
+        $refs = $refs->take($perPage);
+
+        $rows = $refs->isEmpty() ? collect() : PengajuanCuti::with([
+            'cuti:id,kategori_cuti,is_half_day,deskripsi',
+            'periodecuti:id,periode_tahun',
+            'atasan:id,nama_lengkap',
+        ])
+            ->where('karyawan_id', $karyawanId)
+            ->where(function ($q) use ($refs) {
+                $q->whereIn('referensi_id', $refs)
+                    ->orWhere(fn ($q2) => $q2->whereNull('referensi_id')->whereIn('id', $refs));
+            })
+            ->get();
+
+        $order = $refs->flip();
+        $items = $this->groupLeaveRows($rows)
+            ->sortBy(fn ($g) => $order[(int) str_replace('single-', '', $g['referensi_id'])] ?? PHP_INT_MAX)
+            ->values();
+
+        $counts = DB::table('pengajuan_cutis')
+            ->where('karyawan_id', $karyawanId)
+            ->selectRaw('status, COUNT(DISTINCT COALESCE(referensi_id, id)) as n')
+            ->groupBy('status')
+            ->pluck('n', 'status');
+
+        return response()->json([
+            'success' => true,
+            'message' => 'OK',
+            'data' => [
+                'items' => $items,
+                'meta' => [
+                    'page' => $page,
+                    'per_page' => $perPage,
+                    'has_more' => $hasMore,
+                    'counts' => [
+                        'pending' => (int) ($counts['pending'] ?? 0),
+                        'approved' => (int) ($counts['approved'] ?? 0),
+                        'reject' => (int) ($counts['reject'] ?? 0),
+                        'all' => (int) $counts->sum(),
+                    ],
+                ],
+            ],
+        ]);
+    }
+
+    /** Gabungkan baris cuti yang satu referensi (rollover + periode aktif) jadi satu pengajuan. */
+    private function groupLeaveRows($rows)
+    {
+        return $rows->groupBy(fn ($r) => $r->referensi_id ? (string) $r->referensi_id : ('single-' . $r->id))
             ->map(function ($group) {
                 $sorted = $group->sortBy('start_date')->values();
                 $first = $sorted->first();
@@ -103,34 +245,37 @@ class LeaveApiController extends Controller
                     'kategori_cuti' => $first->cuti->kategori_cuti ?? '-',
                     'cuti_id' => $first->cuti_id,
                     'is_half_day' => (bool) ($first->cuti->is_half_day ?? false),
-                    'start_date' => $first->start_date,
-                    'end_date' => $last->end_date,
+                    'start_date' => Carbon::parse($first->start_date)->toDateString(),
+                    'end_date' => Carbon::parse($last->end_date)->toDateString(),
                     'total_hari' => round($totalDays, 1),
                     'status' => $first->status,
                     'alasan_cuti' => $first->alasan_cuti,
+                    'note_approval' => $first->note_approval,
+                    'approved_at' => $first->approved_at ? Carbon::parse($first->approved_at)->toIso8601String() : null,
+                    'atasan_name' => $first->atasan->nama_lengkap ?? null,
+                    'invitation_url' => $first->undangan_nikah ? asset('storage/' . $first->undangan_nikah) : null,
                     'is_split' => $sorted->count() > 1,
                     'segments' => $sorted->map(fn ($s) => [
                         'id' => $s->id,
                         'periode_tahun' => $s->periodecuti->periode_tahun ?? null,
-                        'start_date' => $s->start_date,
-                        'end_date' => $s->end_date,
+                        'start_date' => Carbon::parse($s->start_date)->toDateString(),
+                        'end_date' => Carbon::parse($s->end_date)->toDateString(),
                         'cuti_dipakai' => $s->cuti_dipakai,
                     ])->all(),
                     'created_at' => optional($first->created_at)->toIso8601String(),
                 ];
             })
             ->values();
-
-        return response()->json([
-            'success' => true,
-            'message' => 'OK',
-            'data' => $grouped,
-        ]);
     }
 
     /**
      * POST /api/v1/mobile/leave/requests
-     * Pengajuan cuti date-only (Y-m-d) memakai PengajuanCutiService::buildAllocationRecords().
+     * Aturan sama dengan form web (PengajuanCutiController::store):
+     * - Unpaid Leave tidak bisa diajukan karyawan.
+     * - Cuti melahirkan (id 1): tanggal selesai otomatis 90 hari dari tanggal mulai.
+     * - Cuti menikah (7) & menikahkan anak (17): wajib unggah undangan (pdf/jpg/png, maks 2 MB).
+     * - Alasan diisi sendiri hanya untuk cuti tahunan (2) & setengah hari (3); jenis lain = nama kategori.
+     * - Cuti potong saldo memakai alokasi rollover/periode aktif dari PengajuanCutiService.
      */
     public function store(Request $request)
     {
@@ -139,15 +284,24 @@ class LeaveApiController extends Controller
             return response()->json(['success' => false, 'message' => 'Akun belum terhubung dengan data karyawan.'], 422);
         }
 
+        $cutiId = (int) $request->input('cuti_id');
+        $needsInvitation = in_array($cutiId, self::NEEDS_INVITATION_IDS, true);
+        $needsReason = in_array($cutiId, self::FREE_REASON_IDS, true);
+        $fixedDays = in_array($cutiId, self::FIXED_90_DAYS_IDS, true);
+
         $validated = $request->validate([
             'cuti_id' => ['required', 'exists:cutis,id'],
             'start_date' => ['required', 'date_format:Y-m-d'],
-            'end_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:start_date'],
-            'alasan_cuti' => ['required', 'string', 'max:255'],
+            'end_date' => [$fixedDays ? 'nullable' : 'required', 'date_format:Y-m-d', 'after_or_equal:start_date'],
+            'alasan_cuti' => [$needsReason ? 'required' : 'nullable', 'string', 'max:255'],
+            // `document` = nama lama dari app 1.0.x; `undangan_nikah` = nama di web.
+            'undangan_nikah' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:2048'],
             'document' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:2048'],
+        ], [
+            'alasan_cuti.required' => 'Alasan cuti wajib diisi.',
+            'end_date.after_or_equal' => 'Tanggal selesai tidak boleh sebelum tanggal mulai.',
         ]);
 
-        $cutiId = (int) $validated['cuti_id'];
         if (in_array($cutiId, self::UNPAID_LEAVE_IDS, true)) {
             return response()->json([
                 'success' => false,
@@ -155,32 +309,39 @@ class LeaveApiController extends Controller
             ], 422);
         }
 
+        $invitation = $request->file('undangan_nikah') ?? $request->file('document');
+        if ($needsInvitation && !$invitation) {
+            return response()->json([
+                'success' => false,
+                'code' => 'INVITATION_REQUIRED',
+                'message' => 'Undangan nikah wajib diunggah untuk jenis cuti ini.',
+                'errors' => ['undangan_nikah' => ['Undangan nikah wajib diunggah.']],
+            ], 422);
+        }
+
         $karyawan = DB::table('karyawans')->where('id', $user->karyawan_id)->first(['id', 'atasan_id', 'nama_lengkap']);
         $cuti = Cuti::findOrFail($cutiId);
         $start = Carbon::createFromFormat('Y-m-d', $validated['start_date'], 'Asia/Jakarta')->startOfDay();
-        $end = Carbon::createFromFormat('Y-m-d', $validated['end_date'], 'Asia/Jakarta')->startOfDay();
+        $end = $fixedDays
+            ? $start->copy()->addDays(89)
+            : Carbon::createFromFormat('Y-m-d', $validated['end_date'], 'Asia/Jakarta')->startOfDay();
 
         if ($overlap = $this->pengajuanCutiService->findOverlap((int) $user->karyawan_id, $start->format('Y-m-d'), $end->format('Y-m-d'))) {
             return response()->json(['success' => false, 'code' => 'LEAVE_OVERLAP', 'message' => $overlap], 422);
         }
 
-        $docPath = $request->hasFile('document')
-            ? $request->file('document')->store('dokumen-cuti', 'public')
-            : null;
-
         $baseData = [
             'karyawan_id' => $user->karyawan_id,
             'atasan_id' => $karyawan->atasan_id ?? null,
             'cuti_id' => $cutiId,
-            'alasan_cuti' => $validated['alasan_cuti'],
-            'document' => $docPath,
+            'alasan_cuti' => $needsReason ? $validated['alasan_cuti'] : $cuti->kategori_cuti,
             'status' => 'pending',
             'created_by_id' => $user->id,
         ];
 
         try {
             if ((int) $cuti->status_saldo === 1) {
-                $recordsToInsert = $this->pengajuanCutiService->buildAllocationRecords(
+                $records = $this->pengajuanCutiService->buildAllocationRecords(
                     (int) $user->karyawan_id,
                     $start,
                     $end,
@@ -188,10 +349,11 @@ class LeaveApiController extends Controller
                     $baseData
                 );
             } else {
-                $periodeAktif = $this->periodeCutiService->getActivePeriod();
-                $recordsToInsert = [
+                // Sama dengan web: cuti khusus tidak memotong saldo dan tidak terikat periode.
+                $records = [
                     array_merge($baseData, [
-                        'periodecuti_id' => $periodeAktif?->id,
+                        'periodecuti_id' => null,
+                        'cuti_dipakai' => null,
                         'start_date' => $start->format('Y-m-d'),
                         'end_date' => $end->format('Y-m-d'),
                     ]),
@@ -204,17 +366,17 @@ class LeaveApiController extends Controller
             ], 422);
         }
 
-        $referensiId = null;
-        $createdIds = [];
+        if ($invitation) {
+            $path = $invitation->storeAs(
+                'undangan_nikah',
+                'undangan_nikah_' . time() . '_' . uniqid() . '.' . $invitation->getClientOriginalExtension(),
+                'public'
+            );
+            $records = array_map(fn ($r) => $r + ['undangan_nikah' => $path], $records);
+        }
 
-        DB::transaction(function () use ($recordsToInsert, &$referensiId, &$createdIds) {
-            $referensiId = ((int) DB::table('pengajuan_cutis')->max('referensi_id')) + 1;
-            foreach ($recordsToInsert as $payload) {
-                $payload['referensi_id'] = $referensiId;
-                $row = PengajuanCuti::create($payload);
-                $createdIds[] = $row->id;
-            }
-        });
+        $created = $this->pengajuanCutiService->createBundle($records);
+        $referensiId = $created[0]->referensi_id ?? $created[0]->id;
 
         UserContextCacheService::forgetForKaryawan((int) $user->karyawan_id);
         if (!empty($karyawan->atasan_id)) {
@@ -228,8 +390,8 @@ class LeaveApiController extends Controller
                 'referensi_id' => $referensiId,
                 'karyawan_id' => $user->karyawan_id,
                 'karyawan_name' => $karyawan->nama_lengkap ?? $user->name,
-                'start_date' => $validated['start_date'],
-                'end_date' => $validated['end_date'],
+                'start_date' => $start->toDateString(),
+                'end_date' => $end->toDateString(),
                 'status' => 'pending',
             ]);
             // Notifikasi ke atasan dikirim SubmissionNotificationObserver.
@@ -239,11 +401,14 @@ class LeaveApiController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Pengajuan cuti berhasil dikirim.',
+            'message' => count($created) > 1
+                ? 'Pengajuan cuti terkirim. Dipotong dari sisa cuti tahun lalu lalu tahun ini.'
+                : 'Pengajuan cuti berhasil dikirim.',
             'data' => [
                 'referensi_id' => (string) $referensiId,
-                'ids' => $createdIds,
-                'is_split' => count($createdIds) > 1,
+                'ids' => array_map(fn ($r) => $r->id, $created),
+                'is_split' => count($created) > 1,
+                'end_date' => $end->toDateString(),
             ],
         ], 201);
     }
