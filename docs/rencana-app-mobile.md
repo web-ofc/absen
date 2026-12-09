@@ -1,7 +1,6 @@
 # Rencana App Mobile Haadhir
 
-Status: **draft; keputusan 1 sudah, keputusan 2–3 dan review Bang Aji menunggu**. Belum ada fase yang boleh dikerjakan
-sebelum bagian "Keputusan" terisi.
+Status: **disetujui Drong & direview Bang Aji (9 Des 2026) — siap eksekusi paralel**.
 
 Repo app: `C:/laragon/www/absensi-mobile` (belum ada di GitHub). Desain: Figma `Y8s4W9Zu6Ug0rs79l2L2tN`
 (`docs/mobile-design-tracker.md`). Acuan pola: app FIJAR (`mobile-driver/`).
@@ -58,29 +57,31 @@ Layar boleh dibuang dan dibangun ulang.
 | `PushService` (FCM) + notifikasi lokal | notif saat app tertutup |
 | Skeleton loading, banner offline, back guard | kualitas tampilan |
 
-## Keputusan yang dibutuhkan dari Drong
+## Keputusan (Final — 9 Des 2026)
 
 1. **Cara daftar wajah di HP**
-   - **Diputuskan Drong (9 Des 2026): karyawan daftar di HP, status "menunggu", HR setujui di web**
-     setelah membandingkan dengan foto profil. Selama belum disetujui, absen wajah di HP ditolak server.
-2. **Model pengenal wajah**: Google ML Kit (deteksi + liveness, gratis, di HP) dan MobileFaceNet
-   (TFLite, lisensi perlu dicek sebelum dipakai). Butuh izin untuk mengunduh modelnya.
-3. **Pembagian kerja**: usulan di bawah.
+   - **Diputuskan Drong (9 Des 2026): karyawan daftar di HP, status `pending`, HR setujui di web**
+     setelah membandingkan foto pendaftaran dengan foto profil. Selama belum `approved`, absen wajah di HP ditolak server (`422`).
+   - **Detail teknis (review Bang Aji):** simpan descriptor baru di kolom pending (`face_descriptor_mobile_pending` + `face_mobile_status` + `face_mobile_photo` + `face_mobile_reviewed_by` + `face_mobile_reviewed_at`) supaya wajah lama yang sudah aktif tidak tertimpa sebelum HR klik setuju.
+   - **Verifikasi absen di server (tutup lubang #3):** saat submit absen, Flutter kirim vektor `face_descriptor_mobile` hasil scan kamera + flag liveness + foto bukti selfie; Laravel hitung sendiri jarak Euclidean / Cosine Similarity terhadap `face_descriptor_mobile` yang sudah di-approve HR (tolak `422` jika tidak cocok).
+2. **Model pengenal wajah**
+   - **Disetujui Drong (9 Des 2026):** **Google ML Kit Face Detection** (deteksi wajah + liveness kedip/toleh, gratis, on-device, Apache 2.0) + **MobileFaceNet TFLite** (~4 MB, on-device). Izin unduh model disetujui; sumber & lisensi bobot model dicek dan didokumentasikan sebelum bundling rilis.
+3. **Pembagian kerja (pisah tegas per repo agar tidak tabrakan)**
+   - **Disetujui Drong & Bang Aji (9 Des 2026):** Bang Klod pegang penuh `absensi-api` (backend + web HR), Bang Aji pegang penuh `absensi-mobile` (fondasi Flutter + modul wajah + semua layar sesuai Figma `Haadhir Tokens`).
 
-## Usulan pembagian kerja
+## Pembagian kerja final
 
-| Bagian | Pemilik |
-|---|---|
-| Desain sisa (batch 3, 5, 6) + review layar app terhadap Figma | Bang Aji |
-| Layar Flutter mengikuti Figma | Bang Aji (mobile engineering) |
-| Backend: tutup 3 lubang, notif dari web, endpoint persetujuan wajah | Bang Klod |
-| Fondasi app: ApiShield, cache, realtime, push, modul absen wajah | Bang Klod, dikoordinasikan dengan Bang Aji |
+| Bagian | Repo | Pemilik |
+|---|---|---|
+| Tutup 3 lubang backend (approval wajah HR di web, verifikasi vektor wajah server-side, notif 2 arah web+mobile, cegah cuti ganda) | `absensi-api` | Bang Klod |
+| Fondasi Flutter (`ApiShield`, `OfflineCache`, `RealtimeService` Soketi, `PushService` FCM), modul kamera + ML Kit liveness + MobileFaceNet TFLite, dan seluruh layar sesuai Figma `Haadhir Tokens` | `absensi-mobile` | Bang Aji |
+| Desain sisa (batch 3, 5, 6) bila kuota Figma sudah tersedia; layar Flutter tidak diblokir dan langsung mengikuti `Haadhir Tokens` | Figma / Flutter | Bang Aji |
 
-## Urutan kerja
+## Urutan kerja (Paralel)
 
-1. Keputusan Drong + review Bang Aji atas dokumen ini.
-2. Backend: tutup lubang 1–3, notif dari web, tes.
-3. Fondasi app (tanpa layar baru): ApiShield, cache, realtime, push.
-4. Absen wajah ujung ke ujung, dites di HP sungguhan.
-5. Layar per batch mengikuti Figma, direview Bang Aji per batch.
-6. Uji staging oleh Drong, baru rilis.
+1. ~~Keputusan Drong + review Bang Aji atas dokumen ini.~~ **(Selesai 9 Des 2026)**
+2. **Paralel:**
+   - **Bang Klod (`absensi-api`):** tutup lubang 1–3 (migration kolom status/pending wajah, endpoint & halaman web approval wajah HR, verifikasi vektor wajah server-side di `AttendanceMobileService`, notif 2 arah dari web + mobile, cegah cuti ganda), lalu tes.
+   - **Bang Aji (`absensi-mobile`):** bangun fondasi app (`ApiShield`, `OfflineCache`, `RealtimeService`, `PushService`), modul kamera + ML Kit liveness + MobileFaceNet TFLite, dan layar per batch mengikuti Figma `Haadhir Tokens`.
+3. Integrasi ujung ke ujung absen wajah + approval HR + notif FCM/Soketi, dites di HP sungguhan.
+4. Uji staging oleh Drong, baru rilis.
