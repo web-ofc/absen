@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Events\AttendanceRecorded;
+use App\Models\AbsensiCutiSetengahHari;
 use App\Models\Attendance;
 use App\Models\Geozone;
 use App\Models\User;
@@ -82,70 +83,13 @@ class AttendanceMobileService
         $now = Carbon::now(self::TZ);
         $user->loadMissing('workSchedule');
 
-        // 1. Validasi token sekali pakai (60 detik)
-        $cachedToken = Cache::pull($this->tokenKey($user->id));
-        if (!$cachedToken || !hash_equals($cachedToken, (string) ($input['attendance_token'] ?? ''))) {
-            return $this->fail(422, 'TOKEN_EXPIRED', 'Sesi verifikasi wajah sudah kedaluwarsa. Silakan scan wajah ulang.');
+        $check = $this->verifyIdentity($user, $input, $photoFile);
+        if ($check['fail']) {
+            return $check['fail'];
         }
-
-        // 2. Wajah: wajib sudah disetujui HR, lolos cek wajah hidup, dan cocok menurut hitungan server
-        if (empty($user->face_descriptor_mobile)) {
-            return $this->fail(403, 'FACE_NOT_APPROVED', $user->face_mobile_status === 'pending'
-                ? 'Data wajah Anda masih menunggu persetujuan HR.'
-                : 'Data wajah belum terdaftar atau belum disetujui HR.', $this->faceService->status($user));
-        }
-        if (!filter_var($input['liveness_verified'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
-            return $this->fail(422, 'LIVENESS_FAILED', 'Verifikasi wajah hidup gagal. Silakan scan ulang.');
-        }
-        $face = $this->faceService->verify($user, (array) ($input['face_descriptor'] ?? []));
-        if ($face['error']) {
-            Log::warning('Mobile attendance face rejected', [
-                'user_id' => $user->id, 'code' => $face['error'], 'distance' => $face['distance'],
-            ]);
-            return $this->fail(422, $face['error'], match ($face['error']) {
-                'FACE_DIMENSION_MISMATCH' => 'Versi data wajah tidak cocok. Silakan daftar ulang wajah.',
-                'FACE_REPLAY', 'FACE_INVALID' => 'Data wajah tidak valid. Silakan scan ulang.',
-                default => 'Wajah tidak cocok dengan data yang terdaftar.',
-            });
-        }
-        $faceDistance = $face['distance'];
-
-        // 3. Validasi GPS & Geozone (kecuali can_attend_anywhere, jadwal WFH, atau luar zona approved hari ini)
-        $skipGeozone = (bool) $user->can_attend_anywhere
-            || $user->hasWFHScheduleToday()
-            || $user->hasOutsideZonecheduleToday();
-        $lat = isset($input['latitude']) && is_numeric($input['latitude']) ? (float) $input['latitude'] : null;
-        $lng = isset($input['longitude']) && is_numeric($input['longitude']) ? (float) $input['longitude'] : null;
-        $accuracy = isset($input['accuracy']) && is_numeric($input['accuracy']) ? (float) $input['accuracy'] : INF;
-
-        if (!$skipGeozone) {
-            if ($lat === null || $lng === null) {
-                return $this->fail(422, 'GPS_REQUIRED', 'Lokasi GPS wajib diaktifkan untuk absen.');
-            }
-            if ($accuracy > self::MAX_GPS_ACCURACY_METERS) {
-                return $this->fail(422, 'GPS_INACCURATE', 'Akurasi GPS terlalu rendah (±' . round($accuracy) . ' m, batas ' . self::MAX_GPS_ACCURACY_METERS . ' m).');
-            }
-
-            $geozones = $user->geozones()->where('is_active', true)->get();
-            if ($geozones->isEmpty()) {
-                return $this->fail(400, 'NO_GEOZONES', 'Zona absen belum diatur untuk akun Anda. Hubungi HR.');
-            }
-
-            $inZone = false;
-            foreach ($geozones as $zone) {
-                if ($this->haversine($lat, $lng, (float) $zone->latitude, (float) $zone->longitude) <= (float) $zone->radius) {
-                    $inZone = true;
-                    break;
-                }
-            }
-            if (!$inZone) {
-                return $this->fail(422, 'OUTSIDE_GEOZONE', 'Anda berada di luar area absen yang diizinkan.');
-            }
-        }
-
-        if (!$photoFile && empty($input['photo'])) {
-            return $this->fail(422, 'PHOTO_REQUIRED', 'Foto absen wajib disertakan.');
-        }
+        $faceDistance = $check['face_distance'];
+        $lat = $check['lat'];
+        $lng = $check['lng'];
 
         // 4. Masuk/pulang mengikuti tombol yang ditekan karyawan (sama seperti web)
         $last = Attendance::where('user_id', $user->id)->latest('time_in')->first();
@@ -166,6 +110,166 @@ class AttendanceMobileService
         }
 
         return $this->doCheckIn($user, $now, $lat, $lng, $photoFile, $input['photo'] ?? null, $faceDistance);
+    }
+
+    /**
+     * Checkout lebih awal karena izin pulang cepat atau cuti setengah hari yang sudah disetujui
+     * untuk hari ini. Disimpan ke tabel yang sama dengan web (absensi_cuti_setengah_haris).
+     */
+    public function submitEarlyCheckout(User $user, string $kind, array $input, ?UploadedFile $photoFile = null): array
+    {
+        $now = Carbon::now(self::TZ);
+        $today = $now->toDateString();
+
+        if (!$user->karyawan_id) {
+            return $this->fail(422, 'NO_EMPLOYEE', 'Akun belum terhubung dengan data karyawan.');
+        }
+
+        $eligible = $kind === 'early_leave'
+            ? DB::table('izin_pulang_cepats')
+                ->where('karyawan_id', $user->karyawan_id)
+                ->where('status', 'approved')
+                ->where('date', $today)
+                ->exists()
+            : DB::table('pengajuan_cutis as pc')
+                ->join('cutis as c', 'pc.cuti_id', '=', 'c.id')
+                ->where('pc.karyawan_id', $user->karyawan_id)
+                ->where('pc.status', 'approved')
+                ->where('c.is_half_day', 1)
+                ->where('pc.start_date', '<=', $today)
+                ->where('pc.end_date', '>=', $today)
+                ->exists();
+
+        if (!$eligible) {
+            return $this->fail(422, 'NOT_ELIGIBLE', $kind === 'early_leave'
+                ? 'Tidak ada izin pulang cepat yang disetujui untuk hari ini.'
+                : 'Tidak ada cuti setengah hari yang disetujui untuk hari ini.');
+        }
+
+        $already = DB::table('absensi_cuti_setengah_haris')
+            ->where('user_id', $user->id)
+            ->whereDate('time', $today)
+            ->exists();
+        if ($already) {
+            return $this->fail(422, 'ALREADY_DONE', 'Checkout lebih awal hari ini sudah tercatat.');
+        }
+
+        $check = $this->verifyIdentity($user, $input, $photoFile);
+        if ($check['fail']) {
+            return $check['fail'];
+        }
+
+        $kategori = $kind === 'early_leave' ? 'izin pulang cepat' : 'cuti setengah hari';
+        $photoPath = $this->storePhoto($photoFile, $input['photo'] ?? null, 'absensi-cuti-setengah-hari');
+
+        $row = AbsensiCutiSetengahHari::create([
+            'user_id' => $user->id,
+            'time' => $now,
+            'photo' => $photoPath,
+            'check_lat' => $check['lat'],
+            'check_lng' => $check['lng'],
+            'done' => false,
+            'kategori_absen' => $kategori,
+        ]);
+
+        UserContextCacheService::forgetAll();
+
+        return [
+            'http_status' => 200,
+            'success' => true,
+            'message' => $kind === 'early_leave'
+                ? 'Checkout izin pulang cepat tercatat.'
+                : 'Checkout cuti setengah hari tercatat.',
+            'data' => [
+                'id' => $row->id,
+                'kind' => $kind,
+                'time' => $now->toIso8601String(),
+                'face_distance' => $check['face_distance'],
+            ],
+        ];
+    }
+
+    /**
+     * Langkah verifikasi yang sama untuk absen biasa dan checkout lebih awal:
+     * token sekali pakai, wajah (disetujui HR + liveness + cocok), GPS/geozone, dan foto.
+     *
+     * @return array{fail: ?array, face_distance: ?float, lat: ?float, lng: ?float}
+     */
+    private function verifyIdentity(User $user, array $input, ?UploadedFile $photoFile): array
+    {
+        $fail = fn (int $status, string $code, string $message, array $extra = []) => [
+            'fail' => $this->fail($status, $code, $message, $extra),
+            'face_distance' => null,
+            'lat' => null,
+            'lng' => null,
+        ];
+
+        // 1. Validasi token sekali pakai (60 detik)
+        $cachedToken = Cache::pull($this->tokenKey($user->id));
+        if (!$cachedToken || !hash_equals($cachedToken, (string) ($input['attendance_token'] ?? ''))) {
+            return $fail(422, 'TOKEN_EXPIRED', 'Sesi verifikasi wajah sudah kedaluwarsa. Silakan scan wajah ulang.');
+        }
+
+        // 2. Wajah: wajib sudah disetujui HR, lolos cek wajah hidup, dan cocok menurut hitungan server
+        if (empty($user->face_descriptor_mobile)) {
+            return $fail(403, 'FACE_NOT_APPROVED', $user->face_mobile_status === 'pending'
+                ? 'Data wajah Anda masih menunggu persetujuan HR.'
+                : 'Data wajah belum terdaftar atau belum disetujui HR.', $this->faceService->status($user));
+        }
+        if (!filter_var($input['liveness_verified'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
+            return $fail(422, 'LIVENESS_FAILED', 'Verifikasi wajah hidup gagal. Silakan scan ulang.');
+        }
+        $face = $this->faceService->verify($user, (array) ($input['face_descriptor'] ?? []));
+        if ($face['error']) {
+            Log::warning('Mobile attendance face rejected', [
+                'user_id' => $user->id, 'code' => $face['error'], 'distance' => $face['distance'],
+            ]);
+            return $fail(422, $face['error'], match ($face['error']) {
+                'FACE_DIMENSION_MISMATCH' => 'Versi data wajah tidak cocok. Silakan daftar ulang wajah.',
+                'FACE_REPLAY', 'FACE_INVALID' => 'Data wajah tidak valid. Silakan scan ulang.',
+                default => 'Wajah tidak cocok dengan data yang terdaftar.',
+            });
+        }
+        $faceDistance = $face['distance'];
+
+        // 3. Validasi GPS & Geozone (kecuali can_attend_anywhere, jadwal WFH, atau luar zona approved hari ini)
+        $skipGeozone = (bool) $user->can_attend_anywhere
+            || $user->hasWFHScheduleToday()
+            || $user->hasOutsideZonecheduleToday();
+        $lat = isset($input['latitude']) && is_numeric($input['latitude']) ? (float) $input['latitude'] : null;
+        $lng = isset($input['longitude']) && is_numeric($input['longitude']) ? (float) $input['longitude'] : null;
+        $accuracy = isset($input['accuracy']) && is_numeric($input['accuracy']) ? (float) $input['accuracy'] : INF;
+
+        if (!$skipGeozone) {
+            if ($lat === null || $lng === null) {
+                return $fail(422, 'GPS_REQUIRED', 'Lokasi GPS wajib diaktifkan untuk absen.');
+            }
+            if ($accuracy > self::MAX_GPS_ACCURACY_METERS) {
+                return $fail(422, 'GPS_INACCURATE', 'Akurasi GPS terlalu rendah (±' . round($accuracy) . ' m, batas ' . self::MAX_GPS_ACCURACY_METERS . ' m).');
+            }
+
+            $geozones = $user->geozones()->where('is_active', true)->get();
+            if ($geozones->isEmpty()) {
+                return $fail(400, 'NO_GEOZONES', 'Zona absen belum diatur untuk akun Anda. Hubungi HR.');
+            }
+
+            $inZone = false;
+            foreach ($geozones as $zone) {
+                if ($this->haversine($lat, $lng, (float) $zone->latitude, (float) $zone->longitude) <= (float) $zone->radius) {
+                    $inZone = true;
+                    break;
+                }
+            }
+            if (!$inZone) {
+                return $fail(422, 'OUTSIDE_GEOZONE', 'Anda berada di luar area absen yang diizinkan.');
+            }
+        }
+
+        if (!$photoFile && empty($input['photo'])) {
+            return $fail(422, 'PHOTO_REQUIRED', 'Foto absen wajib disertakan.');
+        }
+
+        return ['fail' => null, 'face_distance' => $faceDistance, 'lat' => $lat, 'lng' => $lng];
     }
 
     private function doCheckIn(User $user, Carbon $now, ?float $lat, ?float $lng, ?UploadedFile $photoFile, ?string $base64, ?float $faceDistance = null): array

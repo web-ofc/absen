@@ -17,6 +17,10 @@ use App\Http\Controllers\Api\V1\HomeController as MobileHomeController;
 use App\Http\Controllers\Api\V1\LeaveApiController as MobileLeaveController;
 use App\Http\Controllers\Api\V1\NotificationApiController as MobileNotificationController;
 use App\Http\Controllers\Api\V1\SubmissionApiController as MobileSubmissionController;
+use App\Http\Controllers\Api\V1\DocumentApiController as MobileDocumentController;
+use App\Http\Controllers\Api\V1\EarlyCheckoutApiController as MobileEarlyCheckoutController;
+use App\Http\Controllers\Api\V1\TaskApiController as MobileTaskController;
+use App\Http\Controllers\Api\V1\TeamApiController as MobileTeamController;
 use App\Http\Controllers\PayrollController;
 use App\Http\Controllers\PayrollViewController;
 use Illuminate\Http\Request;
@@ -56,6 +60,7 @@ Route::prefix('v1')->group(function () {
                 Route::post('/token', [MobileAttendanceController::class, 'issueToken']);
                 Route::post('/submit', [MobileAttendanceController::class, 'submit']);
                 Route::get('/history', [MobileAttendanceController::class, 'history']);
+                Route::post('/early-checkout', [MobileEarlyCheckoutController::class, 'store']);
             });
 
             // Cuti (5-yr + Additional terpisah + Date-Only)
@@ -109,6 +114,23 @@ Route::prefix('v1')->group(function () {
                 Route::post('/outside-zones/{id}/decision', [MobileApprovalController::class, 'decideOutsideZone']);
             });
             Route::get('/team/attendance', [MobileApprovalController::class, 'teamAttendance']);
+            Route::get('/team/reports', [MobileTeamController::class, 'reports']);
+            Route::get('/team/leave-balances', [MobileTeamController::class, 'leaveBalances']);
+
+            // Task list (karyawan + atasan)
+            Route::prefix('tasks')->group(function () {
+                Route::get('/', [MobileTaskController::class, 'index']);
+                Route::post('/', [MobileTaskController::class, 'store']);
+                Route::get('/approvals', [MobileTaskController::class, 'approvals']);
+                Route::put('/{id}', [MobileTaskController::class, 'update'])->whereNumber('id');
+                Route::delete('/{id}', [MobileTaskController::class, 'destroy'])->whereNumber('id');
+                Route::post('/{id}/approve', [MobileTaskController::class, 'approve'])->whereNumber('id');
+                Route::post('/{id}/forward', [MobileTaskController::class, 'forward'])->whereNumber('id');
+            });
+
+            // Dokumen pribadi
+            Route::get('/documents/a1', [MobileDocumentController::class, 'a1']);
+            Route::get('/health-checks', [MobileDocumentController::class, 'healthChecks']);
 
             // Akun: Profile, Ganti Password, Slip Gaji Saya
             Route::get('/profile', [MobileAccountController::class, 'profile']);

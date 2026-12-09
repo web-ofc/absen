@@ -110,6 +110,37 @@ Prefix `https://<host>/api/v1/mobile`, header `Authorization: Bearer <token>` + 
 - `meta` notif: `type`, `id`, `referensi_id` (cuti), `status`. Pelaku aksi tidak diberi notif atas aksinya sendiri.
 - Cuti/sakit di tanggal yang sudah ada pengajuan pending/disetujui ditolak 422 dengan `code = LEAVE_OVERLAP` dan pesan siap tampil.
 
+## API tambahan untuk redesign app (9 Des 2026)
+
+Semua di prefix `/api/v1/mobile`, auth Sanctum, format `{success, message, data}`.
+Mockup layar: `absensi-mobile/docs/design/haadhir-redesign.html`.
+
+**Checkout lebih awal (izin pulang cepat / cuti setengah hari)**
+- `POST /attendance/early-checkout` — body sama dengan `/attendance/submit` (token sekali pakai, `face_descriptor[]`, `liveness_verified`, GPS, `photo_file`/`photo`) plus `kind` = `early_leave` | `half_day`.
+- Syarat: ada izin pulang cepat **disetujui hari ini** (`early_leave`) atau cuti setengah hari disetujui yang mencakup hari ini (`half_day`). Tampilkan tombolnya dari `home.flags.has_active_ipc` / `home.flags.is_half_day_cuti`.
+- Error: `NOT_ELIGIBLE`, `ALREADY_DONE` (sekali per hari), plus semua error wajah/GPS dari absen biasa.
+- Disimpan ke tabel web yang sama (`absensi_cuti_setengah_haris`), jadi langsung muncul di report HR.
+
+**Laporan tim (atasan)** — 403 kalau tidak punya bawahan.
+- `GET /team/reports?type=leave|sick|wfh|outside_zone|early_leave&month=YYYY-MM&status=pending|approved|rejected|all`
+  → `items[]`: `karyawan{id,nama_lengkap}`, `start_date`/`end_date`/`total_hari` (cuti, sakit, luar kantor) atau `date` (WFH, pulang cepat), `status` (`pending|approved|rejected|done`), `label` (jenis cuti), `note`.
+- `GET /team/leave-balances` → `active_period`, `rollover_period` (hanya Jan–Jun), `rollover_expires_at`, `items[]`: `karyawan`, `rollover` (null di Jul–Des), `active`, `total`. Minus tahun lalu tidak mengurangi total (sama dengan web).
+
+**Task list** (aturan sama dengan menu Task List web: tidak ada persen progres, isinya teks task + CC opsional)
+- `GET /tasks?status=pending|approved|all` — task milik sendiri atau yang meng-CC dirinya.
+- `POST /tasks` — `date_pengajuan` (Y-m-d), `task_list_pending` (maks 255), `cc_karyawan_id?`, `company?`. Atasan otomatis atasan langsung.
+- `PUT /tasks/{id}`, `DELETE /tasks/{id}` — hanya pemilik, hanya saat `pending`.
+- `GET /tasks/approvals?status=pending` — untuk atasan.
+- `POST /tasks/{id}/approve` — menyetujui task terusan ikut menyetujui task aslinya.
+- `POST /tasks/{id}/forward` — teruskan ke atasan dari atasan (sekali).
+- Tiap item punya `can_edit` dan `can_decide` untuk menampilkan tombol.
+
+**Dokumen pribadi**
+- `GET /documents/a1?year=` → `year`, `years[]`, `items[]`: `file_name`, `extension`, `file_url`, `created_at`. Sumbernya payroll API (sama dengan menu A1 web); 502 kalau payroll API mati.
+- `GET /health-checks` → `golongan_darah`, `items[]`: `tanggal_periksa`, `periode`, `berat_badan`, `tensi_darah`, `gula_darah`, `gula_darah_jenis`, `asam_urat`, `kolesterol`. Hanya data yang sudah dipublikasikan HR.
+
+**Sudah ada sebelumnya (dipakai layar baru):** `home` (saldo cuti 2 periode di `leave.cards[].kind` = `rollover|aktif|upcoming`, `monthly_summary`, `announcements`, `flags`), `daily-logs`, `attendance/history`, `leave/*`, `sick-leaves`, `early-leaves` (tidak ada jam pulang, hanya tanggal + alasan), `outside-zones`, `wfh`, `approvals/*`, `team/attendance`, `profile`, `payrolls`, `notifications`.
+
 ## Urutan kerja (Paralel)
 
 1. ~~Keputusan Drong + review Bang Aji atas dokumen ini.~~ **(Selesai 9 Des 2026)**
