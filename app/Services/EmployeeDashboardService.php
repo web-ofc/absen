@@ -183,6 +183,8 @@ class EmployeeDashboardService
                 'start_time' => $effectiveStart ? substr($effectiveStart, 0, 5) : null,
                 'end_time' => $effectiveEnd ? substr($effectiveEnd, 0, 5) : null,
             ],
+            // Kontrak PKWT dengan tanggal akhir (karyawan tetap/lainnya: null).
+            'contract' => $this->pkwtContract($karyawanId, $now),
             'attendance_today' => [
                 'has_open_session' => (bool) ($lastAttendance && !$lastAttendance->time_out),
                 'time_in' => $todayAttendance && $todayAttendance->time_in
@@ -225,6 +227,36 @@ class EmployeeDashboardService
                 'has_active_ipc' => (bool) ($navCtx['has_active_ipc'] ?? false),
             ],
             'announcements' => $announcements,
+        ];
+    }
+
+    /** Kontrak terakhir bila PKWT dan punya tanggal akhir, lengkap dengan sisa hari. */
+    public function pkwtContract(?int $karyawanId, Carbon $now): ?array
+    {
+        if (!$karyawanId) {
+            return null;
+        }
+
+        $k = DB::table('v_kontrak_karyawan_terakhir as vk')
+            ->leftJoin('jenis_kontraks as jk', 'vk.jenis_kontrak_id', '=', 'jk.id')
+            ->where('vk.karyawan_id', $karyawanId)
+            ->first(['vk.end_date_kontrak', 'vk.start_date_kontrak', 'vk.no_kontrak', 'jk.kode_kontrak', 'jk.nama_kontrak']);
+
+        if (!$k || strtoupper((string) $k->kode_kontrak) !== 'PKWT' || empty($k->end_date_kontrak)) {
+            return null;
+        }
+
+        $end = Carbon::parse($k->end_date_kontrak, self::TZ)->startOfDay();
+        $daysLeft = (int) $now->copy()->startOfDay()->diffInDays($end, false);
+
+        return [
+            'kode' => $k->kode_kontrak,
+            'nama' => $k->nama_kontrak,
+            'no_kontrak' => $k->no_kontrak,
+            'start_date' => $k->start_date_kontrak,
+            'end_date' => $end->toDateString(),
+            'days_left' => $daysLeft,
+            'is_expired' => $daysLeft < 0,
         ];
     }
 

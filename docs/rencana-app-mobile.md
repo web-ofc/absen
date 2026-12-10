@@ -170,6 +170,17 @@ Semua tambahan bersifat aditif (app lama tetap jalan).
 - `DELETE /notifications/{id}` hapus satu notifikasi milik user (404 bila bukan miliknya);
   `DELETE /notifications` hapus semua milik user (`data.deleted`).
 
+## Notif sakit, mutasi, kontrak, estimasi pulang (10 Des 2026)
+
+- **Izin sakit diputuskan HR**, bukan atasan: pengajuan baru → notif `sick_submitted` ke semua user role `admin`;
+  disetujui → karyawan (`sick_approved`) + atasan info saja (`team_sick_approved`).
+- **WFH** tidak perlu persetujuan: atasan hanya diberi info (`team_wfh`).
+- **Mutasi jabatan / perusahaan** yang dibuat HR di web → notif `employee_mutation` ke karyawan (`EmployeeMutationObserver`).
+- `GET /home` → `contract`: `null`, atau `{kode: PKWT, end_date, days_left, is_expired, ...}` untuk kontrak PKWT bertanggal akhir.
+  App: pengingat di beranda saat `days_left ≤ 30` atau lewat; kartu kontrak selalu tampil di Akun untuk PKWT.
+- `GET /home` → `attendance_today.estimated_checkout` (`"18:55"`): jam masuk + jam kerja harian atau akhir shift,
+  mana yang lebih lambat (aturan sama dengan tolak checkout kepagian). App menampilkan "Estimasi pulang".
+
 ## Urutan kerja (Paralel)
 
 1. ~~Keputusan Drong + review Bang Aji atas dokumen ini.~~ **(Selesai 9 Des 2026)**

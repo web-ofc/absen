@@ -17,8 +17,10 @@ use Illuminate\Support\Facades\Log;
 
 /**
  * Satu sumber notifikasi pengajuan untuk web maupun aplikasi:
- * - pengajuan baru  → atasan
- * - disetujui/tolak → karyawan pemohon
+ * - pengajuan baru  → atasan (cuti, pulang cepat, luar kantor)
+ * - izin sakit baru → HR (user role admin), karena HR yang memutuskan
+ * - catatan WFH     → atasan, sebagai info (WFH tidak perlu persetujuan)
+ * - disetujui/tolak → karyawan pemohon; sakit yang disetujui → atasan diberi info
  * Notifikasi tersimpan di tabel `notifications` dan dikirim sebagai push FCM.
  */
 class SubmissionNotificationObserver
@@ -42,7 +44,11 @@ class SubmissionNotificationObserver
         $status = $row->getAttribute('status');
 
         if ($status === null || $status === 'pending') {
-            $this->toSupervisor($row);
+            match (true) {
+                $row instanceof PengajuanSakit => $this->toHr($row),
+                $row instanceof PengajuanWorkFromHome => $this->wfhInfoToSupervisor($row),
+                default => $this->toSupervisor($row),
+            };
         } elseif ($this->isDecision($status)) {
             $this->toEmployee($row, $status, 'dicatat');
         }
@@ -59,6 +65,9 @@ class SubmissionNotificationObserver
 
         if ($row->wasChanged('status') && $this->isDecision($row->status)) {
             $this->toEmployee($row, $row->status, 'diputuskan');
+            if ($row instanceof PengajuanSakit && $row->status === 'approved') {
+                $this->sickApprovedInfoToSupervisor($row);
+            }
         }
     }
 
@@ -88,6 +97,69 @@ class SubmissionNotificationObserver
             "{$type['key']}_submitted",
             $row
         );
+    }
+
+    /** Izin sakit diputuskan HR: kirim ke semua user role admin. */
+    private function toHr(Model $row): void
+    {
+        if (!$this->once($row, 'submitted')) {
+            return;
+        }
+
+        $name = $this->employeeName($row);
+        foreach (User::where('role', 'admin')->get() as $hr) {
+            $this->send(
+                $hr,
+                'Ada izin sakit baru',
+                "{$name} izin sakit {$this->period($row)}. Cek surat dokternya dan putuskan, ya.",
+                'sick_submitted',
+                $row
+            );
+        }
+    }
+
+    /** Atasan cukup tahu bahwa izin sakit anggota timnya sudah disetujui HR. */
+    private function sickApprovedInfoToSupervisor(Model $row): void
+    {
+        $atasan = $this->supervisorOf($row);
+        if (!$atasan || !$this->once($row, 'approved_info')) {
+            return;
+        }
+
+        $name = $this->employeeName($row);
+        $this->send(
+            $atasan,
+            "Izin sakit {$name} disetujui HR",
+            "{$name} izin sakit {$this->period($row)}. Semoga lekas pulih.",
+            'team_sick_approved',
+            $row
+        );
+    }
+
+    /** WFH tidak perlu persetujuan: atasan hanya diberi info. */
+    private function wfhInfoToSupervisor(Model $row): void
+    {
+        $atasan = $this->supervisorOf($row);
+        if (!$atasan || !$this->once($row, 'submitted')) {
+            return;
+        }
+
+        $name = $this->employeeName($row);
+        $this->send(
+            $atasan,
+            "{$name} kerja dari rumah",
+            "{$name} mencatat WFH {$this->period($row)}.",
+            'team_wfh',
+            $row
+        );
+    }
+
+    private function supervisorOf(Model $row): ?User
+    {
+        $atasanId = $row->getAttribute('atasan_id')
+            ?: DB::table('karyawans')->where('id', $row->karyawan_id)->value('atasan_id');
+
+        return $atasanId ? User::where('karyawan_id', $atasanId)->first() : null;
     }
 
     private function toEmployee(Model $row, string $status, string $mode): void

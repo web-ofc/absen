@@ -35,6 +35,10 @@ class AppServiceProvider extends ServiceProvider
             $model::observe(SubmissionNotificationObserver::class);
         }
 
+        // Mutasi jabatan / perusahaan dari web HR → notif ke karyawan.
+        \App\Models\MutasiJabatan::observe(\App\Observers\EmployeeMutationObserver::class);
+        \App\Models\MutasiPerusahaan::observe(\App\Observers\EmployeeMutationObserver::class);
+
         if (!is_dir(storage_path('app/public/photos'))) {
             Storage::disk('public')->makeDirectory('photos');
         }
