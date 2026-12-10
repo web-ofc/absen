@@ -158,6 +158,18 @@ Sama dengan web (menu absen disembunyikan):
   Absen pulang sesi yang masih terbuka tetap boleh.
 - App: layar absen tidak menyalakan kamera, menampilkan modal berilustrasi, lalu kembali ke beranda.
 
+## Detail riwayat & hapus notifikasi (10 Des 2026)
+
+Semua tambahan bersifat aditif (app lama tetap jalan).
+- `GET /attendance/history` baris `attendance` sekarang juga punya: `id`, `photo_in_url`, `photo_out_url`,
+  `location_in` / `location_out` (`{lat, lng}` atau `null`), `worked_minutes`, `schedule` (`"09:00–18:00"`), `note`.
+- Baris `cuti`: `id`, `days`, `is_half_day`, `reason`, `approver`, `approved_at`, `note`.
+- Baris `sakit`: `id`, `days`, `document_url`, `approver`, `approved_at`, `note`.
+- `?with_wfh=1` (app ≥ 1.0.17): ikut kirim baris `type = wfh` (`reason`, `document_url`, `time_in` = jam dicatat),
+  `summary.wfh`, dan filter `wfh`. Tanpa parameter ini baris WFH tidak dikirim (app lama mengira itu cuti).
+- `DELETE /notifications/{id}` hapus satu notifikasi milik user (404 bila bukan miliknya);
+  `DELETE /notifications` hapus semua milik user (`data.deleted`).
+
 ## Urutan kerja (Paralel)
 
 1. ~~Keputusan Drong + review Bang Aji atas dokumen ini.~~ **(Selesai 9 Des 2026)**

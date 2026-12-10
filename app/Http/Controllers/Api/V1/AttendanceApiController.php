@@ -9,6 +9,7 @@ use App\Services\FaceMobileService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class AttendanceApiController extends Controller
 {
@@ -107,6 +108,21 @@ class AttendanceApiController extends Controller
         $tz = 'Asia/Jakarta';
         $monthParam = (string) $request->query('month', Carbon::now($tz)->format('Y-m'));
         $filter = (string) $request->query('filter', 'semua');
+        // App >= 1.0.17 minta baris WFH; app lama tidak mengenal tipe ini.
+        $withWfh = $request->boolean('with_wfh');
+        $fileUrl = fn (?string $p) => $p
+            ? (str_starts_with($p, 'http') ? $p : Storage::disk('public')->url(ltrim($p, '/')))
+            : null;
+        $point = fn ($lat, $lng) => is_numeric($lat) && is_numeric($lng)
+            ? ['lat' => (float) $lat, 'lng' => (float) $lng]
+            : null;
+        $atasanNames = [];
+        $atasanName = function ($id) use (&$atasanNames) {
+            if (!$id) {
+                return null;
+            }
+            return $atasanNames[$id] ??= DB::table('karyawans')->where('id', $id)->value('nama_lengkap');
+        };
 
         try {
             $baseMonth = Carbon::createFromFormat('Y-m', $monthParam, $tz)->startOfMonth();
@@ -126,7 +142,7 @@ class AttendanceApiController extends Controller
         $attendances = Attendance::where('user_id', $user->id)
             ->whereBetween('time_in', [$startDt, $endDt])
             ->orderByDesc('time_in')
-            ->get(['id', 'time_in', 'time_out', 'check_in_lat', 'check_in_lng']);
+            ->get(['id', 'time_in', 'time_out', 'photo_in', 'photo_out', 'check_in_lat', 'check_in_lng', 'check_out_lat', 'check_out_lng', 'note_late']);
 
         $items = [];
         $lateCount = 0;
@@ -156,6 +172,17 @@ class AttendanceApiController extends Controller
                 'status' => $status,
                 'minutes_late' => $minutesLate,
                 'label' => !$out ? 'Berjalan' : ($isLate ? "Telat {$minutesLate} menit" : 'Tepat Waktu'),
+                // Detail (tambahan 10 Des 2026, untuk lembar detail di app)
+                'id' => $att->id,
+                'photo_in_url' => $fileUrl($att->photo_in),
+                'photo_out_url' => $fileUrl($att->photo_out),
+                'location_in' => $point($att->check_in_lat, $att->check_in_lng),
+                'location_out' => $point($att->check_out_lat, $att->check_out_lng),
+                'worked_minutes' => $out ? (int) $in->diffInMinutes($out) : null,
+                'schedule' => $workSchedule && $workSchedule->start_time
+                    ? substr($workSchedule->start_time, 0, 5) . ($workSchedule->end_time ? '–' . substr($workSchedule->end_time, 0, 5) : '')
+                    : null,
+                'note' => $att->note_late ?: null,
             ];
         }
 
@@ -168,7 +195,7 @@ class AttendanceApiController extends Controller
                 ->where('pc.status', 'approved')
                 ->where('pc.start_date', '<=', $endDate)
                 ->where('pc.end_date', '>=', $startDate)
-                ->get(['pc.start_date', 'pc.end_date', 'c.kategori_cuti']);
+                ->get(['pc.id', 'pc.start_date', 'pc.end_date', 'c.kategori_cuti', 'c.is_half_day', 'pc.alasan_cuti', 'pc.atasan_id', 'pc.approved_at', 'pc.note_approval']);
 
             foreach ($cutis as $c) {
                 $cutiCount += Carbon::parse($c->start_date)->diffInDays(Carbon::parse($c->end_date)) + 1;
@@ -181,6 +208,13 @@ class AttendanceApiController extends Controller
                     'status' => 'cuti',
                     'minutes_late' => 0,
                     'label' => $c->kategori_cuti ?? 'Cuti',
+                    'id' => $c->id,
+                    'days' => Carbon::parse($c->start_date)->diffInDays(Carbon::parse($c->end_date)) + 1,
+                    'is_half_day' => (bool) $c->is_half_day,
+                    'reason' => $c->alasan_cuti,
+                    'approver' => $atasanName($c->atasan_id),
+                    'approved_at' => $c->approved_at,
+                    'note' => $c->note_approval,
                 ];
             }
 
@@ -189,7 +223,7 @@ class AttendanceApiController extends Controller
                 ->where('status', 'approved')
                 ->where('start_date', '<=', $endDate)
                 ->where('end_date', '>=', $startDate)
-                ->get(['start_date', 'end_date']);
+                ->get(['id', 'start_date', 'end_date', 'upload', 'atasan_id', 'approved_at', 'catatan_approval']);
 
             foreach ($sakits as $s) {
                 $sakitCount += Carbon::parse($s->start_date)->diffInDays(Carbon::parse($s->end_date)) + 1;
@@ -202,6 +236,36 @@ class AttendanceApiController extends Controller
                     'status' => 'sakit',
                     'minutes_late' => 0,
                     'label' => 'Izin Sakit',
+                    'id' => $s->id,
+                    'days' => Carbon::parse($s->start_date)->diffInDays(Carbon::parse($s->end_date)) + 1,
+                    'document_url' => $fileUrl($s->upload),
+                    'approver' => $atasanName($s->atasan_id),
+                    'approved_at' => $s->approved_at,
+                    'note' => $s->catatan_approval,
+                ];
+            }
+        }
+
+        $wfhCount = 0;
+        if ($withWfh && $user->karyawan_id) {
+            $wfhs = DB::table('pengajuan_work_from_homes')
+                ->where('karyawan_id', $user->karyawan_id)
+                ->whereBetween('date', [$startDate, $endDate])
+                ->get(['id', 'date', 'alasan', 'upload', 'created_at']);
+            foreach ($wfhs as $w) {
+                $wfhCount++;
+                $date = Carbon::parse($w->date, $tz);
+                $items[] = [
+                    'date' => $date->toDateString(),
+                    'type' => 'wfh',
+                    'time_in' => $w->created_at ? Carbon::parse($w->created_at)->setTimezone($tz)->format('H:i') : null,
+                    'time_out' => null,
+                    'status' => 'wfh',
+                    'minutes_late' => 0,
+                    'label' => 'Kerja dari rumah',
+                    'id' => $w->id,
+                    'reason' => $w->alasan,
+                    'document_url' => $fileUrl($w->upload),
                 ];
             }
         }
@@ -214,6 +278,8 @@ class AttendanceApiController extends Controller
             $items = array_values(array_filter($items, fn ($i) => $i['status'] === 'terlambat'));
         } elseif ($filter === 'cuti_sakit') {
             $items = array_values(array_filter($items, fn ($i) => in_array($i['type'], ['cuti', 'sakit'], true)));
+        } elseif ($filter === 'wfh') {
+            $items = array_values(array_filter($items, fn ($i) => $i['type'] === 'wfh'));
         }
 
         $lupaOutCount = (int) DB::table('v_lupa_checkout')
@@ -234,6 +300,7 @@ class AttendanceApiController extends Controller
                     'cuti' => $cutiCount,
                     'late' => $lateCount,
                     'lupa_checkout' => $lupaOutCount,
+                    'wfh' => $wfhCount,
                 ],
                 'items' => $items,
             ],

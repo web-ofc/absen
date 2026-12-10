@@ -80,6 +80,8 @@ Route::prefix('v1')->group(function () {
                 Route::get('/', [MobileNotificationController::class, 'index']);
                 Route::post('/read-all', [MobileNotificationController::class, 'markAllRead']);
                 Route::post('/{id}/read', [MobileNotificationController::class, 'markRead']);
+                Route::delete('/', [MobileNotificationController::class, 'destroyAll']);
+                Route::delete('/{id}', [MobileNotificationController::class, 'destroy']);
             });
 
             // Pengajuan Lainnya: Sakit, IPC, Lokasi Luar Kantor, WFH
