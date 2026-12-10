@@ -147,6 +147,17 @@ Mockup layar: `absensi-mobile/docs/design/haadhir-redesign.html`.
 
 **Sudah ada sebelumnya (dipakai layar baru):** `home` (saldo cuti 2 periode di `leave.cards[].kind` = `rollover|aktif|upcoming`, `monthly_summary`, `announcements`, `flags`), `daily-logs`, `attendance/history`, `leave/*`, `sick-leaves`, `early-leaves` (tidak ada jam pulang, hanya tanggal + alasan), `outside-zones`, `wfh`, `approvals/*`, `team/attendance`, `profile`, `payrolls`, `notifications`.
 
+## Absen ditutup saat cuti / sakit / WFH (10 Des 2026)
+
+Sama dengan web (menu absen disembunyikan):
+- `GET /attendance/config` → `attendance_blocked`: `null`, atau `{code, kind, title, message}` bila `next_action = in` dan hari ini ada
+  **cuti penuh** atau **sakit** yang `approved`, atau **WFH** (catatan `pengajuan_work_from_homes` atau jadwal planner).
+  `code`: `ON_LEAVE` | `ON_SICK_LEAVE` | `ON_WFH`; `kind`: `leave` | `sick` | `wfh`.
+- **Cuti setengah hari tidak menutup absen** (karyawan tetap absen masuk, lalu checkout lebih awal).
+- `POST /attendance/submit` absen masuk di hari itu ditolak `422` dengan `error_code` yang sama dan `data.attendance_blocked`.
+  Absen pulang sesi yang masih terbuka tetap boleh.
+- App: layar absen tidak menyalakan kamera, menampilkan modal berilustrasi, lalu kembali ke beranda.
+
 ## Urutan kerja (Paralel)
 
 1. ~~Keputusan Drong + review Bang Aji atas dokumen ini.~~ **(Selesai 9 Des 2026)**

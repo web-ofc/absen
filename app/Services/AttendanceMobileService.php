@@ -59,6 +59,10 @@ class AttendanceMobileService
             'geozones' => $geozones,
             'next_action' => $state['next_action'],
             'missed_date' => $state['missed_date'],
+            // Diisi bila hari ini cuti penuh / sakit / WFH: absen masuk ditutup (sama seperti web).
+            'attendance_blocked' => $state['next_action'] === 'in'
+                ? $this->blockedToday($user, $now->toDateString())
+                : null,
             'checkin_windows' => $this->checkinWindows($user, $now),
         ];
     }
@@ -82,6 +86,14 @@ class AttendanceMobileService
     {
         $now = Carbon::now(self::TZ);
         $user->loadMissing('workSchedule');
+
+        // 0. Cuti penuh / sakit / WFH hari ini: absen masuk ditutup (absen pulang sesi terbuka tetap boleh)
+        if (($input['type'] ?? null) !== 'out') {
+            $open = Attendance::where('user_id', $user->id)->whereNull('time_out')->exists();
+            if (!$open && ($block = $this->blockedToday($user, $now->toDateString()))) {
+                return $this->fail(422, $block['code'], $block['message'], ['attendance_blocked' => $block]);
+            }
+        }
 
         $check = $this->verifyIdentity($user, $input, $photoFile);
         if ($check['fail']) {
@@ -187,6 +199,72 @@ class AttendanceMobileService
                 'face_distance' => $check['face_distance'],
             ],
         ];
+    }
+
+    /**
+     * Aturan sama dengan web (menu absen disembunyikan): hari ini ada cuti penuh atau sakit yang
+     * disetujui, atau jadwal/catatan WFH. Cuti setengah hari tidak menutup absen.
+     *
+     * @return array{code: string, kind: string, title: string, message: string}|null
+     */
+    public function blockedToday(User $user, string $date): ?array
+    {
+        if (!$user->karyawan_id) {
+            return null;
+        }
+        $kid = (int) $user->karyawan_id;
+
+        $fullLeave = DB::table('pengajuan_cutis as pc')
+            ->leftJoin('cutis as c', 'pc.cuti_id', '=', 'c.id')
+            ->where('pc.karyawan_id', $kid)
+            ->where('pc.status', 'approved')
+            ->where('pc.start_date', '<=', $date)
+            ->where('pc.end_date', '>=', $date)
+            ->where(fn ($q) => $q->whereNull('c.is_half_day')->orWhere('c.is_half_day', 0))
+            ->exists();
+        if ($fullLeave) {
+            return [
+                'code' => 'ON_LEAVE',
+                'kind' => 'leave',
+                'title' => 'Hari ini kamu lagi cuti',
+                'message' => 'Cutimu hari ini sudah disetujui, jadi nggak perlu absen. Selamat beristirahat!',
+            ];
+        }
+
+        $sick = DB::table('pengajuan_sakits')
+            ->where('karyawan_id', $kid)
+            ->where('status', 'approved')
+            ->where('start_date', '<=', $date)
+            ->where('end_date', '>=', $date)
+            ->exists();
+        if ($sick) {
+            return [
+                'code' => 'ON_SICK_LEAVE',
+                'kind' => 'sick',
+                'title' => 'Semoga lekas sembuh',
+                'message' => 'Izin sakitmu hari ini sudah disetujui, jadi nggak perlu absen. Istirahat yang cukup, ya.',
+            ];
+        }
+
+        $wfh = DB::table('pengajuan_work_from_homes')
+            ->where('karyawan_id', $kid)
+            ->whereDate('date', $date)
+            ->exists()
+            || DB::table('pengajuan_work_from_home_planners')
+                ->where('karyawan_id', $kid)
+                ->where('start_date', '<=', $date)
+                ->where('end_date', '>=', $date)
+                ->exists();
+        if ($wfh) {
+            return [
+                'code' => 'ON_WFH',
+                'kind' => 'wfh',
+                'title' => 'Hari ini jadwal WFH',
+                'message' => 'Absen kantor nggak perlu hari ini. Catat kerjamu lewat menu WFH, ya.',
+            ];
+        }
+
+        return null;
     }
 
     /**
