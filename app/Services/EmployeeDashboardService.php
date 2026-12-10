@@ -185,6 +185,8 @@ class EmployeeDashboardService
             ],
             // Kontrak PKWT dengan tanggal akhir (karyawan tetap/lainnya: null).
             'contract' => $this->pkwtContract($karyawanId, $now),
+            // Absen sebelumnya lupa pulang (v_lupa_checkout): ingatkan hari ini.
+            'missed_checkout_reminder' => $this->missedCheckoutReminder($user, $now),
             'attendance_today' => [
                 'has_open_session' => (bool) ($lastAttendance && !$lastAttendance->time_out),
                 'time_in' => $todayAttendance && $todayAttendance->time_in
@@ -228,6 +230,40 @@ class EmployeeDashboardService
             ],
             'announcements' => $announcements,
         ];
+    }
+
+    /**
+     * Hari absen terakhir sebelum hari ini tercatat lupa absen pulang → kembalikan tanggalnya,
+     * supaya beranda mengingatkan "jangan lupa checkout lagi". Hanya bila masih ≤ 4 hari
+     * (menutup akhir pekan), agar pengingat lama tidak terus muncul.
+     */
+    public function missedCheckoutReminder(User $user, Carbon $now): ?array
+    {
+        $prev = Attendance::where('user_id', $user->id)
+            ->where('time_in', '<', $now->copy()->startOfDay())
+            ->latest('time_in')
+            ->value('time_in');
+        if (!$prev) {
+            return null;
+        }
+
+        $date = Carbon::parse($prev, self::TZ)->startOfDay();
+        if ($date->diffInDays($now->copy()->startOfDay()) > 4) {
+            return null;
+        }
+
+        $missed = DB::table('v_lupa_checkout')
+            ->where('user_id', $user->id)
+            ->whereDate('tanggal_lupa', $date->toDateString())
+            ->where('is_lupa_checkout', 1)
+            ->exists();
+
+        return $missed
+            ? [
+                'date' => $date->toDateString(),
+                'is_yesterday' => $date->isSameDay($now->copy()->subDay()),
+            ]
+            : null;
     }
 
     /** Kontrak terakhir bila PKWT dan punya tanggal akhir, lengkap dengan sisa hari. */

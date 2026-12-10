@@ -180,6 +180,9 @@ Semua tambahan bersifat aditif (app lama tetap jalan).
   App: pengingat di beranda saat `days_left ≤ 30` atau lewat; kartu kontrak selalu tampil di Akun untuk PKWT.
 - `GET /home` → `attendance_today.estimated_checkout` (`"18:55"`): jam masuk + jam kerja harian atau akhir shift,
   mana yang lebih lambat (aturan sama dengan tolak checkout kepagian). App menampilkan "Estimasi pulang".
+- `GET /home` → `missed_checkout_reminder`: `null`, atau `{date, is_yesterday}` bila hari absen terakhir sebelum hari ini
+  tercatat di `v_lupa_checkout` (maks. 4 hari lalu). App: kartu "Kemarin kamu lupa absen pulang — Hari ini jangan lupa
+  checkout lagi, ya!" sampai hari ini absen pulang.
 
 ## Urutan kerja (Paralel)
 
