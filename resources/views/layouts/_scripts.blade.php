@@ -20,6 +20,7 @@
 <script src="{{ asset('leaflet/leaflet.js') }}"></script>
 @endif
 @auth
+<script src="{{ asset('assets/js/haadhir-csrf.js') }}?v=1" data-url="{{ route('csrf.refresh') }}"></script>
 @if(config('realtime.enabled') && config('realtime.app_key'))
 @php
     $rtUser = auth()->user();

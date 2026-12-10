@@ -736,10 +736,34 @@ $(document).ready(function() {
         });
     });
 
-    $('#form_pengajuan').submit(function(e) {
+    $('#form_pengajuan').submit(async function(e) {
         e.preventDefault();
-        
+        if ($('#btn_submit').prop('disabled')) return;
+        $('#btn_submit').attr('data-kt-indicator', 'on').prop('disabled', true);
+        const resetButton = () => $('#btn_submit').removeAttr('data-kt-indicator').prop('disabled', false);
+
         let formData = new FormData(this);
+
+        // Foto surat dokter dari HP sering berukuran besar: perkecil dulu supaya upload lancar.
+        const uploadFile = $('#upload')[0]?.files?.[0];
+        if (uploadFile && window.haadhirCompressImage) {
+            const smaller = await window.haadhirCompressImage(uploadFile);
+            if (smaller !== uploadFile) formData.set('upload', smaller, smaller.name);
+        }
+
+        // Form bisa lama terbuka (pilih foto, pindah aplikasi): pakai token CSRF terbaru.
+        if (window.haadhirRefreshCsrf) {
+            try {
+                formData.set('_token', await window.haadhirRefreshCsrf());
+            } catch (err) {
+                if (err.message === 'unauthenticated') {
+                    resetButton();
+                    Swal.fire('Sesi login habis', 'Silakan login lagi, lalu ajukan ulang.', 'warning')
+                        .then(() => window.location.href = "{{ route('login') }}");
+                    return;
+                }
+            }
+        }
         let id = $('#pengajuan_id').val();
         let url = id ? `/manage-pengajuansakit/${id}` : "{{ route('manage-pengajuansakit.store') }}";
         let method = $('#method').val();
@@ -754,8 +778,6 @@ $(document).ready(function() {
             formData.append('_method', 'PUT');
         }
 
-        $('#btn_submit').attr('data-kt-indicator', 'on').prop('disabled', true);
-        
         $.ajax({
             url: url,
             type: 'POST',
@@ -786,14 +808,16 @@ $(document).ready(function() {
                         $(`#error-${key}`).text(value[0]);
                     });
                 } else if(xhr.status === 403) {
-                    Swal.fire('Akses Ditolak!', xhr.responseJSON.message || 'Anda tidak memiliki akses', 'error');
+                    Swal.fire('Akses Ditolak!', xhr.responseJSON?.message || 'Anda tidak memiliki akses', 'error');
+                } else if(xhr.status === 413) {
+                    Swal.fire('File terlalu besar', 'Ukuran surat dokter melebihi batas server. Coba foto ulang atau unggah PDF yang lebih kecil.', 'error');
+                } else if(xhr.status === 419) {
+                    Swal.fire('Sesi berakhir', 'Halaman ini terlalu lama terbuka. Muat ulang halaman, lalu ajukan lagi.', 'warning');
                 } else {
-                    Swal.fire('Error!', xhr.responseJSON.message || 'Terjadi kesalahan', 'error');
+                    Swal.fire('Error!', xhr.responseJSON?.message || 'Terjadi kesalahan. Coba lagi sebentar.', 'error');
                 }
             },
-            complete: function() {
-                $('#btn_submit').removeAttr('data-kt-indicator').prop('disabled', false);
-            }
+            complete: resetButton
         });
     });
 
