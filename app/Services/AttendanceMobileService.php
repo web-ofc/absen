@@ -585,6 +585,17 @@ class AttendanceMobileService
         return $h > 0 ? $h : 9.0;
     }
 
+    /**
+     * Perkiraan jam boleh pulang untuk absen masuk ini: jam masuk + jam kerja harian,
+     * atau akhir shift bila lebih lambat. Aturan yang sama dipakai saat menolak checkout kepagian.
+     */
+    public function estimatedCheckout(User $user, Carbon $timeIn): Carbon
+    {
+        $user->loadMissing('workSchedule');
+
+        return $this->expectedCheckout($user, $timeIn->copy()->timezone(self::TZ));
+    }
+
     private function expectedCheckout(User $user, Carbon $timeIn): Carbon
     {
         $byHours = $timeIn->copy()->addMinutes((int) round($this->requiredHours($user) * 60));

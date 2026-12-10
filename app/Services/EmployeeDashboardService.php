@@ -192,6 +192,12 @@ class EmployeeDashboardService
                     ? Carbon::parse($todayAttendance->time_out, self::TZ)->format('H:i')
                     : null,
                 'late_status' => $lateStatus,
+                // Perkiraan jam pulang (absen masuk hari ini yang belum pulang).
+                'estimated_checkout' => $todayAttendance && $todayAttendance->time_in && !$todayAttendance->time_out
+                    ? app(AttendanceMobileService::class)
+                        ->estimatedCheckout($user, Carbon::parse($todayAttendance->time_in, self::TZ))
+                        ->format('H:i')
+                    : null,
                 'geozones' => $geozones,
             ],
             'monthly_summary' => [
