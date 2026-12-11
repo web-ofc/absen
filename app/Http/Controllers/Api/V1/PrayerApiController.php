@@ -67,7 +67,8 @@ class PrayerApiController extends Controller
     {
         $loc = $this->prayer->locationFor($user);
         $now = Carbon::now('UTC')->addMinutes($loc['tz']);
-        $times = $this->prayer->times($now, $loc['lat'], $loc['lng'], $loc['tz']);
+        $schedule = $this->prayer->schedule($loc, $now);
+        $times = $schedule['times'];
 
         return response()->json([
             'success' => true,
@@ -80,7 +81,7 @@ class PrayerApiController extends Controller
                 'tz_label' => $loc['tz_label'],
                 'location_updated_at' => $loc['updated_at'],
                 'is_fallback' => $loc['fallback'],
-                'method' => 'Kemenag RI (Subuh 20°, Isya 18°, ihtiyat 2 menit)',
+                'method' => $schedule['source'],
                 'times' => collect(PrayerTimeService::NAMES)
                     ->map(fn ($label, $key) => ['key' => $key, 'label' => $label, 'time' => $times[$key]])
                     ->values(),

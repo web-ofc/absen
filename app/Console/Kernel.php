@@ -17,6 +17,9 @@ class Kernel extends ConsoleKernel
 
         // Push tepat saat masuk waktu sholat, sesuai lokasi karyawan (butuh cron `schedule:run` tiap menit)
         $schedule->command('prayer:remind')->everyMinute()->withoutOverlapping();
+
+        // Push pengingat absen masuk (10 menit sebelum jam masuk) & pulang (5 menit sebelum perkiraan pulang)
+        $schedule->command('attendance:remind')->everyMinute()->withoutOverlapping();
     }
 
     /**

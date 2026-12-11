@@ -43,7 +43,7 @@ class PrayerReminderCommand extends Command
                     $loc = $prayer->locationFor($user);
                     // Jam dinding di zona waktu karyawan (WIB/WITA/WIT).
                     $local = $utc->copy()->addMinutes($loc['tz']);
-                    $times = $prayer->times($local, $loc['lat'], $loc['lng'], $loc['tz']);
+                    $times = $prayer->timesFor($loc, $local);
                     foreach (self::PRAYERS as $key) {
                         if ($times[$key] !== $local->format('H:i')) {
                             continue;

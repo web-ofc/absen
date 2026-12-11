@@ -6,9 +6,13 @@ use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 
 /**
- * Jadwal sholat harian dihitung di server (tanpa layanan luar), parameter Kemenag RI:
+ * Jadwal sholat harian dari api.myquran.com (data Kemenag RI per kab/kota), dicocokkan
+ * dari nama kota hasil geocoder HP & di-cache per bulan. Bila kota tak ditemukan atau
+ * layanan gagal, jadwal dihitung sendiri dengan parameter Kemenag RI:
  * Subuh 20°, Isya 18°, Ashar mazhab Syafi'i, ihtiyat +2 menit (Terbit −2 menit).
  * Lokasi: titik terakhir yang disinkronkan app (GPS menyala); belum ada → Jakarta.
  * Zona waktu ikut HP saat sinkron (WIB/WITA/WIT), cadangan dari garis bujur.
@@ -19,7 +23,8 @@ class PrayerTimeService
     private const FAJR_ANGLE = 20.0;
     private const ISHA_ANGLE = 18.0;
     private const IHTIYAT_MIN = 2;
-    private const FALLBACK = ['name' => 'Jakarta', 'lat' => -6.2088, 'lng' => 106.8456];
+    private const FALLBACK = ['name' => 'Jakarta', 'region' => 'Kota Jakarta', 'lat' => -6.2088, 'lng' => 106.8456];
+    private const MYQURAN = 'https://api.myquran.com/v2/sholat';
     private const TZ_LABELS = [420 => 'WIB', 480 => 'WITA', 540 => 'WIT'];
 
     public const NAMES = [
@@ -56,7 +61,10 @@ class PrayerTimeService
             $tz = $this->normalizeTz($user->prayer_tz_offset, $lng);
 
             return [
-                'name' => trim((string) $user->prayer_city) !== '' ? (string) $user->prayer_city : sprintf('%.3f, %.3f', $lat, $lng),
+                'name' => trim((string) $user->prayer_city) !== ''
+                    ? $this->displayCity((string) $user->prayer_city)
+                    : sprintf('%.3f, %.3f', $lat, $lng),
+                'region' => trim((string) $user->prayer_city) ?: null,
                 'lat' => $lat,
                 'lng' => $lng,
                 'tz' => $tz,
@@ -96,8 +104,126 @@ class PrayerTimeService
         return self::TZ_LABELS[$offset] ?? sprintf('GMT%+d', intdiv($offset, 60));
     }
 
+    /** "Kota Bandung" → "Bandung", "Kabupaten Badung" → "Badung". */
+    public function displayCity(string $name): string
+    {
+        $v = preg_replace('/^(kota\s+administrasi|kota\s+adm\.?|kota|kabupaten|kab\.?)\s+/i', '', trim($name));
+
+        return $v !== '' ? $v : trim($name);
+    }
+
+    /** Jadwal hari itu untuk lokasi dari [locationFor]. @return array<string, string> */
+    public function timesFor(array $loc, Carbon $date): array
+    {
+        return $this->schedule($loc, $date)['times'];
+    }
+
     /**
-     * Jadwal untuk tanggal (lokal) & koordinat, dibulatkan ke menit. Di-cache per lokasi & tanggal.
+     * @return array{times: array<string, string>, source: string} jam lokal "HH:MM" per kunci NAMES
+     */
+    public function schedule(array $loc, Carbon $date): array
+    {
+        $cityId = !empty($loc['region']) ? $this->cityId((string) $loc['region']) : null;
+        if ($cityId) {
+            $month = $this->monthFromMyQuran($cityId, (int) $date->year, (int) $date->month);
+            if ($month && isset($month[$date->toDateString()])) {
+                return ['times' => $month[$date->toDateString()], 'source' => 'Kemenag RI (api.myquran.com)'];
+            }
+        }
+
+        return [
+            'times' => $this->times($date, $loc['lat'], $loc['lng'], $loc['tz'] ?? self::WIB),
+            'source' => 'Perhitungan parameter Kemenag RI (Subuh 20°, Isya 18°)',
+        ];
+    }
+
+    /** ID kab/kota myquran dari nama kota (cache selamanya; tidak ketemu → cache 1 hari). */
+    private function cityId(string $name): ?string
+    {
+        $norm = strtoupper(trim(preg_replace('/\s+/', ' ', $name)));
+        $key = 'prayer:city:' . md5($norm);
+        $hit = Cache::get($key);
+        if ($hit !== null) {
+            return $hit ?: null;
+        }
+
+        $kind = preg_match('/^(KAB\.?|KABUPATEN)\s/', $norm) ? 'KAB.' : (str_starts_with($norm, 'KOTA ') ? 'KOTA' : null);
+        $words = explode(' ', strtoupper($this->displayCity($norm)));
+
+        $found = null;
+        $failed = false;
+        // "Jakarta Selatan" tidak ada → coba "Jakarta".
+        while ($words && !$found) {
+            $base = implode(' ', $words);
+            try {
+                $res = Http::timeout(8)->get(self::MYQURAN . '/kota/cari/' . rawurlencode(strtolower($base)));
+                if (!$res->successful()) {
+                    $failed = true;
+                    break;
+                }
+                $list = collect($res->json('data') ?? []);
+            } catch (\Throwable $e) {
+                Log::warning('myquran kota gagal', ['error' => $e->getMessage()]);
+                $failed = true;
+                break;
+            }
+            $exact = fn ($k) => $list->first(fn ($c) => strtoupper((string) ($c['lokasi'] ?? '')) === "{$k} {$base}");
+            $pick = ($kind ? $exact($kind) : null)
+                ?? $exact('KOTA')
+                ?? $exact('KAB.')
+                ?? $list->first(fn ($c) => str_ends_with(strtoupper((string) ($c['lokasi'] ?? '')), " {$base}"))
+                ?? $list->first();
+            $found = $pick['id'] ?? null;
+            array_pop($words);
+        }
+
+        if ($failed && !$found) {
+            return null; // gangguan jaringan: jangan di-cache, coba lagi nanti
+        }
+        $found ? Cache::forever($key, (string) $found) : Cache::put($key, '', now()->addDay());
+
+        return $found ? (string) $found : null;
+    }
+
+    /** @return array<string, array<string, string>>|null tanggal → jadwal */
+    private function monthFromMyQuran(string $cityId, int $year, int $month): ?array
+    {
+        $key = sprintf('prayer:myquran:%s:%04d-%02d', $cityId, $year, $month);
+        $hit = Cache::get($key);
+        if ($hit !== null) {
+            return $hit ?: null;
+        }
+
+        try {
+            $res = Http::timeout(10)->get(sprintf('%s/jadwal/%s/%04d/%02d', self::MYQURAN, $cityId, $year, $month));
+            $rows = $res->successful() ? ($res->json('data.jadwal') ?? []) : [];
+        } catch (\Throwable $e) {
+            Log::warning('myquran jadwal gagal', ['error' => $e->getMessage()]);
+            $rows = [];
+        }
+
+        $out = [];
+        foreach ($rows as $row) {
+            if (empty($row['date'])) {
+                continue;
+            }
+            $day = [];
+            foreach (array_keys(self::NAMES) as $k) {
+                $day[$k] = substr((string) ($row[$k] ?? ''), 0, 5);
+            }
+            if (!in_array('', $day, true)) {
+                $out[$row['date']] = $day;
+            }
+        }
+
+        // Gagal → tandai 10 menit supaya scheduler per menit tidak membanjiri layanan.
+        $out ? Cache::put($key, $out, now()->addDays(40)) : Cache::put($key, [], now()->addMinutes(10));
+
+        return $out ?: null;
+    }
+
+    /**
+     * Jadwal hitungan sendiri (cadangan), dibulatkan ke menit. Di-cache per lokasi & tanggal.
      *
      * @return array<string, string> kunci NAMES → "HH:MM" (jam lokal sesuai zona waktu)
      */

@@ -511,6 +511,21 @@ class AttendanceMobileService
             ->first();
     }
 
+    /**
+     * Jam mulai shift karyawan pada tanggal tsb (memperhitungkan override jadwal).
+     * Null bila tanpa jadwal atau boleh absen kapan saja.
+     */
+    public function shiftStartFor(User $user, string $date): ?Carbon
+    {
+        $user->loadMissing('workSchedule');
+        $schedule = $user->workSchedule;
+        if (!$schedule || $user->can_anytime) {
+            return null;
+        }
+
+        return $this->shiftWindow($schedule, $date)['start'];
+    }
+
     private function shiftWindow(object $schedule, string $date): array
     {
         $override = $this->activeOverride((int) $schedule->id, $date);

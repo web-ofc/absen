@@ -17,6 +17,7 @@ use App\Http\Controllers\Api\V1\HomeController as MobileHomeController;
 use App\Http\Controllers\Api\V1\SettingsApiController as MobileSettingsController;
 use App\Http\Controllers\Api\V1\OvertimeNoteApiController as MobileOvertimeController;
 use App\Http\Controllers\Api\V1\PrayerApiController as MobilePrayerController;
+use App\Http\Controllers\Api\V1\ReimbursementApprovalApiController as MobileReimbursementController;
 use App\Http\Controllers\Api\V1\LeaveApiController as MobileLeaveController;
 use App\Http\Controllers\Api\V1\NotificationApiController as MobileNotificationController;
 use App\Http\Controllers\Api\V1\SubmissionApiController as MobileSubmissionController;
@@ -150,6 +151,13 @@ Route::prefix('v1')->group(function () {
 
             Route::get('/prayer-times', [MobilePrayerController::class, 'index']);
             Route::post('/prayer-location', [MobilePrayerController::class, 'syncLocation']);
+
+            // Approval reimbursement (khusus penyetuju, data dari aplikasi payroll)
+            Route::prefix('reimbursement-approvals')->group(function () {
+                Route::get('/', [MobileReimbursementController::class, 'index']);
+                Route::get('/{id}', [MobileReimbursementController::class, 'show'])->whereNumber('id');
+                Route::post('/{id}/approve', [MobileReimbursementController::class, 'approve'])->whereNumber('id');
+            });
 
             // Catatan lembur pribadi (hanya pencatatan)
             Route::prefix('overtime-notes')->group(function () {

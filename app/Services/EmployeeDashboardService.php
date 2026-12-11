@@ -177,6 +177,8 @@ class EmployeeDashboardService
                 'can_attend_anywhere' => (bool) $user->can_attend_anywhere,
                 // Menu & pengingat waktu sholat hanya untuk karyawan beragama Islam.
                 'is_muslim' => app(PrayerTimeService::class)->isMuslim($user),
+                // Menu approval reimbursement (sama dengan web: karyawan_id penyetuju).
+                'can_approve_reimbursement' => \App\Support\ReimbursementAccess::canApprove($user),
                 ...app(\App\Services\FaceMobileService::class)->status($user),
             ],
             'schedule' => [
