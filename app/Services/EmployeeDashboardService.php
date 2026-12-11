@@ -400,7 +400,9 @@ class EmployeeDashboardService
         $sisaAktif = $saldoAktif ? (float) $saldoAktif->sisa_cuti : 0.0;
         $sisaRollover = $saldoRollover ? (float) $saldoRollover->sisa_cuti : 0.0;
 
-        if ($now->month <= 6) {
+        // Rollover tampil selama masih berlaku menurut expired_cuti_end (HR bisa memperpanjang
+        // lewat 30 Juni, mis. s/d 30 Des), bukan hanya Jan–Jun.
+        if ($now->month <= 6 || $periodeRollover) {
             $cards[] = $formatPeriod($periodeRollover, $saldoRollover, 'rollover');
             $cards[] = $formatPeriod($periodeAktif, $saldoAktif, 'aktif');
             $totalSisa = round(max(0.0, $sisaRollover) + $sisaAktif, 2);

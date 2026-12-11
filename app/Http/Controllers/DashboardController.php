@@ -551,8 +551,10 @@ class DashboardController extends Controller
         $cutiCards = [];
         $minusCutiAlerts = collect();
 
-        if ($now->month <= 6) {
-            // Fase Jan - Jun (Rollover + Aktif)
+        // Rollover tampil selama masih berlaku menurut expired_cuti_end (HR bisa memperpanjang
+        // lewat 30 Juni, mis. s/d 30 Des), bukan hanya Jan–Jun.
+        if ($now->month <= 6 || $periodeRollover) {
+            // Fase rollover masih berlaku (Rollover + Aktif)
             $rolloverEndLabel = $periodeRollover && $periodeRollover->expired_cuti_end
                 ? Carbon::parse($periodeRollover->expired_cuti_end)->translatedFormat('d M Y')
                 : '30 Jun ' . $now->year;

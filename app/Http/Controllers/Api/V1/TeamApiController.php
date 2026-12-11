@@ -81,7 +81,8 @@ class TeamApiController extends Controller
 
         $now = Carbon::now(self::TZ);
         $aktif = $this->periodeCutiService->getActivePeriod($now);
-        $rollover = $now->month <= 6 ? $this->periodeCutiService->getRolloverPeriod($now) : null;
+        // Rollover masih berlaku menurut expired_cuti_end (bisa diperpanjang HR lewat 30 Juni).
+        $rollover = $this->periodeCutiService->getRolloverPeriod($now);
 
         $periodIds = collect([$aktif?->id, $rollover?->id])->filter()->values()->all();
         $saldo = empty($periodIds) || $ids->isEmpty()
