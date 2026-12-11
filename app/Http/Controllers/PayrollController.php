@@ -192,7 +192,7 @@ class PayrollController extends Controller
      * @param string $periode Format: YYYY-MM (contoh: 2024-12)
      * @return object|null
      */
-    private function getPtkpForPeriode($karyawanId, $periode)
+    public function getPtkpForPeriode($karyawanId, $periode)
     {
         // Extract tahun dari periode
         $tahun = Carbon::createFromFormat('Y-m', $periode)->year;
@@ -328,7 +328,7 @@ class PayrollController extends Controller
      * @param string $periode Format: YYYY-MM (contoh: 2024-12)
      * @return array
      */
-    private function calculateAttendanceForPeriode($karyawanId, $periode)
+    public function calculateAttendanceForPeriode($karyawanId, $periode)
     {
         // Parse periode (YYYY-MM) ke start & end date
         $startDate = \Carbon\Carbon::parse($periode . '-01')->startOfMonth();

@@ -3,6 +3,10 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\PayrollController;
+use App\Models\Karyawan;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Carbon\Carbon;
 use App\Models\UserDevice;
 use App\Services\PayrollApiService;
 use Illuminate\Http\Request;
@@ -162,31 +166,162 @@ class AccountApiController extends Controller
 
     /**
      * GET /api/v1/mobile/payrolls/{id}
+     * Data mentah slip + `slip`: isi terstruktur yang urutan & labelnya sama dengan slip PDF web.
      */
     public function payrollDetail(Request $request, $id)
     {
-        $user = $request->user();
-        if (!$user->karyawan_id) {
-            return response()->json(['success' => false, 'message' => 'Akses ditolak.'], 403);
-        }
-
-        $result = $this->payrollApi->getPayroll($id, false);
-        if (!($result['success'] ?? false)) {
-            return response()->json([
-                'success' => false,
-                'message' => $result['message'] ?? 'Slip gaji tidak ditemukan.',
-            ], 404);
-        }
-
-        $ownerKaryawanId = data_get($result, 'data.karyawan_id');
-        if ($ownerKaryawanId && (int) $ownerKaryawanId !== (int) $user->karyawan_id) {
-            return response()->json(['success' => false, 'message' => 'Akses ditolak.'], 403);
+        [$payroll, $error] = $this->ownedPayroll($request, $id);
+        if ($error) {
+            return $error;
         }
 
         return response()->json([
             'success' => true,
             'message' => 'OK',
-            'data' => $result['data'] ?? null,
+            'data' => $payroll + ['slip' => $this->slipStructure($request->user()->karyawan_id, $payroll)],
         ]);
+    }
+
+    /**
+     * GET /api/v1/mobile/payrolls/{id}/pdf
+     * PDF slip gaji memakai template yang sama dengan web (dashboard-user.payroll.slip-pdf).
+     */
+    public function payrollPdf(Request $request, $id)
+    {
+        [$payroll, $error] = $this->ownedPayroll($request, $id);
+        if ($error) {
+            return $error;
+        }
+
+        $karyawanId = $request->user()->karyawan_id;
+        $helper = app(PayrollController::class);
+
+        $pdf = Pdf::loadView('dashboard.dashboard-user.payroll.slip-pdf', [
+            'payroll' => $payroll,
+            'karyawan' => Karyawan::find($karyawanId),
+            'jabatanPerusahaan' => DB::table('v_karyawan_jabatan_and_perusahaan_new')->where('id', $karyawanId)->first(),
+            'attendance' => $helper->calculateAttendanceForPeriode($karyawanId, $payroll['periode']),
+            'ptkp' => $helper->getPtkpForPeriode($karyawanId, $payroll['periode']),
+        ])->setPaper('a4', 'portrait');
+
+        $filename = 'slip-gaji-' . ($payroll['periode'] ?? 'periode') . '-' . ($payroll['karyawan']['nik'] ?? 'karyawan') . '.pdf';
+
+        return $pdf->download($filename);
+    }
+
+    /** @return array{0: ?array, 1: ?\Illuminate\Http\JsonResponse} */
+    private function ownedPayroll(Request $request, $id): array
+    {
+        $user = $request->user();
+        if (!$user->karyawan_id) {
+            return [null, response()->json(['success' => false, 'message' => 'Akses ditolak.'], 403)];
+        }
+
+        $result = $this->payrollApi->getPayroll($id, false);
+        if (!($result['success'] ?? false) || !is_array($result['data'] ?? null)) {
+            return [null, response()->json([
+                'success' => false,
+                'message' => $result['message'] ?? 'Slip gaji tidak ditemukan.',
+            ], 404)];
+        }
+
+        $ownerKaryawanId = data_get($result, 'data.karyawan_id');
+        if ($ownerKaryawanId && (int) $ownerKaryawanId !== (int) $user->karyawan_id) {
+            return [null, response()->json(['success' => false, 'message' => 'Akses ditolak.'], 403)];
+        }
+
+        return [$result['data'], null];
+    }
+
+    /** Isi slip dalam bentuk kelompok baris, mengikuti slip PDF web. */
+    private function slipStructure(int $karyawanId, array $p): array
+    {
+        $n = fn (string $k) => (float) ($p[$k] ?? 0);
+        $row = fn (string $label, string $k, bool $neg = false) => [
+            'label' => $label,
+            'amount' => $neg ? -abs($n($k)) : $n($k),
+        ];
+
+        $periode = (string) ($p['periode'] ?? '');
+        try {
+            $month = Carbon::createFromFormat('Y-m-d', $periode . '-01')->locale('id')->translatedFormat('F Y');
+        } catch (\Throwable) {
+            $month = $periode;
+        }
+
+        $karyawan = Karyawan::find($karyawanId);
+        $jp = DB::table('v_karyawan_jabatan_and_perusahaan_new')->where('id', $karyawanId)->first();
+        $helper = app(PayrollController::class);
+        $ptkp = $periode ? $helper->getPtkpForPeriode($karyawanId, $periode) : null;
+        $att = $periode ? $helper->calculateAttendanceForPeriode($karyawanId, $periode) : [];
+
+        return [
+            'periode' => $periode,
+            'month_label' => $month,
+            'company' => $p['company']['company_name'] ?? null,
+            'employee' => array_filter([
+                'NIK' => $p['karyawan']['nik'] ?? null,
+                'Nama' => $p['karyawan']['nama_lengkap'] ?? ($karyawan->nama_lengkap ?? null),
+                'Jabatan' => $jp->nama_jabatan_terbaru ?? null,
+                'Tanggal masuk' => $karyawan?->join_date ? Carbon::parse($karyawan->join_date)->locale('id')->translatedFormat('j F Y') : null,
+                'Area' => $p['karyawan']['area'] ?? null,
+                'Departemen' => $p['karyawan']['department'] ?? null,
+                'PTKP' => $ptkp->status ?? null,
+                'Bank' => $karyawan->nama_bank ?? null,
+                'No. rekening' => $karyawan->no_rek ?? null,
+                'NPWP' => $karyawan->no_npwp ?? null,
+            ], fn ($v) => $v !== null && $v !== ''),
+            'income' => [
+                ['title' => 'Penerimaan', 'rows' => [
+                    $row('Gaji Pokok', 'gaji_pokok'),
+                    $row('Monthly KPI Bonus', 'monthly_kpi'),
+                    $row('Overtime', 'overtime'),
+                    $row('Tunjangan', 'tunjangan'),
+                    $row('Medical Reimbursement', 'medical_reimbursement'),
+                    $row('BPJS Tenaga Kerja (Perusahaan)', 'bpjs_tenaga_kerja_perusahaan_income'),
+                    $row('BPJS Tenaga Kerja (Pegawai)', 'bpjs_tenaga_kerja_pegawai_income'),
+                    $row('BPJS Kesehatan (Perusahaan)', 'bpjs_kesehatan_perusahaan_income'),
+                    $row('BPJS Kesehatan (Pegawai)', 'bpjs_kesehatan_pegawai_income'),
+                ]],
+                ['title' => 'Monthly Insentif', 'rows' => [
+                    $row('Insentif Berjamaah', 'insentif_sholat'),
+                    $row('Monthly Bonus', 'monthly_bonus'),
+                    $row('Rapel', 'rapel'),
+                ]],
+                ['title' => 'Monthly Allowance', 'rows' => [
+                    $row('Tunjangan Pulsa', 'tunjangan_pulsa'),
+                    $row('Tunjangan Kehadiran', 'tunjangan_kehadiran'),
+                    $row('Tunjangan Transport', 'tunjangan_transport'),
+                    $row('Tunjangan Lainnya', 'tunjangan_lainnya'),
+                ]],
+                ['title' => 'Yearly Benefit', 'rows' => [
+                    $row('Yearly Bonus', 'yearly_bonus'),
+                    $row('THR', 'thr'),
+                    $row('Other', 'other'),
+                ]],
+            ],
+            'deduction' => [
+                ['title' => 'Potongan', 'rows' => [
+                    $row('Pinjaman Corporate', 'ca_corporate', true),
+                    $row('Pinjaman Personal', 'ca_personal', true),
+                    $row('Potongan / Absen / Over Cuti', 'ca_kehadiran', true),
+                    $row('PPh 21', 'pph_21_deduction', true),
+                ]],
+                ['title' => 'BPJS', 'rows' => [
+                    $row('BPJS Tenaga Kerja (Perusahaan)', 'bpjs_tenaga_kerja_perusahaan_deduction', true),
+                    $row('BPJS Tenaga Kerja (Pegawai)', 'bpjs_tenaga_kerja_pegawai_deduction', true),
+                    $row('BPJS Kesehatan (Perusahaan)', 'bpjs_kesehatan_perusahaan_deduction', true),
+                    $row('BPJS Kesehatan (Pegawai)', 'bpjs_kesehatan_pegawai_deduction', true),
+                ]],
+            ],
+            'totals' => [
+                'total_penerimaan' => $n('total_penerimaan'),
+                'total_potongan' => -abs($n('total_potongan')),
+                'gaji_bersih' => $n('gaji_bersih'),
+            ],
+            'attendance' => is_array($att) ? array_map('floatval', array_intersect_key($att, array_flip([
+                'hadir', 'late', 'sakit', 'total_cuti', 'izin_pulcep', 'lupa_checkout', 'unpaid_leave', 'alpha',
+            ]))) : [],
+        ];
     }
 }

@@ -147,6 +147,7 @@ Route::prefix('v1')->group(function () {
             Route::post('/bug-reports', [MobileSettingsController::class, 'storeBugReport']);
             Route::get('/payrolls', [MobileAccountController::class, 'payrolls']);
             Route::get('/payrolls/{id}', [MobileAccountController::class, 'payrollDetail']);
+            Route::get('/payrolls/{id}/pdf', [MobileAccountController::class, 'payrollPdf']);
         });
     });
 });
