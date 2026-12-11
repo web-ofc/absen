@@ -15,7 +15,7 @@ class Kernel extends ConsoleKernel
         // Otomatis cek & buat periode cuti baru (termasuk auto-create tahun berikutnya tiap 1 Juli)
         $schedule->command('cuti:sync-periode')->dailyAt('00:05')->timezone('Asia/Jakarta');
 
-        // Push pengingat 5 menit sebelum waktu sholat (butuh cron `schedule:run` tiap menit)
+        // Push tepat saat masuk waktu sholat, sesuai lokasi karyawan (butuh cron `schedule:run` tiap menit)
         $schedule->command('prayer:remind')->everyMinute()->withoutOverlapping();
     }
 

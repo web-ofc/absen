@@ -149,6 +149,7 @@ Route::prefix('v1')->group(function () {
             Route::post('/bug-reports', [MobileSettingsController::class, 'storeBugReport']);
 
             Route::get('/prayer-times', [MobilePrayerController::class, 'index']);
+            Route::post('/prayer-location', [MobilePrayerController::class, 'syncLocation']);
 
             // Catatan lembur pribadi (hanya pencatatan)
             Route::prefix('overtime-notes')->group(function () {

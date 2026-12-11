@@ -15,6 +15,7 @@
         <li><strong>Data absensi</strong>: jam masuk dan pulang (menurut jam server), foto selfie saat absen, dan lokasi GPS saat absen.</li>
         <li><strong>Data wajah</strong>: vektor angka hasil olahan foto wajah untuk mencocokkan wajahmu saat absen. Kami tidak menyimpannya sebagai foto wajah biasa.</li>
         <li><strong>Pengajuan</strong>: cuti, izin sakit beserta surat dokter, izin pulang cepat, tugas luar kantor, WFH, dan catatan task.</li>
+        <li><strong>Lokasi jadwal sholat</strong> (khusus karyawan beragama Islam yang memakai fitur Waktu sholat): satu titik lokasi terakhir beserta nama kota dan zona waktu, dikirim saat aplikasi dibuka, saat absen, atau saat kamu menekan "Perbarui lokasi" dengan GPS menyala. Hanya titik terakhir yang disimpan, tidak ada riwayat perjalanan.</li>
         <li><strong>Perangkat</strong>: token notifikasi, jenis perangkat, dan versi aplikasi, untuk mengirim notifikasi dan memperbaiki masalah.</li>
         <li><strong>Laporan bug</strong> yang kamu kirim, termasuk tangkapan layar bila kamu lampirkan.</li>
     </ul>
@@ -27,6 +28,7 @@
         <li>Memproses pengajuan dan persetujuan oleh atasan atau HR.</li>
         <li>Menampilkan saldo cuti, riwayat kehadiran, slip gaji, dan dokumen kepegawaianmu.</li>
         <li>Mengirim notifikasi terkait pengajuan, pengumuman HR, dan pengingat.</li>
+        <li>Menghitung jadwal sholat dan mengirim notifikasi masuk waktu sholat sesuai kota dan zona waktumu. Lokasi ini tidak dipakai untuk penilaian absensi.</li>
         <li>Mencegah kecurangan absensi, misalnya penggunaan aplikasi lokasi palsu.</li>
     </ul>
 </section>
@@ -42,7 +44,7 @@
     <h2>4. Izin di perangkat</h2>
     <ul>
         <li><strong>Kamera</strong>: untuk verifikasi wajah dan foto absen.</li>
-        <li><strong>Lokasi</strong>: hanya saat kamu membuka layar absen, untuk memastikan kamu berada di area kerja.</li>
+        <li><strong>Lokasi</strong>: saat kamu membuka layar absen, untuk memastikan kamu berada di area kerja; dan bagi pengguna fitur Waktu sholat, saat aplikasi dibuka (bila GPS menyala) untuk menyesuaikan jadwal sholat. Aplikasi tidak melacak lokasi di latar belakang.</li>
         <li><strong>Notifikasi</strong>: untuk kabar pengajuan dan pengumuman. Kamu bisa mematikan push per kategori di menu Akun.</li>
         <li><strong>Penyimpanan / galeri</strong>: saat kamu melampirkan surat dokter atau dokumen.</li>
     </ul>
