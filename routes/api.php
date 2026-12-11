@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\V1\ApprovalApiController as MobileApprovalControlle
 use App\Http\Controllers\Api\V1\AttendanceApiController as MobileAttendanceController;
 use App\Http\Controllers\Api\V1\AuthController as MobileAuthController;
 use App\Http\Controllers\Api\V1\HomeController as MobileHomeController;
+use App\Http\Controllers\Api\V1\SettingsApiController as MobileSettingsController;
 use App\Http\Controllers\Api\V1\LeaveApiController as MobileLeaveController;
 use App\Http\Controllers\Api\V1\NotificationApiController as MobileNotificationController;
 use App\Http\Controllers\Api\V1\SubmissionApiController as MobileSubmissionController;
@@ -141,6 +142,9 @@ Route::prefix('v1')->group(function () {
             // Akun: Profile, Ganti Password, Slip Gaji Saya
             Route::get('/profile', [MobileAccountController::class, 'profile']);
             Route::put('/profile/password', [MobileAccountController::class, 'updatePassword']);
+            Route::get('/notification-settings', [MobileSettingsController::class, 'notificationSettings']);
+            Route::put('/notification-settings', [MobileSettingsController::class, 'updateNotificationSettings']);
+            Route::post('/bug-reports', [MobileSettingsController::class, 'storeBugReport']);
             Route::get('/payrolls', [MobileAccountController::class, 'payrolls']);
             Route::get('/payrolls/{id}', [MobileAccountController::class, 'payrollDetail']);
         });

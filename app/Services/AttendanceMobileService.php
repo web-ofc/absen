@@ -288,6 +288,16 @@ class AttendanceMobileService
             return $fail(422, 'TOKEN_EXPIRED', 'Sesi verifikasi wajah sudah kedaluwarsa. Silakan scan wajah ulang.');
         }
 
+        // 1b. Lokasi palsu (aplikasi fake GPS terdeteksi oleh HP): tolak & catat.
+        if (filter_var($input['is_mocked'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
+            Log::warning('Mobile attendance rejected: mock location', [
+                'user_id' => $user->id,
+                'lat' => $input['latitude'] ?? null,
+                'lng' => $input['longitude'] ?? null,
+            ]);
+            return $fail(422, 'MOCK_LOCATION', 'Lokasi palsu terdeteksi. Matikan aplikasi pengubah lokasi (fake GPS), lalu coba lagi.');
+        }
+
         // 2. Wajah: wajib sudah disetujui HR, lolos cek wajah hidup, dan cocok menurut hitungan server
         if (empty($user->face_descriptor_mobile)) {
             return $fail(403, 'FACE_NOT_APPROVED', $user->face_mobile_status === 'pending'

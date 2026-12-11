@@ -75,6 +75,10 @@ use Illuminate\Support\Facades\Route;
 |
 */
 
+// Halaman legal publik (dibuka dari app & dipakai untuk Play Store).
+Route::view('/ketentuan-layanan', 'legal.terms')->name('legal.terms');
+Route::view('/kebijakan-privasi', 'legal.privacy')->name('legal.privacy');
+
 Route::get('/', [LoginController::class, 'showLoginForm'])->name('login')->middleware('guest');
 Route::post('/', [LoginController::class, 'login']);
 Route::post('/logout', [LoginController::class, 'logout'])->name('logout');

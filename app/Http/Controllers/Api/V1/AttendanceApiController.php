@@ -89,7 +89,7 @@ class AttendanceApiController extends Controller
 
         $result = $this->attendanceService->submit(
             $request->user(),
-            $request->only(['type', 'attendance_token', 'face_descriptor', 'liveness_verified', 'latitude', 'longitude', 'accuracy', 'photo']),
+            $request->only(['type', 'attendance_token', 'face_descriptor', 'liveness_verified', 'latitude', 'longitude', 'accuracy', 'photo', 'is_mocked']),
             $request->file('photo_file')
         );
 

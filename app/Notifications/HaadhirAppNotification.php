@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Jobs\SendFcmPushJob;
+use App\Support\NotificationGroups;
 use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Notification;
 
@@ -23,7 +24,8 @@ class HaadhirAppNotification extends Notification
 
     public function via(object $notifiable): array
     {
-        if (isset($notifiable->id)) {
+        // Push dilewati bila grupnya dibisukan karyawan; notifikasi in-app tetap tersimpan.
+        if (isset($notifiable->id) && !NotificationGroups::isMuted($notifiable, $this->category)) {
             SendFcmPushJob::dispatch(
                 (int) $notifiable->id,
                 $this->title,

@@ -38,7 +38,7 @@ class EarlyCheckoutApiController extends Controller
         $result = $this->attendanceService->submitEarlyCheckout(
             $request->user(),
             (string) $request->input('kind'),
-            $request->only(['attendance_token', 'face_descriptor', 'liveness_verified', 'latitude', 'longitude', 'accuracy', 'photo']),
+            $request->only(['attendance_token', 'face_descriptor', 'liveness_verified', 'latitude', 'longitude', 'accuracy', 'photo', 'is_mocked']),
             $request->file('photo_file')
         );
 
