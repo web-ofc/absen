@@ -7,6 +7,7 @@ Aturan ada di [../CLAUDE.md](../CLAUDE.md). Klaim lock sebelum edit, lepas setel
 | Agent | Task | File yang dikunci | Status | Update |
 |---|---|---|---|---|
 | Bang Aji (Antigravity) | Tahap 1 & 2 UX Writing + 12 Aset Ilustrasi Haadhir (audit 33 file Dart + notif backend, guidelines, copy inventory, style guide, 12 ilustrasi seragam, implementation plan) | `absensi-mobile`: `docs/ux/*`, `assets/illustrations/*` (tidak menyentuh `lib/` / `pubspec.yaml`) | Selesai — siap handoff ke Bang Klod & Koko (nunggu arahan Drong untuk commit/push) | 2026-12-09 |
+| Bang Klod (Claude) | Perombakan gaya Gojek (jawaban Drong 11 Des): layar A, menu Lainnya, tab Akun, setelan notif, laporkan bug, halaman legal, jam server, tolak GPS palsu | `absensi-mobile`: `lib/**`, `test/**` · `absensi-api`: notifikasi, `AttendanceMobileService`, migrasi & controller baru (bug report, setelan notif, halaman legal) | Sedang dikerjakan | 2026-12-11 |
 | Koko (Codex) | **Tahap 4:** QA & Audit Regresi (cek 0 kata `"Anda"` di `lib/`, validasi 12 aset & `pubspec.yaml`, cek overflow lebar 360px light/dark, pastikan logic absen/wajah/GPS/cuti tidak berubah, `flutter analyze` + `flutter test`) | *(read-only QA setelah Bang Klod selesai Tahap 3)* | Siap mulai — Tahap 3A & 3B kelar (lihat handoff 2026-12-10) | 2026-12-10 |
 
 ## 2. Backlog
@@ -19,10 +20,10 @@ Aturan ada di [../CLAUDE.md](../CLAUDE.md). Klaim lock sebelum edit, lepas setel
 | Rapikan runbook: tambahkan backup/stash sebelum `git reset --hard` | Docs | Belum ditetapkan | |
 | Pastikan status deploy produksi (migrations, queue, Soketi) | Server | Drong | Belum dikonfirmasi apakah runbook sudah dijalankan |
 | App mobile: semua keputusan disetujui Drong (9 Des 2026) | Mobile + Backend | Klod (`absensi-api`) + Aji (`absensi-mobile`) | Pisah tegas per repo. Lihat `docs/rencana-app-mobile.md` |
-| **[KEAMANAN] Jam server di app** | Mobile + Backend | Klod | Waktu absen yang **tersimpan** sudah jam server (`Carbon::now` di `AttendanceMobileService`), jadi ubah jam HP tidak mengubah data. Yang masih pakai jam HP: jam di layar absen, jam & estimasi di beranda, tanggal "hari ini" di riwayat. Rencana: pakai `server_time` dari config/home sebagai offset. Menunggu keputusan Drong (11 Des 2026) |
-| **[KEAMANAN] Cegah fake GPS** | Mobile + Backend | Klod | Belum ada cek sama sekali. Rencana: app kirim `is_mocked` dari Geolocator (Android), server tolak absen bila true + catat di log/audit. Menunggu keputusan Drong |
-| Perombakan menu & akun gaya Gojek (diskusi 11 Des 2026) | Mobile + Backend | Klod | Tab "Akun" (kartu nama, keamanan, pengaturan, info), modal "Lainnya", slip gaji di menu utama, tombol back ke beranda, riwayat & login dipadatkan, splash singkat. Menunggu jawaban: verifikasi email, 2 langkah (PIN/OTP WA), perangkat login (merk + titik absen terakhir), setting notifikasi, halaman legal, laporkan bug, rating |
-| Push notif slip gaji | Backend | Klod | Ditunda Drong. Opsi: tombol HR (rekomendasi), webhook mypayroll, cek berkala |
+| **Push notif slip gaji** | Backend | Klod | **Pending (Drong, 11 Des).** Data slip di VPS mypayroll, Haadhir tidak tahu kapan terbit. Opsi: tombol HR (rekomendasi), webhook mypayroll, cek berkala |
+| **Catatan lembur karyawan** | Backend + Mobile | Klod | **Pending.** Tabel baru khusus pencatatan (tidak masuk payroll / perhitungan apa pun), supaya karyawan tidak lupa jam lemburnya |
+| **Pengingat checkout & check-in** | Backend + Mobile | Klod | **Pending, perlu diskusi.** (1) 5 menit sebelum estimasi pulang → push; bila lembur, ada konfirmasi "hari ini lembur" agar pengingat berhenti (terhubung ke catatan lembur). (2) Pengingat check-in bila belum absen, kecuali hari itu cuti/sakit/WFH/izin disetujui (pakai `blockedToday`). Butuh scheduler `schedule:run` tiap menit di server |
+| Di-skip Drong (11 Des) | — | — | Verifikasi email, keamanan 2 langkah (PIN/OTP WA), daftar perangkat login: tidak dikerjakan |
 
 ## 3. Selesai
 
