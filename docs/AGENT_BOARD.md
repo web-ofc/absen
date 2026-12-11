@@ -19,6 +19,11 @@ Aturan ada di [../CLAUDE.md](../CLAUDE.md). Klaim lock sebelum edit, lepas setel
 | Rapikan runbook: tambahkan backup/stash sebelum `git reset --hard` | Docs | Belum ditetapkan | |
 | Pastikan status deploy produksi (migrations, queue, Soketi) | Server | Drong | Belum dikonfirmasi apakah runbook sudah dijalankan |
 | App mobile: semua keputusan disetujui Drong (9 Des 2026) | Mobile + Backend | Klod (`absensi-api`) + Aji (`absensi-mobile`) | Pisah tegas per repo. Lihat `docs/rencana-app-mobile.md` |
+| **[KEAMANAN] Jam server di app** | Mobile + Backend | Klod | Waktu absen yang **tersimpan** sudah jam server (`Carbon::now` di `AttendanceMobileService`), jadi ubah jam HP tidak mengubah data. Yang masih pakai jam HP: jam di layar absen, jam & estimasi di beranda, tanggal "hari ini" di riwayat. Rencana: pakai `server_time` dari config/home sebagai offset. Menunggu keputusan Drong (11 Des 2026) |
+| **[KEAMANAN] Cegah fake GPS** | Mobile + Backend | Klod | Belum ada cek sama sekali. Rencana: app kirim `is_mocked` dari Geolocator (Android), server tolak absen bila true + catat di log/audit. Menunggu keputusan Drong |
+| Saldo cuti di kartu "Ajukan cuti" & form | Backend + Mobile | Klod | Teks "Sisa cuti X hari" = `total_sisa_cuti`: Jan–Jun = rollover (bila > 0) + periode aktif, Jul–Des = periode aktif saja. **Catatan:** batasnya pakai bulan ≤ 6, bukan tanggal `rollover_end` sebenarnya — perlu dicek apakah rollover selalu berakhir 30 Juni. Menunggu jawaban Drong |
+| Perombakan menu & akun gaya Gojek (diskusi 11 Des 2026) | Mobile + Backend | Klod | Tab "Akun" (kartu nama, keamanan, pengaturan, info), modal "Lainnya", slip gaji di menu utama, tombol back ke beranda, riwayat & login dipadatkan, splash singkat. Menunggu jawaban: verifikasi email, 2 langkah (PIN/OTP WA), perangkat login (merk + titik absen terakhir), setting notifikasi, halaman legal, laporkan bug, rating |
+| Push notif slip gaji | Backend | Klod | Ditunda Drong. Opsi: tombol HR (rekomendasi), webhook mypayroll, cek berkala |
 
 ## 3. Selesai
 
