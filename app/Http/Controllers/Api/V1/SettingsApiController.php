@@ -111,9 +111,12 @@ class SettingsApiController extends Controller
     private function settingsPayload(object $user): array
     {
         $muted = NotificationGroups::mutedFor($user);
+        $muslim = app(\App\Services\PrayerTimeService::class)->isMuslim($user);
 
         return [
             'groups' => collect(NotificationGroups::GROUPS)
+                // Pengingat sholat hanya relevan untuk karyawan beragama Islam.
+                ->reject(fn ($label, $key) => $key === 'prayer' && !$muslim)
                 ->map(fn ($label, $key) => [
                     'key' => $key,
                     'label' => $label,
