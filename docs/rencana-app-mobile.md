@@ -184,6 +184,16 @@ Semua tambahan bersifat aditif (app lama tetap jalan).
   tercatat di `v_lupa_checkout` (maks. 4 hari lalu). App: kartu "Kemarin kamu lupa absen pulang — Hari ini jangan lupa
   checkout lagi, ya!" sampai hari ini absen pulang.
 
+## Setelan notif, laporan bug, legal, jam server, fake GPS (11 Des 2026)
+
+- `GET /notification-settings` → `groups: [{key, label, push_enabled}]`; `PUT /notification-settings` body `{requests|hr_info|reminders: bool}`.
+  Grup (`App\Support\NotificationGroups`): `requests` = leave/sick/ipc/outside_zone/wfh/team/face_*, `hr_info` = announcement + employee_mutation,
+  `reminders` = reminder_*. Grup dibisukan → **push FCM dilewati**, notifikasi in-app tetap tersimpan (`users.push_muted_groups`).
+- `POST /bug-reports` (multipart: title, description, screenshot?, app_version, platform) → tabel `bug_reports`, semua admin dapat notif `bug_report`.
+- Halaman publik `/ketentuan-layanan` & `/kebijakan-privasi` (draf, kontak kandias203@gmail.com) — link untuk Play Store.
+- Absen & checkout lebih awal mengirim `is_mocked`; bila true server menolak `422 MOCK_LOCATION` dan mencatat di log.
+- Jam di app mengikuti jam server WIB: selisih diambil dari header HTTP `Date` tiap respons (bukan cache).
+
 ## Urutan kerja (Paralel)
 
 1. ~~Keputusan Drong + review Bang Aji atas dokumen ini.~~ **(Selesai 9 Des 2026)**
