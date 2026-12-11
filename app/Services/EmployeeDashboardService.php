@@ -175,6 +175,8 @@ class EmployeeDashboardService
                 'is_atasan' => (bool) ($navCtx['is_atasan'] ?? false),
                 'show_fitur_cuti' => (bool) ($navCtx['show_fitur_cuti'] ?? true),
                 'can_attend_anywhere' => (bool) $user->can_attend_anywhere,
+                // Menu & pengingat waktu sholat hanya untuk karyawan beragama Islam.
+                'is_muslim' => app(PrayerTimeService::class)->isMuslim($user),
                 ...app(\App\Services\FaceMobileService::class)->status($user),
             ],
             'schedule' => [

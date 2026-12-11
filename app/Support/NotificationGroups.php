@@ -12,6 +12,7 @@ final class NotificationGroups
         'requests' => 'Pengajuan & persetujuan',
         'hr_info' => 'Pengumuman & info HR',
         'reminders' => 'Pengingat absen',
+        'prayer' => 'Pengingat sholat',
     ];
 
     /** Grup sebuah kategori; null = tidak bisa dibisukan. */
@@ -21,6 +22,7 @@ final class NotificationGroups
 
         return match (true) {
             $c === 'announcement', $c === 'employee_mutation' => 'hr_info',
+            $c === 'reminder_prayer' => 'prayer',
             str_starts_with($c, 'reminder_') => 'reminders',
             (bool) preg_match('/^(leave|sick|ipc|outside_zone|wfh|team|face)_/', $c) => 'requests',
             default => null,
