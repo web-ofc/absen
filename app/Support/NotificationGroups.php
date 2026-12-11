@@ -21,7 +21,7 @@ final class NotificationGroups
         $c = strtolower(trim($category));
 
         return match (true) {
-            $c === 'announcement', $c === 'employee_mutation' => 'hr_info',
+            $c === 'announcement', $c === 'employee_mutation', $c === 'employee_contract' => 'hr_info',
             $c === 'reminder_prayer' => 'prayer',
             str_starts_with($c, 'reminder_') => 'reminders',
             (bool) preg_match('/^(leave|sick|ipc|outside_zone|wfh|team|face)_/', $c) => 'requests',
