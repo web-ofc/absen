@@ -179,3 +179,63 @@ body.hd-karyawan .app-sidebar { background: var(--hd-card); border-right: 1px so
 /* Label periode panjang di kartu saldo cuti boleh turun baris */
 .hd-leave-card .badge { white-space: normal; text-align: left; line-height: 1.35; }
 .hd-leave-card .n.text-light, .hd-leave-card .n.text-secondary { color: var(--hd-muted) !important; }
+
+/* ===== Susunan dashboard: desktop 2 kolom; HP: rekap → saldo cuti → menu → aktivitas ===== */
+.hd-grid {
+    display: grid; gap: 20px; align-items: start;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    grid-template-areas: "menu leave" "rekap leave" "act pend";
+}
+.hd-a-menu { grid-area: menu; } .hd-a-rekap { grid-area: rekap; } .hd-a-act { grid-area: act; }
+.hd-a-leave { grid-area: leave; } .hd-a-pend { grid-area: pend; }
+
+/* Menu 2 baris; sisanya lewat tombol Lainnya */
+.hd-menu { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.hd-menu .hd-more { border: 0; background: transparent; }
+.hd-menu .hd-more, .hd-menu .x-m.x-d { display: none; }
+.hd-menu .hd-more.more-d { display: flex; }
+.hd-menu .x-d { display: none; }
+.hd-menu.show-all .x-d { display: flex; }
+
+/* Kartu kuning aksi aktif (sama dengan app) */
+.hd-active {
+    display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 18px; text-decoration: none;
+    background: #fffbeb; border: 1px solid #fde68a; color: var(--hd-text);
+}
+.hd-active:hover { background: #fef3c7; color: var(--hd-text); }
+.hd-active .ic {
+    width: 46px; height: 46px; border-radius: 14px; background: #fff; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+}
+.hd-active .ic img { width: 34px; height: 34px; }
+.hd-active .ttl { font-size: 14.5px; font-weight: 700; }
+.hd-active .txt { display: block; font-size: 12.5px; color: #78716c; margin-top: 2px; }
+.hd-active .hd-on { font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #dcfce7; color: #15803d; }
+.hd-active .btn-go {
+    flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px; border-radius: 12px;
+    background: #f59e0b; color: #fff; font-size: 13px; font-weight: 700;
+}
+.hd-active .btn-go i { color: #fff; font-size: 14px; }
+
+@media (max-width: 991.98px) {
+    .hd-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "rekap" "leave" "menu" "act" "pend"; gap: 14px; }
+}
+@media (max-width: 767.98px) {
+    /* Rekap satu baris, geser ke kanan */
+    .hd-stats {
+        display: flex; overflow-x: auto; gap: 10px; scroll-snap-type: x mandatory;
+        margin: 0 -20px; padding: 0 20px 4px; scrollbar-width: none;
+    }
+    .hd-stats::-webkit-scrollbar { display: none; }
+    .hd-stat { flex: 0 0 104px; scroll-snap-align: start; }
+    /* Menu 4 kolom × 2 baris */
+    .hd-menu { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .hd-menu .x-d { display: flex; }
+    .hd-menu .x-m { display: none; }
+    .hd-menu.show-all .x-m { display: flex; }
+    .hd-menu .hd-more.more-d { display: none; }
+    .hd-menu .hd-more.more-m { display: flex; }
+    .hd-active { flex-wrap: wrap; }
+    .hd-active .btn-go { width: 100%; justify-content: center; }
+}
+.hd-active > .flex-grow-1 { flex: 1 1 0; }

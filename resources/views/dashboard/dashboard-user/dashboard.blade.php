@@ -84,18 +84,6 @@
     $menu[] = ['Sakit', url('/manage-pengajuansakit'), 'sick', $pendingSakit, null, false];
     $menu[] = ['Pulang cepat', url('/manage-izinpulcep'), 'early_checkout', $pendingIpc, null, false];
     $menu[] = ['Luar kantor', url('/manage-outsidezones'), 'outside_office', $pendingOutside, null, false];
-    if ($hasActiveIpc) {
-        $menu[] = ['Absen pulang cepat', route('absenizinpulcep.create'), 'early_checkout', 0, 'Aktif', false];
-    }
-    if ($isHalfDayCuti) {
-        $menu[] = ['Pulang cuti ½ hari', url('/absensicutisetengahhari/create'), 'early_checkout', 0, 'Half day', true];
-    }
-    if ($showAttendanceMenu && $outsideToday) {
-        $menu[] = ['Absen luar kantor', url('/attendance-anywhere'), 'outside_office', 0, $isHalfDayCuti ? 'Half day' : 'Aktif', $isHalfDayCuti];
-    }
-    if ($wfhToday) {
-        $menu[] = ['Absen WFH', url('/createwfh'), 'wfh', 0, 'Aktif', false];
-    }
     if ($u->hasWfhHistory()) {
         $menu[] = ['Riwayat WFH', url('/manage-pengajuanwfh'), 'wfh', 0, null, false];
     }
@@ -108,7 +96,28 @@
     if ($canReimburse) {
         $menu[] = ['Approval reimburse', route('reimbursement-approval.index'), 'ki:wallet', $pendingReimburse, null, false];
     }
+    $menu[] = ['Kesehatan', route('manage-kesehatan.index'), 'health', 0, null, false];
+    $menu[] = ['Notifikasi', route('notifications.index'), 'notifications', 0, null, false];
     $menu[] = ['Profil', url('/profile'), 'profile', 0, null, false];
+
+    // Menu tampil 2 baris (HP 4 kolom, desktop 7 kolom); sisanya di "Lainnya".
+    $menuLimitMobile = count($menu) > 8 ? 7 : 8;
+    $menuLimitDesktop = count($menu) > 14 ? 13 : 14;
+
+    // Kartu kuning: aksi yang cuma muncul hari tertentu (sama dengan app).
+    $activeCards = [];
+    if ($hasActiveIpc) {
+        $activeCards[] = ['Izin pulang cepat disetujui', 'Kalau udah siap pulang lebih awal, absen pulang dari sini, ya.', route('absenizinpulcep.create'), 'early_checkout', 'Absen pulang'];
+    }
+    if ($isHalfDayCuti) {
+        $activeCards[] = ['Cuti setengah hari hari ini', 'Kalau udah siap pulang lebih awal, absen pulang dari sini, ya.', url('/absensicutisetengahhari/create'), 'early_checkout', 'Absen pulang'];
+    }
+    if ($showAttendanceMenu && $outsideToday) {
+        $activeCards[] = ['Izin luar kantor aktif', 'Izin luar kantormu hari ini udah disetujui. Kamu bisa absen dari lokasi tugas.', url('/attendance-anywhere'), 'outside_office', 'Absen di sini'];
+    }
+    if ($wfhToday) {
+        $activeCards[] = ['Hari ini jadwal WFH', 'Absen bisa dari mana saja, lokasi tetap direkam.', url('/createwfh'), 'wfh', 'Absen WFH'];
+    }
 @endphp
 
 @section('content')
@@ -168,37 +177,28 @@
         </div>
     </div>
 
+    {{-- Kartu kuning: aksi aktif hari ini --}}
+    @foreach($activeCards as [$cTitle, $cText, $cUrl, $cIcon, $cBtn])
+        <a href="{{ $cUrl }}" class="hd-active mb-4">
+            <span class="ic"><img src="{{ $ico($cIcon) }}" alt=""></span>
+            <span class="flex-grow-1 min-w-0">
+                <span class="d-flex align-items-center gap-2 flex-wrap">
+                    <span class="ttl">{{ $cTitle }}</span>
+                    <span class="hd-on">Aktif</span>
+                </span>
+                <span class="txt">{{ $cText }}</span>
+            </span>
+            <span class="btn-go">{{ $cBtn }} <i class="ki-outline ki-arrow-right"></i></span>
+        </a>
+    @endforeach
+
     {{-- Popup cuti minus & pengumuman (sama dengan sebelumnya) --}}
     @include('dashboard.dashboard-user.partials.popup-cuti-minus')
     @include('dashboard.dashboard-user.partials.announcement')
 
-    <div class="row g-5">
-        <div class="col-xl-8">
-            {{-- ===== Menu ===== --}}
-            <div class="hd-card mb-5">
-                <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h3 class="hd-card-title">Menu</h3>
-                </div>
-                <div class="hd-menu">
-                    @foreach($menu as [$label, $url, $icon, $badge, $tag, $tagWarn])
-                        <a href="{{ $url }}" class="hd-tile">
-                            @if($badge > 0)<span class="dot">{{ $badge > 99 ? '99+' : $badge }}</span>@endif
-                            <span class="art">
-                                @if(str_starts_with($icon, 'ki:'))
-                                    <i class="ki-outline ki-{{ substr($icon, 3) }}"></i>
-                                @else
-                                    <img src="{{ $ico($icon) }}" alt="" loading="lazy">
-                                @endif
-                            </span>
-                            <span class="t-lbl">{{ $label }}</span>
-                            @if($tag)<span class="tag {{ $tagWarn ? 'warn' : '' }}">{{ $tag }}</span>@endif
-                        </a>
-                    @endforeach
-                </div>
-            </div>
-
+    <div class="hd-grid">
             {{-- ===== Rekap bulan ini ===== --}}
-            <div class="hd-card mb-5">
+            <div class="hd-card hd-a-rekap">
                 <div class="d-flex justify-content-between align-items-center mb-4">
                     <div>
                         <h3 class="hd-card-title">Rekap {{ $nowJkt->locale('id')->translatedFormat('F Y') }}</h3>
@@ -215,8 +215,82 @@
                 </div>
             </div>
 
+            {{-- ===== Saldo cuti ===== --}}
+            @if($showFiturCuti)
+                <div class="hd-card hd-a-leave">
+                    <div class="d-flex justify-content-between align-items-center mb-4">
+                        <div>
+                            <h3 class="hd-card-title">Saldo cuti</h3>
+                            <div class="hd-card-sub">Periode {{ $periodeTahun ?? $nowJkt->year }}</div>
+                        </div>
+                        <a href="{{ url('/manage-pengajuancuti') }}" class="btn btn-sm btn-primary">Ajukan</a>
+                    </div>
+                    <div class="hd-leave mb-3">
+                        @foreach(($cutiCards ?? []) as $card)
+                            <div class="hd-leave-card">
+                                <div class="n text-{{ $card['theme'] }}">{{ $fmtHari($card['value']) }}</div>
+                                <div class="l">{{ $card['title'] }}</div>
+                                <div class="s"><span class="badge badge-light-{{ $card['theme'] }}">{{ $card['badge'] }}</span></div>
+                                @if(!empty($card['additional']) && $card['additional'] > 0)
+                                    <div class="s">Reguler {{ $fmtHari($card['jatah_berjalan'] ?? 0) }} · <span class="fw-semibold text-success">+{{ $fmtHari($card['additional']) }} additional</span></div>
+                                @endif
+                                @if(!empty($card['is_minus']))
+                                    <div class="s"><span class="badge badge-danger">Minus {{ $fmtHari(abs($card['value'])) }} hari</span></div>
+                                @elseif(!empty($card['is_upcoming']))
+                                    <div class="s">Aktif mulai 1 Jan {{ $nowJkt->year + 1 }}
+                                        @if(!empty($card['bonus_upcoming']) && $card['bonus_upcoming'] > 0)
+                                            <span class="text-success fw-semibold">(+{{ $fmtHari($card['bonus_upcoming']) }} hari additional masuk ke periode sebelumnya)</span>
+                                        @endif
+                                    </div>
+                                @endif
+                            </div>
+                        @endforeach
+                    </div>
+                    <div class="hd-leave-total" style="background: {{ $totalSisaCuti < 0 ? '#fef2f2' : 'var(--hd-blue-soft)' }};">
+                        <div>
+                            <div class="hd-card-sub fw-semibold">Total sisa cuti</div>
+                            <div class="fw-bolder fs-3" style="color: {{ $totalSisaCuti < 0 ? '#dc2626' : 'var(--hd-blue)' }};">{{ $fmtHari($totalSisaCuti) }} hari</div>
+                        </div>
+                        <i class="ki-outline ki-calendar-tick fs-2x" style="color: {{ $totalSisaCuti < 0 ? '#dc2626' : 'var(--hd-blue)' }};"></i>
+                    </div>
+                    @if($totalSisaCuti < 0)
+                        <div class="fs-8 mt-2" style="color: #991b1b;">Kelebihan {{ $fmtHari(abs($totalSisaCuti)) }} hari akan diperhitungkan dalam penggajian oleh HR.</div>
+                    @endif
+                </div>
+            @endif
+
+            {{-- ===== Menu ===== --}}
+            <div class="hd-card hd-a-menu">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h3 class="hd-card-title">Menu</h3>
+                </div>
+                <div class="hd-menu">
+                    @foreach($menu as $i => [$label, $url, $icon, $badge, $tag, $tagWarn])
+                        <a href="{{ $url }}" class="hd-tile {{ $i >= $menuLimitMobile ? 'x-m' : '' }} {{ $i >= $menuLimitDesktop ? 'x-d' : '' }}">
+                            @if($badge > 0)<span class="dot">{{ $badge > 99 ? '99+' : $badge }}</span>@endif
+                            <span class="art">
+                                @if(str_starts_with($icon, 'ki:'))
+                                    <i class="ki-outline ki-{{ substr($icon, 3) }}"></i>
+                                @else
+                                    <img src="{{ $ico($icon) }}" alt="" loading="lazy">
+                                @endif
+                            </span>
+                            <span class="t-lbl">{{ $label }}</span>
+                            @if($tag)<span class="tag {{ $tagWarn ? 'warn' : '' }}">{{ $tag }}</span>@endif
+                        </a>
+                    @endforeach
+                    @if(count($menu) > 8 || count($menu) > 14)
+                        <button type="button" class="hd-tile hd-more {{ count($menu) > 8 ? 'more-m' : '' }} {{ count($menu) > 14 ? 'more-d' : '' }}"
+                                onclick="this.closest('.hd-menu').classList.toggle('show-all'); this.querySelector('.t-lbl').textContent = this.closest('.hd-menu').classList.contains('show-all') ? 'Tutup' : 'Lainnya';">
+                            <span class="art"><i class="ki-outline ki-element-plus"></i></span>
+                            <span class="t-lbl">Lainnya</span>
+                        </button>
+                    @endif
+                </div>
+            </div>
+
             {{-- ===== Aktivitas 7 hari ===== --}}
-            <div class="hd-card">
+            <div class="hd-card hd-a-act">
                 <div class="d-flex justify-content-between align-items-center mb-2">
                     <div>
                         <h3 class="hd-card-title">Aktivitas 7 hari terakhir</h3>
@@ -263,56 +337,9 @@
                     </ul>
                 @endif
             </div>
-        </div>
-
-        <div class="col-xl-4">
-            {{-- ===== Saldo cuti ===== --}}
-            @if($showFiturCuti)
-                <div class="hd-card mb-5">
-                    <div class="d-flex justify-content-between align-items-center mb-4">
-                        <div>
-                            <h3 class="hd-card-title">Saldo cuti</h3>
-                            <div class="hd-card-sub">Periode {{ $periodeTahun ?? $nowJkt->year }}</div>
-                        </div>
-                        <a href="{{ url('/manage-pengajuancuti') }}" class="btn btn-sm btn-primary">Ajukan</a>
-                    </div>
-                    <div class="hd-leave mb-3">
-                        @foreach(($cutiCards ?? []) as $card)
-                            <div class="hd-leave-card">
-                                <div class="n text-{{ $card['theme'] }}">{{ $fmtHari($card['value']) }}</div>
-                                <div class="l">{{ $card['title'] }}</div>
-                                <div class="s"><span class="badge badge-light-{{ $card['theme'] }}">{{ $card['badge'] }}</span></div>
-                                @if(!empty($card['additional']) && $card['additional'] > 0)
-                                    <div class="s">Reguler {{ $fmtHari($card['jatah_berjalan'] ?? 0) }} · <span class="fw-semibold text-success">+{{ $fmtHari($card['additional']) }} additional</span></div>
-                                @endif
-                                @if(!empty($card['is_minus']))
-                                    <div class="s"><span class="badge badge-danger">Minus {{ $fmtHari(abs($card['value'])) }} hari</span></div>
-                                @elseif(!empty($card['is_upcoming']))
-                                    <div class="s">Aktif mulai 1 Jan {{ $nowJkt->year + 1 }}
-                                        @if(!empty($card['bonus_upcoming']) && $card['bonus_upcoming'] > 0)
-                                            <span class="text-success fw-semibold">(+{{ $fmtHari($card['bonus_upcoming']) }} hari additional masuk ke periode sebelumnya)</span>
-                                        @endif
-                                    </div>
-                                @endif
-                            </div>
-                        @endforeach
-                    </div>
-                    <div class="hd-leave-total" style="background: {{ $totalSisaCuti < 0 ? '#fef2f2' : 'var(--hd-blue-soft)' }};">
-                        <div>
-                            <div class="hd-card-sub fw-semibold">Total sisa cuti</div>
-                            <div class="fw-bolder fs-3" style="color: {{ $totalSisaCuti < 0 ? '#dc2626' : 'var(--hd-blue)' }};">{{ $fmtHari($totalSisaCuti) }} hari</div>
-                        </div>
-                        <i class="ki-outline ki-calendar-tick fs-2x" style="color: {{ $totalSisaCuti < 0 ? '#dc2626' : 'var(--hd-blue)' }};"></i>
-                    </div>
-                    @if($totalSisaCuti < 0)
-                        <div class="fs-8 mt-2" style="color: #991b1b;">Kelebihan {{ $fmtHari(abs($totalSisaCuti)) }} hari akan diperhitungkan dalam penggajian oleh HR.</div>
-                    @endif
-                </div>
-            @endif
-
-            {{-- ===== Pengajuan menunggu ===== --}}
+                    {{-- ===== Pengajuan menunggu ===== --}}
             @php $pendingAll = $pendingCuti + $pendingSakit + $pendingIpc + $pendingOutside; @endphp
-            <div class="hd-card">
+            <div class="hd-card hd-a-pend">
                 <h3 class="hd-card-title mb-1">Pengajuan menunggu</h3>
                 <div class="hd-card-sub mb-3">{{ $pendingAll > 0 ? $pendingAll . ' pengajuan lagi diproses' : 'Nggak ada pengajuan yang menunggu' }}</div>
                 @foreach([['Cuti', $pendingCuti, url('/manage-pengajuancuti'), 'leave'], ['Sakit', $pendingSakit, url('/manage-pengajuansakit'), 'sick'], ['Pulang cepat', $pendingIpc, url('/manage-izinpulcep'), 'early_checkout'], ['Luar kantor', $pendingOutside, url('/manage-outsidezones'), 'outside_office']] as [$lbl, $n, $href, $img])
@@ -324,7 +351,6 @@
                     </a>
                 @endforeach
             </div>
-        </div>
     </div>
 </div>
 @endsection
