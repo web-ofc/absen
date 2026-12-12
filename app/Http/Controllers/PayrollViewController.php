@@ -3,8 +3,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\User;
+use App\Notifications\HaadhirAppNotification;
 use App\Services\PayrollApiService;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 
 class PayrollViewController extends Controller
 {
@@ -92,5 +96,112 @@ class PayrollViewController extends Controller
             'success' => true,
             'message' => 'Cache payroll berhasil dihapus'
         ]);
+    }
+
+    /**
+     * Kirim in-app notification + FCM push ke karyawan saat slip gaji dirilis (is_released=1 & is_released_slip=1).
+     * POST /api/payrolls/notify-slip-released
+     */
+    public function notifySlipReleased(Request $request)
+    {
+        if (!$request->user() || $request->user()->role !== 'admin') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Hanya admin yang diizinkan mengirim notifikasi slip gaji.',
+            ], 403);
+        }
+
+        $validated = $request->validate([
+            'items'               => 'required|array|min:1|max:500',
+            'items.*.karyawan_id' => 'required|integer',
+            'items.*.periode'     => 'required|string|max:20',
+            'items.*.payroll_id'  => 'nullable|integer',
+        ]);
+
+        // Deduplikasi per karyawan_id + periode agar tidak kirim notif ganda
+        $uniqueItems = [];
+        foreach ($validated['items'] as $item) {
+            $key = $item['karyawan_id'] . '|' . trim($item['periode']);
+            if (!isset($uniqueItems[$key])) {
+                $uniqueItems[$key] = [
+                    'karyawan_id' => (int) $item['karyawan_id'],
+                    'periode'     => trim($item['periode']),
+                    'payroll_id'  => isset($item['payroll_id']) ? (int) $item['payroll_id'] : null,
+                ];
+            }
+        }
+
+        $karyawanIds = array_values(array_unique(array_column($uniqueItems, 'karyawan_id')));
+        $usersByKaryawan = User::whereIn('karyawan_id', $karyawanIds)
+            ->get()
+            ->keyBy('karyawan_id');
+
+        $notifiedCount = 0;
+        $skippedNoAccount = 0;
+
+        foreach ($uniqueItems as $item) {
+            $user = $usersByKaryawan->get($item['karyawan_id']);
+            if (!$user) {
+                $skippedNoAccount++;
+                continue;
+            }
+
+            $periodeLabel = $this->formatPeriodeLabel($item['periode']);
+            $meta = array_filter([
+                'periode'    => $item['periode'],
+                'payroll_id' => $item['payroll_id'],
+            ], fn($v) => $v !== null);
+
+            try {
+                $user->notify(new HaadhirAppNotification(
+                    'Slip Gaji Tersedia',
+                    "Slip gaji periode {$periodeLabel} sudah tersedia. Ketuk untuk melihat detailnya.",
+                    'payroll_slip_released',
+                    $meta
+                ));
+                $notifiedCount++;
+            } catch (\Throwable $e) {
+                Log::warning('Gagal mengirim notifikasi slip gaji ke user', [
+                    'user_id'     => $user->id,
+                    'karyawan_id' => $item['karyawan_id'],
+                    'periode'     => $item['periode'],
+                    'error'       => $e->getMessage(),
+                ]);
+            }
+        }
+
+        // Bersihkan cache payroll agar karyawan langsung melihat slip terbaru saat membuka app
+        try {
+            $this->payrollApi->clearAllCache();
+        } catch (\Throwable $e) {
+            Log::warning('Gagal clear cache payroll setelah notify slip', ['error' => $e->getMessage()]);
+        }
+
+        return response()->json([
+            'success'            => true,
+            'message'            => "{$notifiedCount} notifikasi slip gaji dikirim",
+            'notified_count'     => $notifiedCount,
+            'skipped_no_account' => $skippedNoAccount,
+        ]);
+    }
+
+    private function formatPeriodeLabel(string $periode): string
+    {
+        if (preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $periode)) {
+            $months = [
+                '01' => 'Januari', '02' => 'Februari', '03' => 'Maret',
+                '04' => 'April',   '05' => 'Mei',      '06' => 'Juni',
+                '07' => 'Juli',    '08' => 'Agustus',  '09' => 'September',
+                '10' => 'Oktober', '11' => 'November', '12' => 'Desember',
+            ];
+            [$year, $month] = explode('-', $periode);
+            return ($months[$month] ?? $month) . ' ' . $year;
+        }
+
+        try {
+            return Carbon::parse($periode)->translatedFormat('F Y');
+        } catch (\Throwable $e) {
+            return $periode;
+        }
     }
 }

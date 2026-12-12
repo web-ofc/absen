@@ -322,8 +322,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::prefix('payrolls')->group(function () {
         Route::get('/by-karyawan/{karyawan_id}', [PayrollViewController::class, 'byKaryawan']);
         Route::get('/periodes', [PayrollViewController::class, 'getPeriodes']);
-        Route::get('/{id}', [PayrollViewController::class, 'show']);
         Route::post('/clear-cache', [PayrollViewController::class, 'clearCache']);
+        Route::post('/notify-slip-released', [PayrollViewController::class, 'notifySlipReleased']);
+        Route::get('/{id}', [PayrollViewController::class, 'show']);
     });
 });
     
