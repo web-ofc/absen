@@ -18,6 +18,20 @@ class WebNotificationController extends Controller
         return view('notifications.index', compact('notifications'));
     }
 
+    /** Ringkasan untuk penyegaran lonceng topbar (dipanggil berkala oleh browser). */
+    public function summary(Request $request)
+    {
+        $user = $request->user();
+        $items = $user->notifications()->latest()->limit(8)->get();
+        $latestUnread = $user->unreadNotifications()->latest()->first();
+
+        return response()->json([
+            'unread' => $user->unreadNotifications()->count(),
+            'latest_title' => $latestUnread->data['title'] ?? null,
+            'html' => view('notifications._bell_items', ['bellItems' => $items])->render(),
+        ]);
+    }
+
     /** Tandai dibaca lalu buka halaman terkait. */
     public function open(Request $request, string $id)
     {

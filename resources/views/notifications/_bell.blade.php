@@ -8,51 +8,24 @@
     <a href="#" class="btn btn-icon btn-custom btn-icon-muted btn-active-light btn-active-color-primary w-35px h-35px position-relative"
        data-kt-menu-trigger="{default: 'click', lg: 'click'}" data-kt-menu-attach="parent" data-kt-menu-placement="bottom-end"
        aria-label="Notifikasi">
-        <i class="ki-outline ki-notification-on fs-1"></i>
-        @if($bellUnread > 0)
-            <span class="position-absolute top-0 start-100 translate-middle badge badge-circle badge-danger fs-9 w-20px h-20px">
-                {{ $bellUnread > 99 ? '99+' : $bellUnread }}
-            </span>
-        @endif
+        <i class="ki-outline ki-notification-on fs-1" id="hdBellIcon"></i>
+        <span id="hdBellBadge" class="position-absolute top-0 start-100 translate-middle badge badge-circle badge-danger fs-9 w-20px h-20px {{ $bellUnread > 0 ? '' : 'd-none' }}">
+            {{ $bellUnread > 99 ? '99+' : $bellUnread }}
+        </span>
     </a>
     <div class="menu menu-sub menu-sub-dropdown menu-column w-325px w-lg-375px" data-kt-menu="true">
         <div class="d-flex align-items-center justify-content-between px-6 py-5 border-bottom">
             <div>
                 <div class="fw-bold fs-5 text-gray-900">Notifikasi</div>
-                <div class="text-muted fs-8">{{ $bellUnread > 0 ? $bellUnread.' belum dibaca' : 'Semua sudah dibaca' }}</div>
+                <div class="text-muted fs-8" id="hdBellSub">{{ $bellUnread > 0 ? $bellUnread.' belum dibaca' : 'Semua sudah dibaca' }}</div>
             </div>
-            @if($bellUnread > 0)
-                <form method="POST" action="{{ route('notifications.read-all') }}">
-                    @csrf
-                    <button type="submit" class="btn btn-sm btn-light-primary py-2 px-3 fs-8">Tandai dibaca</button>
-                </form>
-            @endif
+            <form method="POST" action="{{ route('notifications.read-all') }}" id="hdBellReadAll" class="{{ $bellUnread > 0 ? '' : 'd-none' }}">
+                @csrf
+                <button type="submit" class="btn btn-sm btn-light-primary py-2 px-3 fs-8">Tandai dibaca</button>
+            </form>
         </div>
-        <div class="scroll-y mh-375px">
-            @forelse($bellItems as $n)
-                @php $cat = (string) ($n->data['category'] ?? ''); @endphp
-                <a href="{{ route('notifications.open', $n->id) }}"
-                   class="d-flex align-items-start px-6 py-4 border-bottom border-gray-200 text-hover-primary {{ $n->read_at ? '' : 'bg-light-primary' }}">
-                    <span class="symbol symbol-35px me-4 flex-shrink-0">
-                        <span class="symbol-label bg-light-primary">
-                            <i class="ki-outline {{ \App\Support\NotificationLinks::icon($cat) }} fs-3 text-primary"></i>
-                        </span>
-                    </span>
-                    <span class="d-flex flex-column flex-grow-1 min-w-0">
-                        <span class="fw-bold text-gray-900 fs-7 text-truncate">{{ $n->data['title'] ?? 'Notifikasi' }}</span>
-                        <span class="text-gray-600 fs-8" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">{{ $n->data['body'] ?? '' }}</span>
-                        <span class="text-muted fs-9 mt-1">{{ $n->created_at?->locale('id')->diffForHumans() }}</span>
-                    </span>
-                    @unless($n->read_at)
-                        <span class="bullet bullet-dot bg-primary h-8px w-8px ms-2 mt-2 flex-shrink-0"></span>
-                    @endunless
-                </a>
-            @empty
-                <div class="text-center text-muted py-10 px-6">
-                    <i class="ki-outline ki-notification fs-3x text-gray-300 d-block mb-3"></i>
-                    Belum ada notifikasi.
-                </div>
-            @endforelse
+        <div class="scroll-y mh-375px" id="hdBellList">
+            @include('notifications._bell_items', ['bellItems' => $bellItems])
         </div>
         <div class="py-3 text-center border-top">
             <a href="{{ route('notifications.index') }}" class="btn btn-color-gray-700 btn-active-color-primary btn-sm">
@@ -61,3 +34,65 @@
         </div>
     </div>
 </div>
+
+{{-- Penyegaran berkala: lonceng ikut ter-update tanpa muat ulang halaman. --}}
+<script>
+(function () {
+    if (window.__hdBell) return;
+    window.__hdBell = true;
+    const URL = "{{ route('notifications.summary') }}";
+    let last = {{ (int) $bellUnread }};
+    let busy = false;
+
+    function toastNew(title) {
+        const el = document.createElement('div');
+        el.className = 'hd-bell-toast';
+        el.textContent = title;
+        document.body.appendChild(el);
+        requestAnimationFrame(() => el.classList.add('show'));
+        setTimeout(() => { el.classList.remove('show'); setTimeout(() => el.remove(), 300); }, 4200);
+    }
+
+    async function refresh() {
+        if (busy || document.hidden) return;
+        busy = true;
+        try {
+            const res = await fetch(URL, { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' });
+            if (!res.ok) return;
+            const d = await res.json();
+            const badge = document.getElementById('hdBellBadge');
+            const sub = document.getElementById('hdBellSub');
+            const list = document.getElementById('hdBellList');
+            const readAll = document.getElementById('hdBellReadAll');
+            if (badge) {
+                badge.textContent = d.unread > 99 ? '99+' : d.unread;
+                badge.classList.toggle('d-none', d.unread <= 0);
+            }
+            if (sub) sub.textContent = d.unread > 0 ? d.unread + ' belum dibaca' : 'Semua sudah dibaca';
+            if (readAll) readAll.classList.toggle('d-none', d.unread <= 0);
+            if (list && typeof d.html === 'string') list.innerHTML = d.html;
+            if (d.unread > last && d.latest_title) {
+                toastNew(d.latest_title);
+                document.getElementById('hdBellIcon')?.classList.add('hd-bell-ring');
+                setTimeout(() => document.getElementById('hdBellIcon')?.classList.remove('hd-bell-ring'), 1200);
+            }
+            last = d.unread;
+        } catch (e) { /* offline: coba lagi nanti */ }
+        finally { busy = false; }
+    }
+
+    setInterval(refresh, 20000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+})();
+</script>
+<style>
+    .hd-bell-toast {
+        position: fixed; right: 20px; top: 76px; z-index: 2000; max-width: 320px;
+        background: #0f1e46; color: #fff; padding: 12px 16px; border-radius: 14px;
+        font-size: 13px; font-weight: 600; box-shadow: 0 12px 28px rgba(15, 30, 70, .28);
+        opacity: 0; transform: translateY(-8px); transition: opacity .25s, transform .25s;
+    }
+    .hd-bell-toast.show { opacity: 1; transform: translateY(0); }
+    @keyframes hdRing { 0%,100% { transform: rotate(0); } 20% { transform: rotate(14deg); } 40% { transform: rotate(-12deg); } 60% { transform: rotate(8deg); } 80% { transform: rotate(-5deg); } }
+    .hd-bell-ring { display: inline-block; animation: hdRing .9s ease; }
+</style>

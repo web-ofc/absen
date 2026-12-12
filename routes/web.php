@@ -91,6 +91,7 @@ Route::middleware('auth')->group(function () {
 
     // Pusat notifikasi web (tabel `notifications` yang sama dengan app Haadhir)
     Route::get('/notifikasi', [\App\Http\Controllers\WebNotificationController::class, 'index'])->name('notifications.index');
+    Route::get('/notifikasi/ringkas', [\App\Http\Controllers\WebNotificationController::class, 'summary'])->name('notifications.summary');
     Route::get('/notifikasi/{id}/buka', [\App\Http\Controllers\WebNotificationController::class, 'open'])->name('notifications.open');
     Route::post('/notifikasi/baca-semua', [\App\Http\Controllers\WebNotificationController::class, 'markAllRead'])->name('notifications.read-all');
     Route::delete('/notifikasi/{id}', [\App\Http\Controllers\WebNotificationController::class, 'destroy'])->name('notifications.destroy');
