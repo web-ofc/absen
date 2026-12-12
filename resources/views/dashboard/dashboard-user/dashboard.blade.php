@@ -1,1008 +1,370 @@
 @extends('layouts.master')
 
-@section('title', 'Dashboard')
+@section('title', 'Beranda')
 
-@section('no-container')
 @php
-    $name = auth()->user()->name;
-    $words = explode(' ', $name);
-    $initials = '';
+    $u = auth()->user();
+    $karyawanId = $u->karyawan_id;
+    $words = preg_split('/\s+/', trim($u->name));
+    $initials = strtoupper(substr($words[0] ?? '', 0, 1) . substr($words[1] ?? '', 0, 1));
+    $firstName = $words[0] ?? $u->name;
+    $nowJkt = now('Asia/Jakarta');
+    $hour = (int) $nowJkt->format('H');
+    $greeting = $hour < 11 ? 'Selamat pagi' : ($hour < 15 ? 'Selamat siang' : ($hour < 18 ? 'Selamat sore' : 'Selamat malam'));
+    $fmtHari = fn ($n) => rtrim(rtrim(number_format((float) $n, 1, '.', ''), '0'), '.');
 
-    if (isset($words[0])) {
-        $initials .= strtoupper(substr($words[0], 0, 1));
+    // ---- Status hari ini ----
+    $todayIn = $lastAttendance && $lastAttendance->time_in
+        && \Carbon\Carbon::parse($lastAttendance->time_in)->isSameDay($nowJkt) ? \Carbon\Carbon::parse($lastAttendance->time_in) : null;
+    $openSession = $lastAttendance && $lastAttendance->time_in && !$lastAttendance->time_out;
+    $todayOut = $todayIn && $lastAttendance->time_out ? \Carbon\Carbon::parse($lastAttendance->time_out) : null;
+
+    // ---- Konteks menu (sama dengan dashboard lama) ----
+    $pendingSakit = DB::table('pengajuan_sakits')->where('status', 'pending')->where('karyawan_id', $karyawanId)->count();
+    $pendingCuti = DB::table('pengajuan_cutis')->where('status', 'pending')->where('karyawan_id', $karyawanId)->count();
+    $pendingIpc = DB::table('izin_pulang_cepats')->where('status', 'pending')->where('karyawan_id', $karyawanId)->count();
+    $pendingOutside = DB::table('outside_zones')->where('status', 'pending')->where('karyawan_id', $karyawanId)->count();
+
+    $hasActiveIpc = $karyawanId && DB::table('izin_pulang_cepats')
+        ->where('karyawan_id', $karyawanId)->where('status', 'approved')
+        ->whereDate('date', $nowJkt->toDateString())->exists();
+
+    $isAtasan = false;
+    $pendingAtasan = 0;
+    if ($u->karyawan) {
+        $isAtasan = (bool) $u->karyawan->is_atasan;
+        if ($isAtasan) {
+            $pendingAtasan = DB::table('pengajuan_cutis')->where('atasan_id', $karyawanId)->where('status', 'pending')->count()
+                + DB::table('outside_zones')->where('atasan_id', $karyawanId)->where('status', 'pending')->count();
+        }
     }
-    if (isset($words[1])) {
-        $initials .= strtoupper(substr($words[1], 0, 1));
+    if ($karyawanId) {
+        $kar = \App\Models\Karyawan::find($karyawanId);
+        if ($kar && $kar->bawahan()->count() > 0) {
+            $isAtasan = true;
+        }
     }
 
-    // ✅ Tentukan gradient berdasarkan status
-    $gradientClass = 'gradient-primary';
-    if ($lastAttendance && !$lastAttendance->time_out) {
-        $gradientClass = 'gradient-danger';
+    $canReimburse = \App\Support\ReimbursementAccess::canApprove($u);
+    $pendingReimburse = 0;
+    if ($canReimburse) {
+        try {
+            $pendingReimburse = app(\App\Services\ReimbursementApiService::class)->getPendingCount(true);
+        } catch (\Throwable $e) {
+            \Log::warning('Failed to get reimbursement pending count: ' . $e->getMessage());
+        }
     }
+
+    $logToday = DB::table('v_daily_attendance_log')->where('karyawan_id', $karyawanId)->where('tanggal', $nowJkt->toDateString())->first();
+    $isHalfDayCuti = DB::table('pengajuan_cutis as pc')
+        ->join('cutis as c', 'pc.cuti_id', '=', 'c.id')
+        ->where('pc.karyawan_id', $karyawanId)->where('pc.status', 'approved')->where('c.is_half_day', 1)
+        ->where('pc.start_date', '<=', $nowJkt->toDateString())->where('pc.end_date', '>=', $nowJkt->toDateString())
+        ->exists();
+    $showAttendanceMenu = !$logToday || $logToday->tipe_log === 'attendance' || $isHalfDayCuti;
+    $wfhToday = $u->hasWFHScheduleToday();
+    $outsideToday = $u->hasOutsideZonecheduleToday();
+
+    // Tombol utama di header
+    $cta = null;
+    if ($showAttendanceMenu && $outsideToday) {
+        $cta = [route('attendance.anywhere'), $openSession ? 'Absen pulang' : 'Absen luar kantor'];
+    } elseif ($showAttendanceMenu && !$wfhToday) {
+        $cta = [route('attendance.create'), $openSession ? 'Absen pulang' : 'Absen masuk'];
+    } elseif ($wfhToday) {
+        $cta = [route('createwfh.index'), 'Absen WFH'];
+    }
+
+    $ico = fn ($f) => asset('assets/media/menu-icons/' . $f . '.png');
+    // [label, url, ikon, badge, tag, tagWarn]
+    $menu = [['Riwayat', route('attendancereport.index'), 'history', 0, null, false]];
+    if ($showFiturCuti) {
+        $menu[] = ['Cuti', url('/manage-pengajuancuti'), 'leave', $pendingCuti, null, false];
+    }
+    $menu[] = ['Sakit', url('/manage-pengajuansakit'), 'sick', $pendingSakit, null, false];
+    $menu[] = ['Pulang cepat', url('/manage-izinpulcep'), 'early_checkout', $pendingIpc, null, false];
+    $menu[] = ['Luar kantor', url('/manage-outsidezones'), 'outside_office', $pendingOutside, null, false];
+    if ($hasActiveIpc) {
+        $menu[] = ['Absen pulang cepat', route('absenizinpulcep.create'), 'early_checkout', 0, 'Aktif', false];
+    }
+    if ($isHalfDayCuti) {
+        $menu[] = ['Pulang cuti ½ hari', url('/absensicutisetengahhari/create'), 'early_checkout', 0, 'Half day', true];
+    }
+    if ($showAttendanceMenu && $outsideToday) {
+        $menu[] = ['Absen luar kantor', url('/attendance-anywhere'), 'outside_office', 0, $isHalfDayCuti ? 'Half day' : 'Aktif', $isHalfDayCuti];
+    }
+    if ($wfhToday) {
+        $menu[] = ['Absen WFH', url('/createwfh'), 'wfh', 0, 'Aktif', false];
+    }
+    if ($u->hasWfhHistory()) {
+        $menu[] = ['Riwayat WFH', url('/manage-pengajuanwfh'), 'wfh', 0, null, false];
+    }
+    $menu[] = ['Slip gaji', route('payroll.my-payroll'), 'payroll', 0, null, false];
+    $menu[] = ['Dokumen A1', route('my-files.index'), 'document_a1', 0, null, false];
+    $menu[] = ['Task list', route('manage-tasklist.index'), 'task_list', 0, null, false];
+    if ($isAtasan) {
+        $menu[] = ['Persetujuan', url('/dashboard/atasan'), 'supervisor_approvals', $pendingAtasan, null, false];
+    }
+    if ($canReimburse) {
+        $menu[] = ['Approval reimburse', route('reimbursement-approval.index'), 'ki:wallet', $pendingReimburse, null, false];
+    }
+    $menu[] = ['Profil', url('/profile'), 'profile', 0, null, false];
 @endphp
 
-<style>
-    .gradient-primary {
-        background: linear-gradient(135deg, #1e40af 0%, #3b82f6 50%, #60a5fa 100%);
-    }
-    .gradient-danger {
-        background: linear-gradient(135deg, #50064c 0%, #6c0386 50%, #350727 100%);
-    }
-
-    .swal-wide {
-            width: 600px !important;
-            max-width: 90% !important;
-        }
-
-        .swal2-popup.swal2-show {
-            animation-duration: 0.5s;
-        }
-
-        /* Animasi confetti effect (opsional) */
-        @keyframes confetti-fall {
-            0% { transform: translateY(-100%) rotate(0deg); opacity: 1; }
-            100% { transform: translateY(100vh) rotate(360deg); opacity: 0; }
-        }
-</style>
-
-<div data-rt-live="user-header" class="p-5 mb-md-5 h-250px z-0 text-white rounded position-relative overflow-hidden {{ $gradientClass }}">
-    <div class="card-body py-8">
-       <div class="d-flex align-items-center">
-            <div class="symbol symbol-60px me-5">
-                <div class="symbol-label fs-2 fw-semibold text-success bg-light-success">
-                    {{ $initials }}
-                </div>
-            </div>
-            <div class="flex-grow-1">
-                <a href="#" class="text-white text-hover-primary fs-4 fw-bold">
-                    Halo!<br>
-                    {{ auth()->user()->name }}
-                </a>
-                <span class="text-white opacity-75 fw-semibold d-block fs-7">
-                    Selamat datang kembali
-                </span>
-            </div>
-            <div class="d-flex flex-column align-items-end">
-                <span class="text-white fs-7 fw-semibold">{{ date('d M Y') }}</span>
-                <span class="text-white opacity-75 fs-8" data-time></span>
-
-                {{-- ✅ Status Late --}}
-                @if($lateStatus)
-                    @if($lateStatus['status'] === 'late')
-                        <span class="badge badge-danger mt-2 fs-8">
-                            <i class="ki-duotone ki-cross-circle fs-7 me-1">
-                                <span class="path1"></span>
-                                <span class="path2"></span>
-                            </i>
-                            {{ $lateStatus['text'] }} {{-- Sudah otomatis: "Terlambat 15 menit" atau "Terlambat 1 jam 15 menit" --}}
-                        </span>
-                    @elseif($lateStatus['status'] === 'early')
-                        <span class="badge badge-success mt-2 fs-8">
-                            <i class="ki-duotone ki-check-circle fs-7 me-1">
-                                <span class="path1"></span>
-                                <span class="path2"></span>
-                            </i>
-                            {{ $lateStatus['text'] }} {{-- "Lebih Awal" --}}
-                        </span>
-                    @else
-                        <span class="badge badge-success mt-2 fs-8">
-                            <i class="ki-duotone ki-check-circle fs-7 me-1">
-                                <span class="path1"></span>
-                                <span class="path2"></span>
-                            </i>
-                            {{ $lateStatus['text'] }} {{-- "Tepat Waktu" --}}
-                        </span>
-                    @endif
-                @endif
-            </div>
-        </div>
-        <div class="mt-2">
-            <div class="d-inline-flex align-items-center bg-white bg-opacity-25 rounded px-3 py-2">
-                @if($scheduleInfo['can_anytime'])
-                    <span class="fs-8 fw-bold">
-                        <i class="ki-duotone ki-time fs-6 me-1">
-                            <span class="path1"></span>
-                            <span class="path2"></span>
-                        </i>
-                        Flexible Schedule
-                    </span>
-                @else
-                    <div class="d-flex align-items-center">
-                        <span class="text-white badge fs-8 fw-bold">
-                            <i class="ki-duotone ki-calendar fs-6 me-1">
-                                <span class="path1"></span>
-                                <span class="path2"></span>
-                            </i>
-                            {{ $scheduleInfo['schedule_name'] }}
-                        </span>
-                        @if($scheduleInfo['work_hours'])
-                            <span class="text-white opacity-90 fs-8 fw-semibold">
-                                |
-                                {{ $scheduleInfo['work_hours'] }}
-                            </span>
-                        @endif
-                    </div>
-                @endif
-            </div>
-        </div>
-    </div>
-</div>
-
-@endsection
-
 @section('content')
-<!--begin::Container-->
-<div id="kt_app_content_container" class="z-1" style="margin-top: -100px" data-rt-live="user-content">
-    
-    {{-- ===== Popup Alert Cuti Minus (Permanen selama saldo < 0) ===== --}}
-    @include('dashboard.dashboard-user.partials.popup-cuti-minus')
-    {{-- ===== End Popup Alert Cuti Minus ===== --}}
+<div class="hd-dash" id="kt_app_content_container" data-rt-live="user-content">
 
-     {{-- ===== Pengumuman ===== --}}
-    @include('dashboard.dashboard-user.partials.announcement')
-    {{-- ===== End Pengumuman ===== --}}
-    
-    <!--begin::Attendance Card-->
-    <div class="card mb-7 shadow-lg">
-        <div class="card-body p-6">
-            <div class="d-flex align-items-center justify-content-between mb-5">
-                <h3 class="card-title fs-6 fw-bold text-gray-800">Rekap Absensi {{ \Carbon\Carbon::now()->translatedFormat('F Y') }}</h3>
-                <span class="badge badge-light-primary fs-7">{{ \Carbon\Carbon::now()->translatedFormat('F Y') }}</span>
-            </div>
-
-            <div class="overflow-auto overflow-md-visible">
-                <div class="row g-4 flex-nowrap flex-md-wrap justify-content-center" style="min-width: max-content;">
-                    {{-- Hadir --}}
-                    <div class="col-auto col-md-2" style="min-width: 90px;">
-                        <div class="text-center">
-                            <div class="fs-2x fw-bold text-success mb-2">{{ $hadir }}</div>
-                            <div class="d-flex align-items-center flex-column mt-3 w-100">
-                                <div class="h-8px mx-3 w-100 bg-light-success rounded">
-                                    <div class="bg-success rounded h-8px"
-                                        role="progressbar"
-                                        style="width: {{ min(100, ($hadir / 20) * 100) }}%;"
-                                        aria-valuenow="{{ $hadir }}"
-                                        aria-valuemin="0"
-                                        aria-valuemax="20"></div>
-                                </div>
-                            </div>
-                            <div class="fs-7 text-muted fw-semibold mt-3">Hadir</div>
-                        </div>
-                    </div>
-
-                    {{-- Sakit --}}
-                    <div class="col-auto col-md-2" style="min-width: 90px;">
-                        <div class="text-center">
-                            <div class="fs-2x fw-bold text-warning mb-2">{{ $sakit }}</div>
-                            <div class="d-flex align-items-center flex-column mt-3 w-100">
-                                <div class="h-8px mx-3 w-100 bg-light-warning rounded">
-                                    <div class="bg-warning rounded h-8px"
-                                        role="progressbar"
-                                        style="width: {{ min(100, ($sakit / 10) * 100) }}%;"
-                                        aria-valuenow="{{ $sakit }}"
-                                        aria-valuemin="0"
-                                        aria-valuemax="10"></div>
-                                </div>
-                            </div>
-                            <div class="fs-7 text-muted fw-semibold mt-3">Sakit</div>
-                        </div>
-                    </div>
-
-                    {{-- Cuti --}}
-                    <div class="col-auto col-md-2" style="min-width: 90px;">
-                        <div class="text-center">
-                            <div class="fs-2x fw-bold text-primary mb-2">{{ $cuti }}</div>
-                            <div class="d-flex align-items-center flex-column mt-3 w-100">
-                                <div class="h-8px mx-3 w-100 bg-light-primary rounded">
-                                    <div class="bg-primary rounded h-8px"
-                                        role="progressbar"
-                                        style="width: {{ min(100, ($cuti / 12) * 100) }}%;"
-                                        aria-valuenow="{{ $cuti }}"
-                                        aria-valuemin="0"
-                                        aria-valuemax="12"></div>
-                                </div>
-                            </div>
-                            <div class="fs-7 text-muted fw-semibold mt-3">Cuti</div>
-                        </div>
-                    </div>
-
-                    {{-- LATE --}}
-                    <div class="col-auto col-md-2" style="min-width: 90px;">
-                        <div class="text-center">
-                            <div class="fs-2x fw-bold text-danger mb-2">{{ $totalLate }}</div>
-                            <div class="d-flex align-items-center flex-column mt-3 w-100">
-                                <div class="h-8px mx-3 w-100 bg-light-danger rounded">
-                                    <div class="bg-danger rounded h-8px"
-                                        role="progressbar"
-                                        style="width: {{ min(100, ($totalLate / 10) * 100) }}%;"
-                                        aria-valuenow="{{ $totalLate }}"
-                                        aria-valuemin="0"
-                                        aria-valuemax="10"></div>
-                                </div>
-                            </div>
-                            <div class="fs-7 text-muted fw-semibold mt-3">Late</div>
-                        </div>
-                    </div>
-
-                    {{-- Lupa Checkout --}}
-                    <div class="col-auto col-md-2" style="min-width: 90px;">
-                        <div class="text-center">
-                            <div class="fs-2x fw-bold text-danger mb-2">{{ $totalLupaCheckout }}</div>
-                            <div class="d-flex align-items-center flex-column mt-3 w-100">
-                                <div class="h-8px mx-3 w-100 bg-light-danger rounded">
-                                    <div class="bg-danger rounded h-8px"
-                                        role="progressbar"
-                                        style="width: {{ min(100, ($totalLupaCheckout / 10) * 100) }}%;"
-                                        aria-valuenow="{{ $totalLupaCheckout }}"
-                                        aria-valuemin="0"
-                                        aria-valuemax="10"></div>
-                                </div>
-                            </div>
-                            <div class="fs-7 text-muted fw-semibold mt-3 d-flex align-items-center justify-content-center gap-1">
-                                <i class="ki-outline ki-cross-circle text-danger fs-5"></i>
-                                <i class="ki-outline ki-check-circle text-success fs-5"></i>
-                                Out
-                            </div>
-                        </div>
+    {{-- ===== Header: sapaan, jam, status hari ini ===== --}}
+    <div class="hd-hero mb-5 {{ $openSession ? 'is-open' : '' }}">
+        <div class="row g-4 align-items-center position-relative" style="z-index: 1;">
+            <div class="col-lg-7">
+                <div class="d-flex align-items-center gap-4">
+                    <div class="hd-avatar">{{ $initials }}</div>
+                    <div class="min-w-0">
+                        <div class="hd-hi">{{ $greeting }},</div>
+                        <div class="hd-name text-truncate">{{ $u->name }}</div>
                     </div>
                 </div>
-            </div>
-
-            {{-- Sisa Cuti --}}
-            @if($showFiturCuti)
-            @php
-                $fmtHari = fn($n) => rtrim(rtrim(number_format((float) $n, 1, '.', ''), '0'), '.');
-                $cutiCards = $cutiCards ?? [];
-            @endphp
-            <div class="row g-4 mt-2">
-                @foreach($cutiCards as $card)
-                <div class="col-6">
-                    <div class="card border border-dashed border-{{ $card['theme'] }}">
-                        <div class="card-body text-center py-6">
-                            <div class="fs-2x fw-bold text-{{ $card['theme'] }} mb-2">
-                                {{ $fmtHari($card['value']) }}
-                            </div>
-                            <div class="fs-6 text-muted fw-semibold">{{ $card['title'] }}</div>
-                            <div class="fs-7 text-muted mt-2">
-                                <span class="badge badge-light-{{ $card['theme'] }}">{{ $card['badge'] }}</span>
-                            </div>
-                            @if(!empty($card['additional']) && $card['additional'] > 0)
-                                <div class="mt-2" style="font-size: 11.5px; color: #475569; font-variant-numeric: tabular-nums;">
-                                    Reguler {{ $fmtHari($card['jatah_berjalan'] ?? 0) }} hr
-                                    <span style="color: #cbd5e1;" class="mx-1">&bull;</span>
-                                    <span class="fw-semibold" style="color: #059669;">Additional +{{ $fmtHari($card['additional']) }} hr</span>
-                                </div>
-                            @endif
-                            @if(!empty($card['is_minus']))
-                                <div class="mt-2">
-                                    <span class="badge badge-danger fs-8">
-                                        Minus {{ $fmtHari(abs($card['value'])) }} hari
-                                    </span>
-                                </div>
-                            @elseif(!empty($card['is_upcoming']))
-                                <div class="fs-8 text-muted mt-2">
-                                    Aktif mulai 1 Jan {{ now('Asia/Jakarta')->year + 1 }}
-                                    @if(!empty($card['bonus_upcoming']) && $card['bonus_upcoming'] > 0)
-                                        <span style="color: #059669; font-weight: 600;">(&plus;{{ $fmtHari($card['bonus_upcoming']) }} hr additional masuk ke periode sebelumnya)</span>
-                                    @endif
-                                </div>
-                            @endif
-                        </div>
-                    </div>
-                </div>
-                @endforeach
-
-                {{-- Total Sisa Cuti --}}
-                <div class="col-12">
-                    <div class="d-flex align-items-center justify-content-between rounded-3 p-5"
-                         style="background: {{ $totalSisaCuti < 0 ? '#fef2f2' : '#f8fafc' }}; border: 1px solid {{ $totalSisaCuti < 0 ? '#fecaca' : '#e2e8f0' }};">
-                        <div class="d-flex flex-column">
-                            <span style="font-size: 12px; color: #64748b; font-weight: 600;">Total Sisa Cuti</span>
-                            <span class="fw-bold" style="font-size: 20px; color: {{ $totalSisaCuti < 0 ? '#dc2626' : '#0f172a' }}; font-variant-numeric: tabular-nums;">
-                                {{ $fmtHari($totalSisaCuti) }} Hari
-                            </span>
-                            @if($totalSisaCuti < 0)
-                                <span style="font-size: 12.5px; color: #991b1b; margin-top: 2px;">
-                                    Kelebihan {{ $fmtHari(abs($totalSisaCuti)) }} hari akan diperhitungkan dalam penggajian oleh HR.
-                                </span>
-                            @endif
-                        </div>
-                    </div>
-                </div>
-            </div>
-            @endif
-        </div>
-    </div>
-    <!--end::Attendance Card-->
-
-    <!--begin::Menu Utama-->
-    <div style="margin-top: 20px">
-        <h2 class="fw-bold fs-4 text-gray-800 mb-4 text-center">Menu Utama</h2>
-    </div>
-
-    <div class="row g-4 mb-5 justify-content-md-center">
-        <!--begin::Menu Item - History Hadir-->
-        <div class="col-3 col-md-1">
-            <a href="/attendancereport" class="text-center text-hover-primary text-decoration-none d-block">
-                <div class="card card-flush bg-transparent border-0 shadow-none h-75px hoverable mb-2">
-                    <div class="card-body d-flex justify-content-center align-items-center p-0">
-                        <div class="symbol symbol-60px">
-                            <div class="symbol-label bg-light-info">
-                                <i class="ki-duotone ki-calendar-tick fs-3x fs-md-2x text-info">
-                                    <span class="path1"></span>
-                                    <span class="path2"></span>
-                                    <span class="path3"></span>
-                                    <span class="path4"></span>
-                                    <span class="path5"></span>
-                                    <span class="path6"></span>
-                                </i>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <div class="fs-8 fw-semibold text-gray-800">History Hadir</div>
-            </a>
-        </div>
-
-        <!--begin::Menu Item - Profile-->
-        <div class="col-3 col-md-1">
-            <a href="/profile" class="text-center text-hover-primary text-decoration-none d-block">
-                <div class="card card-flush bg-transparent border-0 shadow-none h-75px hoverable mb-2">
-                    <div class="card-body d-flex justify-content-center align-items-center p-0">
-                        <div class="symbol symbol-60px">
-                            <div class="symbol-label bg-light-danger">
-                                <i class="ki-duotone ki-profile-user fs-3x fs-md-2x text-danger">
-                                    <span class="path1"></span>
-                                    <span class="path2"></span>
-                                    <span class="path3"></span>
-                                    <span class="path4"></span>
-                                </i>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                <div class="fs-8 fw-semibold text-gray-800">Profile</div>
-            </a>
-        </div>
-
-        <!--begin::Menu Item - Pengajuan Sakit-->
-        @php
-            $user = Auth::user();
-            $karyawanId = $user->karyawan_id;
-
-            $pendingCountsakit = DB::table('pengajuan_sakits')
-                ->where('status', 'pending')
-                ->where('karyawan_id', $karyawanId)
-                ->count();
-        @endphp
-        <div class="col-3 col-md-1">
-            <a href="/manage-pengajuansakit" class="text-center text-hover-primary text-decoration-none d-block">
-                <div class="card card-flush bg-transparent border-0 shadow-none h-75px hoverable mb-2">
-                    <div class="card-body d-flex justify-content-center align-items-center p-0">
-                        <div class="symbol symbol-60px">
-                            <div class="symbol-label bg-light-warning">
-                                <i class="ki-duotone ki-pulse fs-3x fs-md-2x text-warning">
-                                    <span class="path1"></span>
-                                    <span class="path2"></span>
-                                </i>
-                            </div>
-                            @if($pendingCountsakit > 0)
-                                <span class="position-absolute bottom-0 end-0 translate-middle badge rounded-pill bg-danger text-white"
-                                    style="font-size: 10px; padding: 4px 6px;">
-                                    {{ $pendingCountsakit }}
-                                </span>
-                            @endif
-                        </div>
-                    </div>
-                </div>
-                <div class="fs-8 fw-semibold text-gray-800">Pengajuan Sakit</div>
-            </a>
-        </div>
-
-
-        <!--begin::Menu Item - Pengajuan Cuti-->
-        @php
-            $pendingCountcuti = DB::table('pengajuan_cutis')
-                ->where('status', 'pending')
-                ->where('karyawan_id', $karyawanId)
-                ->count();
-        @endphp
-        @if($showFiturCuti)
-        <div class="col-3 col-md-1">
-            <a href="/manage-pengajuancuti" class="text-center text-hover-primary text-decoration-none d-block">
-                <div class="card card-flush bg-transparent border-0 shadow-none h-75px hoverable mb-2">
-                    <div class="card-body d-flex justify-content-center align-items-center p-0">
-                        <div class="symbol symbol-60px">
-                            <div class="symbol-label bg-light-success">
-                                <i class="ki-duotone ki-chart-simple-3 fs-3x fs-md-2x text-success">
-                                    <span class="path1"></span>
-                                    <span class="path2"></span>
-                                    <span class="path3"></span>
-                                    <span class="path4"></span>
-                                </i>
-                            </div>
-                            @if($pendingCountcuti > 0)
-                                <span class="position-absolute bottom-0 end-0 translate-middle badge rounded-pill bg-danger text-white"
-                                    style="font-size: 10px; padding: 4px 6px;">
-                                    {{ $pendingCountcuti }}
-                                </span>
-                            @endif
-                        </div>
-                    </div>
-                </div>
-                <div class="fs-8 fw-semibold text-gray-800">Pengajuan Cuti</div>
-            </a>
-        </div>
-        @endif
-
-        <!--begin::Menu Item - Pengajuan IPC-->
-        @php
-            $user = Auth::user();
-            $karyawanId = $user->karyawan_id;
-
-            $pendingCountIPC = DB::table('izin_pulang_cepats')
-                ->where('status', 'pending')
-                ->where('karyawan_id', $karyawanId)
-                ->count();
-        @endphp
-        <div class="col-3 col-md-1">
-            <a href="/manage-izinpulcep" class="text-center text-hover-primary text-decoration-none d-block">
-                <div class="card card-flush bg-transparent border-0 shadow-none h-75px hoverable mb-2">
-                    <div class="card-body d-flex justify-content-center align-items-center p-0">
-                        <div class="symbol symbol-60px">
-                            <div class="symbol-label bg-light-info">
-                                <i class="ki-duotone ki-home-2 fs-3x fs-md-2x text-success">
-                                    <span class="path1"></span>
-                                    <span class="path2"></span>
-                                </i>
-                            </div>
-                            @if($pendingCountIPC > 0)
-                                <span class="position-absolute bottom-0 end-0 translate-middle badge rounded-pill bg-danger text-white"
-                                    style="font-size: 10px; padding: 4px 6px;">
-                                    {{ $pendingCountIPC }}
-                                </span>
-                            @endif
-                        </div>
-                    </div>
-                </div>
-                <div class="fs-8 fw-semibold text-gray-800">Pengajuan Izin Pulang Cepat</div>
-            </a>
-        </div>
-
-        {{-- Checkout Izin Pulang Cepat --}}
-        @php
-            $hasActiveIzinPulangCepat = false;
-
-            if (Auth::check() && Auth::user()->karyawan_id) {
-                $hasActiveIzinPulangCepat = DB::table('izin_pulang_cepats')
-                    ->where('karyawan_id', Auth::user()->karyawan_id)
-                    ->where('status', 'approved')
-                    ->whereDate('date', date('Y-m-d'))
-                    ->exists();
-            }
-        @endphp
-
-        @if($hasActiveIzinPulangCepat)
-            <div class="col-3 col-md-1">
-                <a href="{{ route('absenizinpulcep.create') }}" class="text-center text-hover-primary text-decoration-none d-block">
-                    <div class="card card-flush bg-transparent border-0 shadow-none h-75px hoverable mb-2">
-                        <div class="card-body d-flex justify-content-center align-items-center p-0">
-                            <div class="symbol symbol-60px">
-                                <div class="symbol-label bg-light-danger">
-                                    <i class="ki-duotone ki-entrance-right fs-3x fs-md-2x text-danger">
-                                        <span class="path1"></span>
-                                        <span class="path2"></span>
-                                    </i>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="fs-8 fw-semibold text-gray-800">Checkout Izin Pulang Cepat</div>
-                    <span class="badge badge-success badge-sm mt-1">Aktif</span>
-                </a>
-            </div>
-        @endif
-
-        <!--begin::Menu Item - Pengajuan Outside Zone-->
-        @php
-            $pendingCountoutSide = DB::table('outside_zones')
-                ->where('status', 'pending')
-                ->where('karyawan_id', $karyawanId)
-                ->count();
-        @endphp
-        <div class="col-3 col-md-1">
-            <a href="/manage-outsidezones" class="text-center text-hover-primary text-decoration-none d-block">
-                <div class="card card-flush bg-transparent border-0 shadow-none h-75px hoverable mb-2">
-                    <div class="card-body d-flex justify-content-center align-items-center p-0">
-                        <div class="symbol symbol-60px">
-                            <div class="symbol-label bg-light-danger">
-                                <i class="ki-duotone ki-geolocation-home fs-3x fs-md-2x text-info">
-                                    <span class="path1"></span>
-                                    <span class="path2"></span>
-                                </i>
-                            </div>
-                            @if($pendingCountoutSide > 0)
-                                <span class="position-absolute bottom-0 end-0 translate-middle badge rounded-pill bg-danger text-white"
-                                    style="font-size: 10px; padding: 4px 6px;">
-                                    {{ $pendingCountoutSide }}
-                                </span>
-                            @endif
-                        </div>
-                    </div>
-                </div>
-                <div class="fs-8 fw-semibold text-gray-800">Pengajuan Lokasi Luar Kantor</div>
-            </a>
-        </div>
-
-        {{-- Dashboard Atasan --}}
-        @php
-            // Inisialisasi variabel
-            $isAtasan = false;
-            $pendingCountAtasan = 0;
-
-            // Cek apakah user adalah atasan
-            if (Auth::user()->karyawan) {
-                $isAtasan = Auth::user()->karyawan->is_atasan;
-
-                // Jika adalah atasan, hitung pending approval
-                if ($isAtasan) {
-                    $pendingCountAtasan = DB::table('pengajuan_cutis')
-                        ->where('atasan_id', Auth::user()->karyawan_id)
-                        ->where('status', 'pending')
-                        ->count();
-
-                    $pendingCountAtasan += DB::table('outside_zones')
-                        ->where('atasan_id', Auth::user()->karyawan_id)
-                        ->where('status', 'pending')
-                        ->count();
-                }
-            }
-
-            // Double check dengan relasi bawahan
-            if (auth()->user() && auth()->user()->karyawan_id) {
-                $karyawan = \App\Models\Karyawan::find(auth()->user()->karyawan_id);
-                if ($karyawan && $karyawan->bawahan()->count() > 0) {
-                    $isAtasan = true;
-                }
-            }
-
-
-        @endphp
-        @if($isAtasan)
-        <div class="col-3 col-md-1">
-            <a href="/dashboard/atasan" class="text-center text-hover-primary text-decoration-none d-block">
-                <div class="card card-flush bg-transparent border-0 shadow-none h-75px hoverable mb-2">
-                    <div class="card-body d-flex justify-content-center align-items-center p-0">
-                        <div class="symbol symbol-60px">
-                            <div class="symbol-label bg-light-primary">
-                                <i class="ki-duotone ki-element-11 fs-3x fs-md-2x text-primary">
-                                    <span class="path1"></span>
-                                    <span class="path2"></span>
-                                    <span class="path3"></span>
-                                    <span class="path4"></span>
-                                </i>
-                            </div>
-                            @if($pendingCountAtasan > 0)
-                                <span class="position-absolute bottom-0 end-0 translate-middle badge rounded-pill bg-danger text-white"
-                                    style="font-size: 10px; padding: 4px 6px;">
-                                    {{ $pendingCountAtasan }}
-                                </span>
-                            @endif
-                        </div>
-                    </div>
-                </div>
-                <div class="fs-8 fw-semibold text-gray-800">Dashboard Approval</div>
-            </a>
-        </div>
-        @endif
-
-        {{-- Reimbursement Approval (HANYA untuk karyawan_id = 6) --}}
-        @php
-            $user = Auth::user();
-            $pendingReimbursementCount = 0;
-
-            // ✅ HANYA tampilkan untuk karyawan_id = 6
-            if ($user && (int) $user->karyawan_id === 6) {
-                try {
-                    $reimbursementApi = app(\App\Services\ReimbursementApiService::class);
-                    $pendingReimbursementCount = $reimbursementApi->getPendingCount(true);
-                } catch (\Exception $e) {
-                    \Log::warning('Failed to get reimbursement pending count: ' . $e->getMessage());
-                }
-            }
-        @endphp
-
-        @if($user && (int) $user->karyawan_id === 6)
-            <div class="col-3 col-md-1">
-                <a href="{{ route('reimbursement-approval.index') }}" class="text-center text-hover-primary text-decoration-none d-block">
-                    <div class="card card-flush bg-transparent border-0 shadow-none h-75px hoverable mb-2">
-                        <div class="card-body d-flex justify-content-center align-items-center p-0">
-                            <div class="symbol symbol-60px">
-                                <div class="symbol-label bg-light-success">
-                                    <i class="ki-duotone ki-wallet fs-3x fs-md-2x text-success">
-                                        <span class="path1"></span>
-                                        <span class="path2"></span>
-                                        <span class="path3"></span>
-                                        <span class="path4"></span>
-                                    </i>
-                                </div>
-                                @if($pendingReimbursementCount > 0)
-                                    <span class="position-absolute bottom-0 end-0 translate-middle badge rounded-pill bg-danger text-white"
-                                        style="font-size: 10px; padding: 4px 6px;">
-                                        {{ $pendingReimbursementCount }}
-                                    </span>
-                                @endif
-                            </div>
-                        </div>
-                    </div>
-                    <div class="fs-8 fw-semibold text-gray-800">Reimbursement Approval</div>
-                </a>
-            </div>
-        @endif
-
-
-        {{-- Pengajuan WFH --}}
-        @if(auth()->user()->hasWfhHistory())
-            <div class="col-3 col-md-1">
-                <a href="/manage-pengajuanwfh" class="text-center text-hover-primary text-decoration-none d-block position-relative">
-                    <div class="card card-flush bg-transparent border-0 shadow-none h-75px hoverable mb-2">
-                        <div class="card-body d-flex justify-content-center align-items-center p-0">
-                            <div class="symbol symbol-60px">
-                                <div class="symbol-label bg-light-info">
-                                    <i class="ki-duotone ki-home-2 fs-3x fs-md-2x text-info">
-                                        <span class="path1"></span>
-                                        <span class="path2"></span>
-                                    </i>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="fs-8 fw-semibold text-gray-800">History WFH</div>
-                </a>
-            </div>
-        @endif
-
-        @if(auth()->user()->role === 'admin' || auth()->user()->hasWFHScheduleToday())
-            <div class="col-3 col-md-1">
-                <a href="/createwfh" class="text-center text-hover-primary text-decoration-none d-block position-relative">
-                    <div class="card card-flush bg-transparent border-0 shadow-none h-75px hoverable mb-2">
-                        <div class="card-body d-flex justify-content-center align-items-center p-0">
-                            <div class="symbol symbol-60px">
-                                <div class="symbol-label bg-light-info">
-                                    <i class="ki-duotone ki-home-2 fs-3x fs-md-2x text-info">
-                                        <span class="path1"></span>
-                                        <span class="path2"></span>
-                                    </i>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="fs-8 fw-semibold text-gray-800">Absen WFH</div>
-                    @if(auth()->user()->role === 'user' && auth()->user()->hasWFHScheduleToday())
-                        <span class="badge badge-success badge-sm mt-1">Aktif</span>
+                <div class="hd-chiprow mt-2">
+                    @if($scheduleInfo['can_anytime'])
+                        <span class="hd-pill"><i class="ki-outline ki-time text-white"></i> Jadwal fleksibel</span>
+                    @else
+                        <span class="hd-pill">
+                            <i class="ki-outline ki-calendar text-white"></i>
+                            {{ $scheduleInfo['schedule_name'] }}@if($scheduleInfo['work_hours']) · {{ $scheduleInfo['work_hours'] }}@endif
+                        </span>
                     @endif
-                </a>
-            </div>
-        @endif
-
-       {{-- Attendance Anywhere --}}
-        @php
-            $today = date('Y-m-d');
-            $karyawanId = Auth::user()->karyawan_id;
-
-            $logToday = DB::table('v_daily_attendance_log')
-                ->where('karyawan_id', $karyawanId)
-                ->where('tanggal', $today)
-                ->first();
-
-            // ✅ UBAH: Langsung query tanpa tergantung logToday
-            $isHalfDayCuti = DB::table('pengajuan_cutis as pc')
-                ->join('cutis as c', 'pc.cuti_id', '=', 'c.id')
-                ->where('pc.karyawan_id', $karyawanId)
-                ->where('pc.status', 'approved')
-                ->where('c.is_half_day', 1)
-                ->where('pc.start_date', '<=', $today)
-                ->where('pc.end_date', '>=', $today)
-                ->exists();
-
-            $showAttendanceMenu = !$logToday || $logToday->tipe_log === 'attendance' || $isHalfDayCuti;
-        @endphp
-
-        @if($showAttendanceMenu ?? true)
-            @if(auth()->user()->role === 'admin' || auth()->user()->hasOutsideZonecheduleToday())
-                <div class="col-3 col-md-1">
-                    <a href="/attendance-anywhere" class="text-center text-hover-primary text-decoration-none d-block position-relative">
-                        <div class="card card-flush bg-transparent border-0 shadow-none h-75px hoverable mb-2">
-                            <div class="card-body d-flex justify-content-center align-items-center p-0">
-                                <div class="symbol symbol-60px">
-                                    <div class="symbol-label bg-light-primary">
-                                        <i class="ki-duotone ki-geolocation fs-3x fs-md-2x text-primary">
-                                            <span class="path1"></span>
-                                            <span class="path2"></span>
-                                        </i>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="fs-8 fw-semibold text-gray-800">Attendance Anywhere</div>
-                        @if($isHalfDayCuti)
-                            <span class="badge badge-warning badge-sm mt-1">Half Day</span>
-                        @elseif(auth()->user()->role === 'user' && auth()->user()->hasOutsideZonecheduleToday())
-                            <span class="badge badge-success badge-sm mt-1">Aktif</span>
-                        @endif
-                    </a>
+                    @if($lateStatus)
+                        <span class="hd-pill {{ $lateStatus['status'] === 'late' ? 'warn' : 'ok' }}">
+                            <i class="ki-outline {{ $lateStatus['status'] === 'late' ? 'ki-cross-circle' : 'ki-check-circle' }}"></i>
+                            {{ $lateStatus['text'] }}
+                        </span>
+                    @endif
                 </div>
-            @endif
-        @endif
-
-        {{-- Checkout Cuti Setengah Hari --}}
-        @if($isHalfDayCuti)
-            <div class="col-3 col-md-1">
-                <a href="/absensicutisetengahhari/create" class="text-center text-hover-primary text-decoration-none d-block">
-                    <div class="card card-flush bg-transparent border-0 shadow-none h-75px hoverable mb-2">
-                        <div class="card-body d-flex justify-content-center align-items-center p-0">
-                            <div class="symbol symbol-60px">
-                                <div class="symbol-label bg-light-warning">
-                                    <i class="ki-duotone ki-entrance-right fs-3x fs-md-2x text-warning">
-                                        <span class="path1"></span>
-                                        <span class="path2"></span>
-                                    </i>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="fs-8 fw-semibold text-gray-800">Checkout Cuti 1/2 Hari</div>
-                </a>
             </div>
-        @endif
-    <!--begin::Toggle Button-->
-    <div class="text-center mb-5">
-        <button type="button" class="btn btn-light-primary btn-sm" id="toggleActivityBtn" data-rt-keep>
-            <i class="ki-duotone ki-eye fs-5 me-2">
-                <span class="path1"></span>
-                <span class="path2"></span>
-                <span class="path3"></span>
-            </i>
-            Lihat Aktivitas 7 Hari Terakhir
-        </button>
-    </div>
-
-
-    <!--end::Toggle Button-->
-    <div class="card" id="activityCard" data-rt-keep-style style="display: none;">
-        <div class="card-header border-0 pt-6">
-            <div class="card-title">
-                <h3 class="fw-bold fs-6 text-gray-800">Aktivitas 7 Hari Terakhir</h3>
+            <div class="col-lg-5">
+                <div class="d-flex flex-column align-items-lg-end gap-3">
+                    <div class="text-lg-end">
+                        <div class="hd-clock" data-time>--:--</div>
+                        <div class="hd-date">{{ $nowJkt->locale('id')->translatedFormat('l, j F Y') }}</div>
+                    </div>
+                    <div class="d-flex flex-wrap gap-3 align-items-stretch justify-content-lg-end w-100">
+                        <div class="hd-today">
+                            <div class="lbl">Masuk</div>
+                            <div class="val">{{ $todayIn ? $todayIn->format('H:i') : '—' }}</div>
+                        </div>
+                        <div class="hd-today">
+                            <div class="lbl">Pulang</div>
+                            <div class="val">{{ $todayOut ? $todayOut->format('H:i') : ($openSession ? 'Belum' : '—') }}</div>
+                        </div>
+                        @if($cta)
+                            <a href="{{ $cta[0] }}" class="hd-cta align-self-center">
+                                <i class="ki-outline ki-scan-barcode fs-3" style="color: var(--hd-night);"></i>{{ $cta[1] }}
+                            </a>
+                        @endif
+                    </div>
+                </div>
             </div>
         </div>
-        <div class="card-body pt-0">
-            @if($dailyLogs->isEmpty())
-                <div class="text-center py-10">
-                    <i class="ki-duotone ki-information fs-3x text-gray-400 mb-4">
-                        <span class="path1"></span>
-                        <span class="path2"></span>
-                        <span class="path3"></span>
-                    </i>
-                    <h3 class="fs-5 fw-semibold text-gray-600 mb-2">Belum Ada Aktivitas</h3>
-                    <p class="text-muted fs-7">Data aktivitas 7 hari terakhir akan muncul di sini</p>
+    </div>
+
+    {{-- Popup cuti minus & pengumuman (sama dengan sebelumnya) --}}
+    @include('dashboard.dashboard-user.partials.popup-cuti-minus')
+    @include('dashboard.dashboard-user.partials.announcement')
+
+    <div class="row g-5">
+        <div class="col-xl-8">
+            {{-- ===== Menu ===== --}}
+            <div class="hd-card mb-5">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h3 class="hd-card-title">Menu</h3>
                 </div>
-            @else
-                <div class="timeline-label">
-                    @foreach($dailyLogs as $log)
-                        @php
-                            $tanggal = \Carbon\Carbon::parse($log->tanggal);
-                            $isToday = $tanggal->isToday();
-                            $isYesterday = $tanggal->isYesterday();
-
-                            $badgeClass = 'badge-light-secondary';
-                            $iconClass = 'text-secondary';
-                            $iconName = 'abstract-8';
-
-                            if ($log->tipe_log == 'attendance' && str_contains(strtolower($log->status_kehadiran), 'hadir')) {
-                                $badgeClass = 'badge-light-success';
-                                $iconClass = 'text-success';
-                                $iconName = 'verify';
-                            } elseif ($log->tipe_log == 'cuti') {
-                                $badgeClass = 'badge-light-warning';
-                                $iconClass = 'text-warning';
-                                $iconName = 'calendar';
-                            } elseif (str_contains(strtolower($log->status_kehadiran), 'sakit')) {
-                                $badgeClass = 'badge-light-danger';
-                                $iconClass = 'text-danger';
-                                $iconName = 'cross';
-                            } elseif ($log->tipe_log == 'wfh') {
-                                $badgeClass = 'badge-light-info';
-                                $iconClass = 'text-info';
-                                $iconName = 'home';
-                            } elseif (str_contains(strtolower($log->status_kehadiran), 'alpha')) {
-                                $badgeClass = 'badge-light-dark';
-                                $iconClass = 'text-dark';
-                                $iconName = 'information';
-                            }
-                        @endphp
-
-                        <div class="timeline-item">
-                            <div class="timeline-label fw-bold text-gray-800 fs-6 text-end" style="min-width: 150px;">
-                                <div class="text-gray-800 fw-bold fs-7 mb-1 me-4">
-                                    {{ $tanggal->format('d M Y') }}
-                                </div>
-                                <div class="text-gray-600 fs-8">
-                                    @if($isToday)
-                                        <span class="badge badge-light-primary badge-sm">Hari Ini</span>
-                                    @elseif($isYesterday)
-                                        <span class="badge badge-light-info badge-sm">Kemarin</span>
-                                    @else
-                                        {{ $tanggal->translatedFormat('l') }}
-                                    @endif
-                                </div>
-                            </div>
-
-                            <div class="timeline-badge">
-                                <i class="ki-duotone ki-{{ $iconName }} {{ $iconClass }} fs-2">
-                                    <span class="path1"></span>
-                                    <span class="path2"></span>
-                                    @if($iconName == 'verify' || $iconName == 'information')
-                                        <span class="path3"></span>
-                                    @endif
-                                </i>
-                            </div>
-
-                            <div class="timeline-content d-flex flex-column ps-3">
-                                <div class="d-flex align-items-center mb-2">
-                                    <span class="fw-bold text-gray-800 fs-6 me-2">{{ $log->status_kehadiran }}</span>
-                                    <span class="badge {{ $badgeClass }} fs-8">{{ ucfirst($log->tipe_log) }}</span>
-                                </div>
-
-                                @if($log->keterangan)
-                                    <span class="text-muted fs-7 mb-2">
-                                        <i class="ki-duotone ki-message-text-2 fs-6 me-1">
-                                            <span class="path1"></span>
-                                            <span class="path2"></span>
-                                            <span class="path3"></span>
-                                        </i>
-                                        {{ Str::limit($log->keterangan, 80) }}
-                                    </span>
+                <div class="hd-menu">
+                    @foreach($menu as [$label, $url, $icon, $badge, $tag, $tagWarn])
+                        <a href="{{ $url }}" class="hd-tile">
+                            @if($badge > 0)<span class="dot">{{ $badge > 99 ? '99+' : $badge }}</span>@endif
+                            <span class="art">
+                                @if(str_starts_with($icon, 'ki:'))
+                                    <i class="ki-outline ki-{{ substr($icon, 3) }}"></i>
+                                @else
+                                    <img src="{{ $ico($icon) }}" alt="" loading="lazy">
                                 @endif
+                            </span>
+                            <span class="t-lbl">{{ $label }}</span>
+                            @if($tag)<span class="tag {{ $tagWarn ? 'warn' : '' }}">{{ $tag }}</span>@endif
+                        </a>
+                    @endforeach
+                </div>
+            </div>
 
-                                @if($log->tipe_log == 'attendance' && $log->waktu_masuk)
-                                    <div class="d-flex gap-4 text-muted fs-8">
-                                        <span>
-                                            <i class="ki-duotone ki-entrance-right fs-6 text-success me-1">
-                                                <span class="path1"></span>
-                                                <span class="path2"></span>
-                                            </i>
-                                            Masuk: {{ \Carbon\Carbon::parse($log->waktu_masuk)->format('H:i') }}
+            {{-- ===== Rekap bulan ini ===== --}}
+            <div class="hd-card mb-5">
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <div>
+                        <h3 class="hd-card-title">Rekap {{ $nowJkt->locale('id')->translatedFormat('F Y') }}</h3>
+                        <div class="hd-card-sub">Kehadiranmu bulan ini</div>
+                    </div>
+                    <a href="{{ route('attendancereport.index') }}" class="btn btn-sm btn-light-primary">Lihat riwayat</a>
+                </div>
+                <div class="hd-stats">
+                    <div class="hd-stat green"><div class="n">{{ $hadir }}</div><div class="l">Hadir</div></div>
+                    <div class="hd-stat amber"><div class="n">{{ $sakit }}</div><div class="l">Sakit</div></div>
+                    <div class="hd-stat blue"><div class="n">{{ $cuti }}</div><div class="l">Cuti</div></div>
+                    <div class="hd-stat red"><div class="n">{{ $totalLate }}</div><div class="l">Terlambat</div></div>
+                    <div class="hd-stat violet"><div class="n">{{ $totalLupaCheckout }}</div><div class="l">Lupa absen pulang</div></div>
+                </div>
+            </div>
+
+            {{-- ===== Aktivitas 7 hari ===== --}}
+            <div class="hd-card">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <div>
+                        <h3 class="hd-card-title">Aktivitas 7 hari terakhir</h3>
+                        <div class="hd-card-sub">Catatan harian kehadiranmu</div>
+                    </div>
+                    <a href="{{ route('manage-dailylog.index', ['karyawan_id' => $karyawanId]) }}" class="btn btn-sm btn-light">Riwayat lengkap</a>
+                </div>
+                @if($dailyLogs->isEmpty())
+                    <div class="text-center py-8 text-muted">
+                        <i class="ki-outline ki-information fs-3x text-gray-300 d-block mb-3"></i>
+                        <div class="fw-semibold text-gray-700">Belum ada aktivitas</div>
+                        <div class="fs-7">Catatan 7 hari terakhir akan muncul di sini.</div>
+                    </div>
+                @else
+                    <ul class="hd-act">
+                        @foreach($dailyLogs as $log)
+                            @php
+                                $tgl = \Carbon\Carbon::parse($log->tanggal);
+                                $st = strtolower((string) $log->status_kehadiran);
+                                [$bg, $fg, $ic] = match (true) {
+                                    $log->tipe_log === 'attendance' && str_contains($st, 'hadir') => ['#dcfce7', '#16a34a', 'verify'],
+                                    $log->tipe_log === 'cuti' => ['#fef3c7', '#d97706', 'calendar'],
+                                    str_contains($st, 'sakit') => ['#fee2e2', '#dc2626', 'pulse'],
+                                    $log->tipe_log === 'wfh' => ['#e0f2fe', '#0284c7', 'home-2'],
+                                    str_contains($st, 'alpha') => ['#e2e8f0', '#334155', 'information'],
+                                    default => ['#eef2f7', '#64748b', 'abstract-8'],
+                                };
+                            @endphp
+                            <li>
+                                <span class="ic" style="background: {{ $bg }};"><i class="ki-outline ki-{{ $ic }} fs-3" style="color: {{ $fg }};"></i></span>
+                                <div class="flex-grow-1 min-w-0">
+                                    <div class="d-flex justify-content-between gap-3">
+                                        <span class="ttl">{{ $log->status_kehadiran }}</span>
+                                        <span class="meta text-nowrap">
+                                            {{ $tgl->isToday() ? 'Hari ini' : ($tgl->isYesterday() ? 'Kemarin' : $tgl->locale('id')->translatedFormat('D, j M')) }}
                                         </span>
-                                        @if($log->waktu_keluar)
-                                            <span>
-                                                <i class="ki-duotone ki-entrance-left fs-6 text-danger me-1">
-                                                    <span class="path1"></span>
-                                                    <span class="path2"></span>
-                                                </i>
-                                                Keluar: {{ \Carbon\Carbon::parse($log->waktu_keluar)->format('H:i') }}
-                                            </span>
+                                    </div>
+                                    @if($log->keterangan)
+                                        <div class="meta text-truncate">{{ \Illuminate\Support\Str::limit($log->keterangan, 90) }}</div>
+                                    @endif
+                                </div>
+                            </li>
+                        @endforeach
+                    </ul>
+                @endif
+            </div>
+        </div>
+
+        <div class="col-xl-4">
+            {{-- ===== Saldo cuti ===== --}}
+            @if($showFiturCuti)
+                <div class="hd-card mb-5">
+                    <div class="d-flex justify-content-between align-items-center mb-4">
+                        <div>
+                            <h3 class="hd-card-title">Saldo cuti</h3>
+                            <div class="hd-card-sub">Periode {{ $periodeTahun ?? $nowJkt->year }}</div>
+                        </div>
+                        <a href="{{ url('/manage-pengajuancuti') }}" class="btn btn-sm btn-primary">Ajukan</a>
+                    </div>
+                    <div class="hd-leave mb-3">
+                        @foreach(($cutiCards ?? []) as $card)
+                            <div class="hd-leave-card">
+                                <div class="n text-{{ $card['theme'] }}">{{ $fmtHari($card['value']) }}</div>
+                                <div class="l">{{ $card['title'] }}</div>
+                                <div class="s"><span class="badge badge-light-{{ $card['theme'] }}">{{ $card['badge'] }}</span></div>
+                                @if(!empty($card['additional']) && $card['additional'] > 0)
+                                    <div class="s">Reguler {{ $fmtHari($card['jatah_berjalan'] ?? 0) }} · <span class="fw-semibold text-success">+{{ $fmtHari($card['additional']) }} additional</span></div>
+                                @endif
+                                @if(!empty($card['is_minus']))
+                                    <div class="s"><span class="badge badge-danger">Minus {{ $fmtHari(abs($card['value'])) }} hari</span></div>
+                                @elseif(!empty($card['is_upcoming']))
+                                    <div class="s">Aktif mulai 1 Jan {{ $nowJkt->year + 1 }}
+                                        @if(!empty($card['bonus_upcoming']) && $card['bonus_upcoming'] > 0)
+                                            <span class="text-success fw-semibold">(+{{ $fmtHari($card['bonus_upcoming']) }} hari additional masuk ke periode sebelumnya)</span>
                                         @endif
                                     </div>
                                 @endif
                             </div>
+                        @endforeach
+                    </div>
+                    <div class="hd-leave-total" style="background: {{ $totalSisaCuti < 0 ? '#fef2f2' : 'var(--hd-blue-soft)' }};">
+                        <div>
+                            <div class="hd-card-sub fw-semibold">Total sisa cuti</div>
+                            <div class="fw-bolder fs-3" style="color: {{ $totalSisaCuti < 0 ? '#dc2626' : 'var(--hd-blue)' }};">{{ $fmtHari($totalSisaCuti) }} hari</div>
                         </div>
-                    @endforeach
-                </div>
-
-                <div class="separator separator-dashed my-5"></div>
-                <div class="text-center">
-                    <a href="{{ route('manage-dailylog.index', ['karyawan_id' => Auth::user()->karyawan_id]) }}"
-                    class="btn btn-sm btn-light-primary">
-                        Lihat Riwayat Lengkap
-                        <i class="ki-duotone ki-arrow-right fs-5 ms-1">
-                            <span class="path1"></span>
-                            <span class="path2"></span>
-                        </i>
-                    </a>
+                        <i class="ki-outline ki-calendar-tick fs-2x" style="color: {{ $totalSisaCuti < 0 ? '#dc2626' : 'var(--hd-blue)' }};"></i>
+                    </div>
+                    @if($totalSisaCuti < 0)
+                        <div class="fs-8 mt-2" style="color: #991b1b;">Kelebihan {{ $fmtHari(abs($totalSisaCuti)) }} hari akan diperhitungkan dalam penggajian oleh HR.</div>
+                    @endif
                 </div>
             @endif
+
+            {{-- ===== Pengajuan menunggu ===== --}}
+            @php $pendingAll = $pendingCuti + $pendingSakit + $pendingIpc + $pendingOutside; @endphp
+            <div class="hd-card">
+                <h3 class="hd-card-title mb-1">Pengajuan menunggu</h3>
+                <div class="hd-card-sub mb-3">{{ $pendingAll > 0 ? $pendingAll . ' pengajuan lagi diproses' : 'Nggak ada pengajuan yang menunggu' }}</div>
+                @foreach([['Cuti', $pendingCuti, url('/manage-pengajuancuti'), 'leave'], ['Sakit', $pendingSakit, url('/manage-pengajuansakit'), 'sick'], ['Pulang cepat', $pendingIpc, url('/manage-izinpulcep'), 'early_checkout'], ['Luar kantor', $pendingOutside, url('/manage-outsidezones'), 'outside_office']] as [$lbl, $n, $href, $img])
+                    @continue($lbl === 'Cuti' && !$showFiturCuti)
+                    <a href="{{ $href }}" class="d-flex align-items-center gap-3 py-2 text-decoration-none">
+                        <span class="hd-ico"><img src="{{ $ico($img) }}" alt=""></span>
+                        <span class="flex-grow-1 fw-semibold" style="color: var(--hd-text);">{{ $lbl }}</span>
+                        <span class="badge {{ $n > 0 ? 'badge-light-warning' : 'badge-light' }} fs-8">{{ $n > 0 ? $n . ' menunggu' : '—' }}</span>
+                    </a>
+                @endforeach
+            </div>
         </div>
     </div>
 </div>
-
 @endsection
 
 @push('scripts')
+<style>
+    .swal-wide { width: 600px !important; max-width: 90% !important; }
+</style>
 <script>
-function updateClock() {
-    const now = new Date();
-    let timeString = now.toLocaleTimeString('id-ID', {
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-        timeZone: 'Asia/Jakarta'
-    });
-
-    timeString = timeString.replaceAll('.', ':');
-
-    const timeElements = document.querySelectorAll('[data-time]');
-    timeElements.forEach(element => {
-        element.style.transition = 'opacity 0.3s ease';
-        element.style.opacity = '0.5';
-
-        setTimeout(() => {
-            element.textContent = timeString + ' WIB';
-            element.style.opacity = '1';
-        }, 150);
-    });
-}
-
-updateClock();
-setInterval(updateClock, 1000);
-
-// Toggle Activity Card
-document.getElementById('toggleActivityBtn').addEventListener('click', function() {
-    const card = document.getElementById('activityCard');
-    const btn = this;
-    const icon = btn.querySelector('i');
-
-    if (card.style.display === 'none') {
-        card.style.display = 'block';
-        btn.innerHTML = '<i class="ki-duotone ki-eye-slash fs-5 me-2"><span class="path1"></span><span class="path2"></span><span class="path3"></span><span class="path4"></span></i>Sembunyikan Aktivitas';
-
-        // Smooth scroll ke card
-        setTimeout(() => {
-            card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        }, 100);
-    } else {
-        card.style.display = 'none';
-        btn.innerHTML = '<i class="ki-duotone ki-eye fs-5 me-2"><span class="path1"></span><span class="path2"></span><span class="path3"></span></i>Lihat Aktivitas 7 Hari Terakhir';
+(function () {
+    function tick() {
+        const t = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'Asia/Jakarta' }).replaceAll('.', ':');
+        document.querySelectorAll('[data-time]').forEach(el => { el.textContent = t; });
     }
-});
+    tick();
+    setInterval(tick, 1000);
+})();
 
-// ✅ Birthday Popup - Hanya muncul 1x per hari
+// Popup ulang tahun, sekali per hari
 @if($isBirthday && $birthdayMessage)
-    // Cek localStorage apakah sudah ditampilkan hari ini
-    const today = '{{ date("Y-m-d") }}';
-    const birthdayShownKey = 'birthday_popup_shown_' + today;
-
-    if (!localStorage.getItem(birthdayShownKey)) {
-        // Delay 1 detik supaya halaman load dulu
-        setTimeout(function() {
-            Swal.fire({
-                title: '🎉 Selamat Ulang Tahun! 🎉',
-                html: `
-                    <div class="text-center">
-                        <div class="mb-4">
-                            <i class="ki-duotone ki-cup fs-5x text-warning mb-3">
-                                <span class="path1"></span>
-                                <span class="path2"></span>
-                                <span class="path3"></span>
-                            </i>
-                        </div>
-                        <h2 class="fs-2 fw-bold text-gray-900 mb-3">{{ $birthdayMessage['name'] }}</h2>
-                        <p class="fs-4 text-gray-700 mb-2">Selamat ulang tahun yang ke-{{ $birthdayMessage['age'] }}! 🎂</p>
-                        <p class="fs-6 text-muted">Semoga panjang umur, sehat selalu, dan sukses dalam segala hal! 🎈</p>
-                        <div class="separator separator-dashed my-5"></div>
-                        <p class="fs-7 text-gray-600 fst-italic">"Hari ini adalah hari istimewa, karena kamu lahir ke dunia!"</p>
-                    </div>
-                `,
-                icon: 'success',
-                iconColor: '#FFC700',
-                confirmButtonText: 'Tutup',
-                buttonsStyling: false,
-                customClass: {
-                    confirmButton: "btn btn-primary",
-                    popup: 'swal-wide' // Custom class untuk popup lebih lebar
-                },
-                showClass: {
-                    popup: 'animate__animated animate__bounceIn'
-                },
-                hideClass: {
-                    popup: 'animate__animated animate__fadeOut'
-                }
-            });
-
-            // Set flag bahwa popup sudah ditampilkan hari ini
-            localStorage.setItem(birthdayShownKey, 'true');
-        }, 1000);
-    }
+(function () {
+    const key = 'birthday_popup_shown_{{ date("Y-m-d") }}';
+    if (localStorage.getItem(key)) return;
+    setTimeout(function () {
+        Swal.fire({
+            title: '🎉 Selamat ulang tahun! 🎉',
+            html: `<div class="text-center">
+                <h2 class="fs-2 fw-bold text-gray-900 mb-3">{{ $birthdayMessage['name'] }}</h2>
+                <p class="fs-4 text-gray-700 mb-2">Selamat ulang tahun yang ke-{{ $birthdayMessage['age'] }}! 🎂</p>
+                <p class="fs-6 text-muted">Semoga panjang umur, sehat selalu, dan sukses dalam segala hal! 🎈</p>
+            </div>`,
+            icon: 'success',
+            iconColor: '#FFC700',
+            confirmButtonText: 'Tutup',
+            buttonsStyling: false,
+            customClass: { confirmButton: 'btn btn-primary', popup: 'swal-wide' }
+        });
+        localStorage.setItem(key, 'true');
+    }, 1000);
+})();
 @endif
 </script>
 @endpush

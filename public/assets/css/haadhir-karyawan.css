@@ -1,0 +1,181 @@
+/*
+ * Tampilan web khusus karyawan (role user), selaras dengan app Haadhir:
+ * Poppins, navy + biru, kartu membulat, ikon menu yang sama dengan app.
+ * Hanya aktif bila <body> punya class `hd-karyawan`.
+ */
+@font-face { font-family: 'Poppins'; font-weight: 400; font-display: swap; src: url('../fonts/poppins/Poppins-Regular.ttf') format('truetype'); }
+@font-face { font-family: 'Poppins'; font-weight: 500; font-display: swap; src: url('../fonts/poppins/Poppins-Medium.ttf') format('truetype'); }
+@font-face { font-family: 'Poppins'; font-weight: 600; font-display: swap; src: url('../fonts/poppins/Poppins-SemiBold.ttf') format('truetype'); }
+@font-face { font-family: 'Poppins'; font-weight: 700; font-display: swap; src: url('../fonts/poppins/Poppins-Bold.ttf') format('truetype'); }
+@font-face { font-family: 'Poppins'; font-weight: 800; font-display: swap; src: url('../fonts/poppins/Poppins-ExtraBold.ttf') format('truetype'); }
+
+body.hd-karyawan {
+    --hd-night: #0f1e46;
+    --hd-blue: #2563eb;
+    --hd-blue-soft: #eaf1ff;
+    --hd-bg: #f4f7fc;
+    --hd-card: #ffffff;
+    --hd-border: #e6ebf3;
+    --hd-text: #0f172a;
+    --hd-muted: #64748b;
+    --hd-radius: 20px;
+    --bs-font-sans-serif: 'Poppins', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --bs-body-font-family: var(--bs-font-sans-serif);
+    font-family: var(--bs-font-sans-serif);
+    background: var(--hd-bg);
+}
+body.hd-karyawan .btn,
+body.hd-karyawan .form-control,
+body.hd-karyawan .form-select,
+body.hd-karyawan .menu,
+body.hd-karyawan h1, body.hd-karyawan h2, body.hd-karyawan h3,
+body.hd-karyawan h4, body.hd-karyawan h5, body.hd-karyawan h6 {
+    font-family: var(--bs-font-sans-serif);
+}
+[data-bs-theme="dark"] body.hd-karyawan,
+body.hd-karyawan[data-bs-theme="dark"] {
+    --hd-bg: #0b1120;
+    --hd-card: #111a2e;
+    --hd-border: #1e2a44;
+    --hd-text: #e5e7eb;
+    --hd-muted: #94a3b8;
+    --hd-blue-soft: rgba(37, 99, 235, .14);
+}
+body.hd-karyawan .card { border-radius: var(--hd-radius); border-color: var(--hd-border); }
+
+/* ================= SIDEBAR KARYAWAN ================= */
+body.hd-karyawan .app-sidebar { background: var(--hd-card); border-right: 1px solid var(--hd-border); }
+.hd-side-brand { display: flex; align-items: center; gap: 10px; padding: 18px 20px 6px; }
+.hd-side-brand img { width: 34px; height: 34px; border-radius: 10px; }
+.hd-side-brand span { font-weight: 800; font-size: 18px; color: var(--hd-text); letter-spacing: -.2px; }
+.hd-side .hd-side-head {
+    padding: 18px 14px 6px; font-size: 11px; font-weight: 700; letter-spacing: .6px;
+    text-transform: uppercase; color: var(--hd-muted);
+}
+.hd-side .menu-item { padding: 0 6px; }
+.hd-side .menu-item .menu-link {
+    border-radius: 14px; padding: 8px 10px; gap: 10px; color: var(--hd-text); font-weight: 500; font-size: 14px;
+    transition: background .15s, color .15s;
+}
+.hd-side .menu-item .menu-link:hover { background: var(--hd-blue-soft); }
+.hd-side .menu-item .menu-link.active {
+    background: var(--hd-blue-soft); color: var(--hd-blue); font-weight: 700;
+}
+.hd-side .menu-item .menu-link .menu-title { color: inherit; }
+.hd-ico {
+    width: 34px; height: 34px; border-radius: 11px; flex-shrink: 0;
+    display: inline-flex; align-items: center; justify-content: center; background: var(--hd-blue-soft);
+}
+.hd-ico img { width: 26px; height: 26px; object-fit: contain; }
+.hd-ico i { font-size: 18px; color: var(--hd-blue); }
+.hd-side .menu-badge .badge { border-radius: 999px; font-weight: 700; }
+.hd-side .hd-chip { font-size: 10px; font-weight: 700; border-radius: 999px; padding: 3px 8px; }
+
+/* ================= DASHBOARD KARYAWAN ================= */
+.hd-dash { max-width: 1280px; margin: 0 auto; }
+.hd-hero {
+    position: relative; overflow: hidden; border-radius: 26px; padding: 26px 28px;
+    background: var(--hd-night); color: #fff;
+}
+.hd-hero::after {
+    content: ''; position: absolute; right: -80px; top: -80px; width: 280px; height: 280px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(59, 130, 246, .55), rgba(59, 130, 246, 0) 70%);
+    pointer-events: none;
+}
+.hd-hero.is-open { background: linear-gradient(135deg, #0f1e46 0%, #1e3a8a 100%); }
+.hd-hero .hd-hi { font-size: 14px; color: #bfdbfe; font-weight: 500; }
+.hd-hero .hd-name { font-size: 24px; font-weight: 800; line-height: 1.25; margin: 2px 0 10px; }
+.hd-hero .hd-avatar {
+    width: 56px; height: 56px; border-radius: 18px; background: rgba(255, 255, 255, .14);
+    display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 20px; flex-shrink: 0;
+}
+.hd-chiprow { display: flex; flex-wrap: wrap; gap: 8px; }
+.hd-pill {
+    display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px;
+    background: rgba(255, 255, 255, .12); font-size: 12.5px; font-weight: 600; color: #fff;
+}
+.hd-pill.ok { background: rgba(34, 197, 94, .2); color: #bbf7d0; }
+.hd-pill.warn { background: rgba(239, 68, 68, .22); color: #fecaca; }
+.hd-hero .hd-clock { font-size: 30px; font-weight: 800; letter-spacing: .5px; font-variant-numeric: tabular-nums; }
+.hd-hero .hd-date { font-size: 13px; color: #bfdbfe; }
+.hd-today {
+    background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .12); border-radius: 18px; padding: 14px 16px;
+}
+.hd-today .lbl { font-size: 12px; color: #bfdbfe; }
+.hd-today .val { font-size: 18px; font-weight: 700; }
+.hd-cta {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 22px; border-radius: 14px;
+    background: #fff; color: var(--hd-night) !important; font-weight: 700; font-size: 14.5px; text-decoration: none;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, .18); transition: transform .15s;
+}
+.hd-cta:hover { transform: translateY(-1px); }
+
+.hd-card {
+    background: var(--hd-card); border: 1px solid var(--hd-border); border-radius: var(--hd-radius);
+    padding: 20px; box-shadow: 0 6px 22px rgba(15, 30, 70, .05);
+}
+.hd-card-title { font-size: 15.5px; font-weight: 700; color: var(--hd-text); margin: 0; }
+.hd-card-sub { font-size: 12.5px; color: var(--hd-muted); }
+
+.hd-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.hd-stat { border-radius: 16px; padding: 14px; background: var(--hd-bg); }
+.hd-stat .n { font-size: 26px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.hd-stat .l { font-size: 12.5px; color: var(--hd-muted); font-weight: 500; margin-top: 2px; }
+.hd-stat.green .n { color: #16a34a; } .hd-stat.amber .n { color: #d97706; }
+.hd-stat.blue .n { color: var(--hd-blue); } .hd-stat.red .n { color: #dc2626; } .hd-stat.violet .n { color: #7c3aed; }
+
+.hd-menu { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
+.hd-tile {
+    position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center;
+    padding: 14px 8px 12px; border-radius: 18px; text-decoration: none; color: var(--hd-text);
+    transition: background .15s, transform .15s;
+}
+.hd-tile:hover { background: var(--hd-blue-soft); transform: translateY(-2px); color: var(--hd-text); }
+.hd-tile .art {
+    width: 58px; height: 58px; border-radius: 18px; background: var(--hd-bg);
+    display: flex; align-items: center; justify-content: center;
+}
+.hd-tile .art img { width: 44px; height: 44px; object-fit: contain; }
+.hd-tile .art i { font-size: 26px; color: var(--hd-blue); }
+.hd-tile .t-lbl { font-size: 12.5px; font-weight: 600; line-height: 1.3; }
+.hd-tile .dot {
+    position: absolute; top: 8px; right: 18px; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px;
+    background: #ef4444; color: #fff; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center;
+}
+.hd-tile .tag { font-size: 10.5px; font-weight: 700; border-radius: 999px; padding: 2px 8px; background: #dcfce7; color: #15803d; }
+.hd-tile .tag.warn { background: #fef3c7; color: #b45309; }
+
+.hd-leave { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.hd-leave-card { border-radius: 16px; padding: 14px; background: var(--hd-bg); }
+.hd-leave-card .n { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.hd-leave-card .l { font-size: 12.5px; font-weight: 600; color: var(--hd-text); }
+.hd-leave-card .s { font-size: 11.5px; color: var(--hd-muted); margin-top: 4px; }
+.hd-leave-total { border-radius: 16px; padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; }
+
+.hd-act { list-style: none; margin: 0; padding: 0; }
+.hd-act li { display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px dashed var(--hd-border); }
+.hd-act li:last-child { border-bottom: 0; }
+.hd-act .ic {
+    width: 36px; height: 36px; border-radius: 12px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.hd-act .ttl { font-size: 13.5px; font-weight: 600; color: var(--hd-text); }
+.hd-act .meta { font-size: 12px; color: var(--hd-muted); }
+
+@media (max-width: 991.98px) {
+    .hd-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 575.98px) {
+    .hd-hero { padding: 20px; border-radius: 22px; }
+    .hd-hero .hd-name { font-size: 20px; }
+    .hd-hero .hd-clock { font-size: 24px; }
+    .hd-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .hd-menu { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+    .hd-tile { padding: 10px 2px; }
+    .hd-tile .art { width: 50px; height: 50px; border-radius: 16px; }
+    .hd-tile .art img { width: 38px; height: 38px; }
+    .hd-tile .t-lbl { font-size: 11px; }
+}
+
+/* Label periode panjang di kartu saldo cuti boleh turun baris */
+.hd-leave-card .badge { white-space: normal; text-align: left; line-height: 1.35; }
+.hd-leave-card .n.text-light, .hd-leave-card .n.text-secondary { color: var(--hd-muted) !important; }

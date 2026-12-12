@@ -39,6 +39,10 @@
 
     {{-- Tambahkan setelah link CSS yang sudah ada --}}
     <link href="{{ asset('assets/css/mobile-nav.css') }}" rel="stylesheet" type="text/css" />
+    @if(Auth::check() && Auth::user()->role === 'user')
+        {{-- Tampilan karyawan (Poppins, sidebar & dashboard bergaya app) --}}
+        <link href="{{ asset('assets/css/haadhir-karyawan.css') }}?v=2" rel="stylesheet" type="text/css" />
+    @endif
     @hasSection('butuh-peta')
     <link rel="stylesheet" href="{{ asset('leaflet/leaflet.css') }}" />
     @endif
