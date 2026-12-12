@@ -286,6 +286,16 @@
 
             {{-- ===== Aktivitas 7 hari ===== --}}
             <div class="hd-card hd-a-act">
+                {{-- HP: kartu biru seperti app; daftar dibuka di modal bawah --}}
+                <button type="button" class="hd-promo d-md-none" id="hdActOpen">
+                    <span class="flex-grow-1 text-start">
+                        <span class="t">Seberapa produktif minggu ini?</span>
+                        <span class="m">Intip catatan kehadiranmu selama 7 hari terakhir.</span>
+                        <span class="lk">Lihat aktivitas <i class="ki-outline ki-arrow-right"></i></span>
+                    </span>
+                    <img src="{{ asset('assets/media/illustrations/weekly_activity.webp') }}" alt="" loading="lazy">
+                </button>
+                <div class="hd-act-desk d-none d-md-block">
                 <div class="d-flex justify-content-between align-items-center mb-2">
                     <div>
                         <h3 class="hd-card-title">Aktivitas 7 hari terakhir</h3>
@@ -293,6 +303,7 @@
                     </div>
                     <a href="{{ route('manage-dailylog.index', ['karyawan_id' => $karyawanId]) }}" class="btn btn-sm btn-light">Riwayat lengkap</a>
                 </div>
+                <div id="hdActList">
                 @if($dailyLogs->isEmpty())
                     <div class="text-center py-8 text-muted">
                         <i class="ki-outline ki-information fs-3x text-gray-300 d-block mb-3"></i>
@@ -331,8 +342,22 @@
                         @endforeach
                     </ul>
                 @endif
+                </div>
+                </div>
             </div>
-                    {{-- ===== Pengajuan menunggu ===== --}}
+
+            {{-- ===== Ajakan pasang ke layar utama (HP, belum terpasang) ===== --}}
+            <div class="hd-install" id="hdInstall" hidden>
+                <img src="{{ asset('assets/media/Haadhir.png') }}" alt="">
+                <span class="flex-grow-1 min-w-0">
+                    <span class="t">Pasang Haadhir di HP</span>
+                    <span class="m" id="hdInstallMsg">Buka dari layar utama, tampil penuh tanpa bar browser kayak aplikasi.</span>
+                </span>
+                <button type="button" class="go" id="hdInstallGo">Pasang</button>
+                <button type="button" class="x" id="hdInstallX" aria-label="Tutup"><i class="ki-outline ki-cross"></i></button>
+            </div>
+
+            {{-- ===== Pengajuan menunggu ===== --}}
             @php $pendingAll = $pendingCuti + $pendingSakit + $pendingIpc + $pendingOutside; @endphp
             <div class="hd-card hd-a-pend">
                 <h3 class="hd-card-title mb-1">Pengajuan menunggu</h3>
@@ -346,6 +371,15 @@
                     </a>
                 @endforeach
             </div>
+    </div>
+</div>
+<div class="hd-bs" id="hdActRoot">
+    <div class="hd-bs-backdrop"></div>
+    <div class="hd-bs-sheet" role="dialog" aria-modal="true" aria-labelledby="hdActTitle">
+        <div class="hd-bs-grab"></div>
+        <div class="hd-minus-title mt-0 mb-2" id="hdActTitle">Aktivitas 7 hari terakhir</div>
+        <div id="hdActSheetBody"></div>
+        <a href="{{ route('manage-dailylog.index', ['karyawan_id' => $karyawanId]) }}" class="hd-bs-btn d-block text-center text-decoration-none">Lihat riwayat lengkap</a>
     </div>
 </div>
 @endsection
@@ -362,6 +396,46 @@
     }
     tick();
     setInterval(tick, 1000);
+})();
+
+// Aktivitas 7 hari (HP): buka di modal bawah
+(function () {
+    const root = document.getElementById('hdActRoot');
+    const btn = document.getElementById('hdActOpen');
+    if (!root || !btn) return;
+    btn.addEventListener('click', () => {
+        document.getElementById('hdActSheetBody').innerHTML = document.getElementById('hdActList')?.innerHTML || '';
+        root.classList.add('show');
+    });
+    root.querySelector('.hd-bs-backdrop').addEventListener('click', () => root.classList.remove('show'));
+})();
+
+// Ajakan pasang ke layar utama: hanya di HP, belum terpasang, belum ditutup
+(function () {
+    const box = document.getElementById('hdInstall');
+    if (!box) return;
+    const standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    const isPhone = window.matchMedia('(max-width: 767.98px)').matches;
+    if (standalone || !isPhone || localStorage.getItem('hd_install_dismissed')) return;
+    const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent);
+    let deferred = null;
+    window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferred = e; box.hidden = false; });
+    if (isIOS) {
+        box.hidden = false;
+        document.getElementById('hdInstallMsg').textContent = 'Ketuk tombol Bagikan di Safari, lalu "Tambahkan ke Layar Utama".';
+        document.getElementById('hdInstallGo').hidden = true;
+    }
+    document.getElementById('hdInstallGo').addEventListener('click', async () => {
+        if (!deferred) return;
+        deferred.prompt();
+        await deferred.userChoice;
+        deferred = null;
+        box.hidden = true;
+    });
+    document.getElementById('hdInstallX').addEventListener('click', () => {
+        box.hidden = true;
+        localStorage.setItem('hd_install_dismissed', '1');
+    });
 })();
 
 // Popup ulang tahun, sekali per hari

@@ -4,8 +4,8 @@
     "description": "Aplikasi Absensi Karyawan",
     "start_url": "/",
     "display": "standalone",
-    "background_color": "#ffffff",
-    "theme_color": "#009ef7",
+    "background_color": "#0f1e46",
+    "theme_color": "#0f1e46",
     "orientation": "portrait",
     "icons": [
         {
@@ -22,7 +22,10 @@
         }
     ],
     "scope": "/",
-    "categories": ["productivity", "business"],
+    "categories": [
+        "productivity",
+        "business"
+    ],
     "shortcuts": [
         {
             "name": "Login",

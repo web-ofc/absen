@@ -11,7 +11,8 @@
     <meta property="og:locale" content="id_ID" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="Haadhir.id — Aplikasi Absensi dengan Face Recognition" />
-    <meta name="theme-color" content="#009ef7">
+    {{-- Status bar HP: navy untuk karyawan (menyatu dengan header navy), biru lama untuk admin --}}
+    <meta name="theme-color" content="{{ (Auth::check() && Auth::user()->role === 'user') ? '#0f1e46' : '#009ef7' }}">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="Haadhir">
@@ -41,7 +42,7 @@
     <link href="{{ asset('assets/css/mobile-nav.css') }}" rel="stylesheet" type="text/css" />
     @if(Auth::check() && Auth::user()->role === 'user')
         {{-- Tampilan karyawan (Poppins, sidebar & dashboard bergaya app) --}}
-        <link href="{{ asset('assets/css/haadhir-karyawan.css') }}?v=15" rel="stylesheet" type="text/css" />
+        <link href="{{ asset('assets/css/haadhir-karyawan.css') }}?v=16" rel="stylesheet" type="text/css" />
     @endif
     @hasSection('butuh-peta')
     <link rel="stylesheet" href="{{ asset('leaflet/leaflet.css') }}" />

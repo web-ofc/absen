@@ -14,6 +14,12 @@
 @if(Auth::check() && Auth::user()->role === 'user')
 {{-- Pesan sukses karyawan tampil sebagai modal bawah bergaya app (menggantikan popup/toast sukses) --}}
 <script src="{{ asset('assets/js/haadhir-sheet.js') }}?v=1"></script>
+<script>
+    // PWA: bisa dipasang ke layar utama HP (buka full layar). SW tidak menyimpan data pribadi.
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => navigator.serviceWorker.register('/haadhir-sw.js', { scope: '/' }).catch(() => {}));
+    }
+</script>
 @endif
 <script src="{{ asset('assets/plugins/custom/datatables/datatables.bundle.js') }}"></script>
 @hasSection('butuh-kalender')
