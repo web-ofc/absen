@@ -758,8 +758,8 @@ class AttendanceController extends Controller
 
             $canAttend = false;
             foreach ($geozones as $zone) {
-                $distance = $this->distance((float) $userLat, (float) $userLon, $zone->latitude, $zone->longitude);
-                if ($distance <= $zone->radius) {
+                // Akurasi lokasi ikut dihitung (laptop tanpa GPS), toleransi maks 100 m.
+                if (\App\Support\Geofence::inside((float) $userLat, (float) $userLon, $zone, $request->input('accuracy'))) {
                     $canAttend = true;
                     break;
                 }

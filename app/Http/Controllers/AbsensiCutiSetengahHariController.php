@@ -293,10 +293,11 @@ class AbsensiCutiSetengahHariController extends Controller
                         'geozone_name' => $zone->name,
                         'distance' => round($distance, 2),
                         'radius' => $zone->radius,
-                        'is_inside' => $distance <= $zone->radius
+                        'accuracy' => $request->input('accuracy'),
+                        'is_inside' => \App\Support\Geofence::inside((float) $userLat, (float) $userLon, $zone, $request->input('accuracy'))
                     ]);
                     
-                    if ($distance <= $zone->radius) {
+                    if (\App\Support\Geofence::inside((float) $userLat, (float) $userLon, $zone, $request->input('accuracy'))) {
                         $canAttend = true;
                         break;
                     }

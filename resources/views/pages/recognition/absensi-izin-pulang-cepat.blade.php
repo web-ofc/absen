@@ -202,10 +202,12 @@ document.addEventListener("DOMContentLoaded", function () {
         return R * c;
     }
 
-    function checkGeozone(userLat, userLon, geozones) {
+    // Akurasi lokasi ikut dihitung (laptop tanpa GPS), toleransi maks 100 m (sama dengan server).
+    function checkGeozone(userLat, userLon, geozones, accuracy) {
+        const tol = Math.min(Math.max(Number(accuracy) || 0, 0), 100);
         for (const zone of geozones) {
             const distance = haversineDistance(userLat, userLon, zone.latitude, zone.longitude);
-            if (distance <= zone.radius) {
+            if (distance - tol <= zone.radius) {
                 return true;
             }
         }
@@ -319,7 +321,8 @@ document.addEventListener("DOMContentLoaded", function () {
                     pos => {
                         userLocation = { 
                             lat: pos.coords.latitude, 
-                            lon: pos.coords.longitude 
+                            lon: pos.coords.longitude,
+                            accuracy: pos.coords.accuracy
                         };
 
                         geozonesData = {
@@ -334,7 +337,7 @@ document.addEventListener("DOMContentLoaded", function () {
                             isInGeozone = true;
                             updateLocationStatus('success', '<i class="ki-outline ki-check-circle me-2"></i>Can attend from anywhere');
                         } else {
-                            isInGeozone = checkGeozone(userLocation.lat, userLocation.lon, geozones);
+                            isInGeozone = checkGeozone(userLocation.lat, userLocation.lon, geozones, userLocation.accuracy);
                             if (isInGeozone) {
                                 updateLocationStatus('success', '<i class="ki-outline ki-check-circle me-2"></i>In authorized zone');
                             } else {
@@ -517,13 +520,16 @@ document.addEventListener("DOMContentLoaded", function () {
     function startVideo() {
         if (videoStarted) return;
         
-        navigator.mediaDevices.getUserMedia({ 
-            video: { 
-                width: { ideal: 640 },
-                height: { ideal: 480 },
+        // iPhone/iPad: resolusi rendah membuat Safari memotong sensor (kamera nge-zoom).
+        const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent)
+            || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        navigator.mediaDevices.getUserMedia({
+            video: {
+                width: { ideal: isIOS ? 1280 : 640 },
+                height: { ideal: isIOS ? 720 : 480 },
                 facingMode: 'user',
-                frameRate: { ideal: 20, max: 30 }
-            } 
+                frameRate: { ideal: isIOS ? 15 : 20, max: 30 }
+            }
         })
         .then(stream => {
             video.srcObject = stream;
@@ -794,6 +800,7 @@ document.addEventListener("DOMContentLoaded", function () {
                     photo: photo,
                     latitude: userLocation?.lat,
                     longitude: userLocation?.lon,
+                    accuracy: userLocation?.accuracy,
                     authenticated_user_id: authenticatedUser.id,
                     is_locked_mode: isUserLocked
                 })

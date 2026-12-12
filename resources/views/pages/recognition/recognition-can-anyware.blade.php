@@ -717,7 +717,11 @@ document.addEventListener("DOMContentLoaded", function () {
     const LOCK_DURATION = 55;          // detik, di bawah TTL token server (60)
     const MATCH_THRESHOLD = 0.45;      // jarak euclidean maksimal untuk dianggap cocok
     const REQUIRED_CONSECUTIVE = 4;    // frame berturut-turut (≈1 detik di 4 FPS)
-    const DETECTION_FPS = 4;
+    // iPhone/iPad: Safari menjalankan deteksi wajah di thread utama dan lebih berat,
+    // jadi frekuensinya diturunkan supaya halaman tetap bisa disentuh.
+    const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent)
+        || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const DETECTION_FPS = IS_IOS ? 2 : 4;
     const TOKEN_URL = "{{ route('attendance.token') }}";
     const SUBMIT_URL = "/store-anywhere";
     const REPORT_URL = "{{ route('attendancereport.index') }}";
@@ -732,7 +736,7 @@ document.addEventListener("DOMContentLoaded", function () {
     const FACE_CENTER_TOLERANCE = 0.15;
 
     // 🛡️ Penjaga wajah selama lock
-    const GUARD_INTERVAL_MS = 500;        // cek posisi wajah tiap 0,5 detik
+    const GUARD_INTERVAL_MS = IS_IOS ? 900 : 500;        // cek posisi wajah tiap 0,5 detik
     const GUARD_CENTER_TOLERANCE = 0.30;  // lebih longgar dari saat scan, supaya tidak gampang berkedip
     const FACE_LOST_GRACE_SEC = 15;       // wajah keluar lebih dari ini → verifikasi dibatalkan
     const GUARD_MATCH_THRESHOLD = 0.55;   // jarak di atas ini = bukan pemilik akun (lebih longgar dari 0.45 saat scan)
@@ -866,8 +870,22 @@ document.addEventListener("DOMContentLoaded", function () {
         return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     }
 
-    function checkGeozone(lat, lon, geozones) {
-        return geozones.some(z => haversineDistance(lat, lon, z.latitude, z.longitude) <= z.radius);
+    // Akurasi lokasi ikut dihitung: laptop tanpa GPS menebak lokasi dari WiFi dan bisa
+    // meleset walau sudah di dalam kantor. Toleransi maks 100 m (sama dengan server).
+    const GEO_TOLERANCE_MAX = 100;
+    function checkGeozone(lat, lon, geozones, accuracy) {
+        const tol = Math.min(Math.max(Number(accuracy) || 0, 0), GEO_TOLERANCE_MAX);
+        return geozones.some(z => haversineDistance(lat, lon, z.latitude, z.longitude) - tol <= z.radius);
+    }
+
+    // Jarak ke tepi area terdekat (meter), untuk keterangan saat di luar area.
+    function nearestZoneGap(lat, lon, geozones) {
+        let best = null;
+        for (const z of geozones) {
+            const gap = haversineDistance(lat, lon, z.latitude, z.longitude) - z.radius;
+            if (best === null || gap < best.gap) best = { gap, name: z.name };
+        }
+        return best;
     }
 
     function getFreshPosition() {
@@ -894,11 +912,14 @@ document.addEventListener("DOMContentLoaded", function () {
             isInGeozone = true;
             updateLocationStatus('success', `<i class="ki-outline ki-geolocation"></i><span>Lokasi terdeteksi ${acc}</span>`);
         } else {
-            isInGeozone = checkGeozone(userLocation.lat, userLocation.lon, geozonesData?.geozones || []);
+            const zones = geozonesData?.geozones || [];
+            isInGeozone = checkGeozone(userLocation.lat, userLocation.lon, zones, userLocation.accuracy);
             if (isInGeozone) {
                 updateLocationStatus('success', `<i class="ki-outline ki-geolocation"></i><span>Di dalam area absen ${acc}</span>`);
             } else {
-                updateLocationStatus('warning', `<i class="ki-outline ki-cross-circle"></i><span>Di luar area absen ${acc}</span>`);
+                const near = nearestZoneGap(userLocation.lat, userLocation.lon, zones);
+                const gap = near ? ` · ${Math.round(near.gap)} m dari ${near.name}` : '';
+                updateLocationStatus('warning', `<i class="ki-outline ki-cross-circle"></i><span>Di luar area absen${gap} ${acc}</span>`);
             }
         }
 
@@ -1346,6 +1367,12 @@ document.addEventListener("DOMContentLoaded", function () {
         bootMessage = { title: 'Menyiapkan pengenal wajah...', hint: 'Hanya sebentar' };
         updateButtonState();
 
+        // iPhone/iPad: matikan "packing" WebGL TensorFlow (versi lama face-api) yang dikenal
+        // bikin Safari iOS macet/hasil kacau. Sedikit lebih lambat, tapi stabil.
+        if (IS_IOS) {
+            try { faceapi.tf.ENV.set('WEBGL_PACK', false); } catch (e) { console.warn('WEBGL_PACK', e); }
+        }
+
         try {
             const modelPath = "/models";
             await Promise.all([
@@ -1369,7 +1396,14 @@ document.addEventListener("DOMContentLoaded", function () {
         updateButtonState();
 
         navigator.mediaDevices.getUserMedia({
-            video: {
+            // iPhone/iPad: resolusi rendah membuat Safari memotong sensor (kamera
+            // terlihat nge-zoom). Minta 1280x720 supaya bidang pandang penuh.
+            video: IS_IOS ? {
+                width: { ideal: 1280 },
+                height: { ideal: 720 },
+                facingMode: 'user',
+                frameRate: { ideal: 15, max: 30 }
+            } : {
                 width: { ideal: 640 },
                 height: { ideal: 480 },
                 facingMode: 'user',
@@ -1680,7 +1714,7 @@ document.addEventListener("DOMContentLoaded", function () {
                     type: type,
                     latitude: userLocation?.lat,
                     longitude: userLocation?.lon,
-                    accuracy: freshPos?.coords.accuracy,
+                    accuracy: freshPos?.coords.accuracy ?? userLocation?.accuracy,
                     attendance_token: token
                 })
             });
