@@ -347,3 +347,7 @@ body.hd-karyawan .app-sidebar { background: var(--hd-card); border-right: 1px so
     /* HP: chip rekap tetap satu baris geser */
     .hd-a-summary .hd-stats { flex-wrap: nowrap; overflow-x: auto; margin: 0 -18px; padding: 0 18px 2px; }
 }
+@media (max-width: 767.98px) {
+    /* Chip rekap tetap di dalam padding kartu (tidak menempel tepi) */
+    .hd-a-summary .hd-stats { margin: 0; padding: 0 0 2px; scroll-padding-left: 0; }
+}
