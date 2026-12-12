@@ -28,7 +28,7 @@
 <div class="hd-dash hd-history">
 
     {{-- Header: judul + pilih bulan --}}
-    <div class="hd-hero hd-hero-sm mb-5">
+    <div class="hd-hero hd-hero-sm">
         <div class="d-flex align-items-center justify-content-between gap-3 position-relative" style="z-index: 1;">
             <div>
                 <div class="hd-hi">Riwayat kehadiran</div>
@@ -128,7 +128,9 @@
     const row = (k, v) => `<div class="hd-kv"><span>${k}</span><span>${v}</span></div>`;
 
     function open(it) {
-        document.getElementById('hdRecTitle').textContent = it.type === 'attendance' ? (it.label || 'Kehadiran') : (it.label || '');
+        document.getElementById('hdRecTitle').textContent = it.status === 'terlambat'
+            ? 'Telat ' + dur(it.minutes_late || 0)
+            : (it.type === 'attendance' ? (it.label || 'Kehadiran') : (it.label || ''));
         document.getElementById('hdRecSub').textContent = fmtDate(it.date) + (it.end_date && it.end_date !== it.date ? ' – ' + fmtDate(it.end_date) : '');
         let html = '';
         if (it.type === 'attendance') {

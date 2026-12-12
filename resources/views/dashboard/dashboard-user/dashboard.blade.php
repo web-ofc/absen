@@ -124,7 +124,7 @@
 <div class="hd-dash" id="kt_app_content_container" data-rt-live="user-content">
 
     {{-- ===== Header: sapaan, jam, status hari ini ===== --}}
-    <div class="hd-hero mb-5 {{ $openSession ? 'is-open' : '' }}">
+    <div class="hd-hero {{ $openSession ? 'is-open' : '' }}">
         <div class="row g-4 align-items-center position-relative" style="z-index: 1;">
             <div class="col-lg-7">
                 <div class="d-flex align-items-center gap-4">

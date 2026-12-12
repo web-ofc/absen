@@ -479,3 +479,26 @@ body.hd-karyawan .app-sidebar { background: var(--hd-card); border-right: 1px so
 .hd-minus-rows .r.total span { color: var(--hd-text); font-weight: 700; }
 .hd-minus-rows .r.total b { color: #dc2626; font-weight: 800; }
 .hd-minus-note { font-size: 12.5px; color: var(--hd-muted); line-height: 1.5; margin-top: 12px; padding: 10px 12px; background: var(--hd-bg); border-radius: 12px; }
+
+/* ===== v14: header navy full lebar tanpa sudut (semua ukuran), kartu ringkasan naik setengah ===== */
+.hd-dash { max-width: none; }
+.hd-dash > .hd-hero {
+    margin: -1.25rem -1.25rem 0; border-radius: 0; padding: 28px 32px 84px;
+}
+.hd-dash > .hd-hero::after { right: 6%; top: -120px; width: 420px; height: 420px; }
+/* Beranda: grid (kartu rekap) naik menimpa navy */
+.hd-dash .hd-grid { position: relative; z-index: 2; }
+.hd-dash .hd-grid { margin-top: -62px; }
+/* Riwayat: kartu ringkasan naik menimpa navy */
+.hd-history > .hd-hero-sm { padding: 26px 32px 78px; }
+.hd-history .hd-history-top { position: relative; z-index: 2; margin-top: -54px; }
+@media (max-width: 767.98px) {
+    .hd-dash > .hd-hero { padding: 22px 20px 78px; }
+    .hd-history > .hd-hero-sm { padding: 20px 20px 72px; margin-bottom: 0; }
+    .hd-history .hd-history-top { margin-top: -50px; }
+}
+/* Modal bawah yang tertutup jangan "mengintip" di desktop (posisinya bottom: 32px) */
+#hdSheetRoot:not(.show) .hd-sheet,
+#hdRecRoot:not(.show) .hd-sheet,
+.hd-bs:not(.show) .hd-bs-sheet { transform: translate(-50%, calc(100% + 64px)); visibility: hidden; transition: transform .28s cubic-bezier(.2, .8, .2, 1), visibility 0s linear .28s; }
+#hdSheetRoot.show .hd-sheet, #hdRecRoot.show .hd-sheet, .hd-bs.show .hd-bs-sheet { visibility: visible; transition: transform .28s cubic-bezier(.2, .8, .2, 1); }
