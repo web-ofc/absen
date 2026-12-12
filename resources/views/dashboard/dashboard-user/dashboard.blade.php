@@ -211,7 +211,7 @@
                     <div class="hd-stat amber"><div class="n">{{ $sakit }}</div><div class="l">Sakit</div></div>
                     <div class="hd-stat blue"><div class="n">{{ $cuti }}</div><div class="l">Cuti</div></div>
                     <div class="hd-stat red"><div class="n">{{ $totalLate }}</div><div class="l">Terlambat</div></div>
-                    <div class="hd-stat violet"><div class="n">{{ $totalLupaCheckout }}</div><div class="l">Lupa absen pulang</div></div>
+                    <div class="hd-stat violet"><div class="n">{{ $totalLupaCheckout }}</div><div class="l">Lupa pulang</div></div>
                 </div>
             </div>
 
@@ -230,14 +230,14 @@
                             <div class="hd-leave-card">
                                 <div class="n text-{{ $card['theme'] }}">{{ $fmtHari($card['value']) }}</div>
                                 <div class="l">{{ $card['title'] }}</div>
-                                <div class="s"><span class="badge badge-light-{{ $card['theme'] }}">{{ $card['badge'] }}</span></div>
+                                <div class="s per"><span class="badge badge-light-{{ $card['theme'] }}">{{ $card['badge'] }}</span></div>
                                 @if(!empty($card['additional']) && $card['additional'] > 0)
-                                    <div class="s">Reguler {{ $fmtHari($card['jatah_berjalan'] ?? 0) }} · <span class="fw-semibold text-success">+{{ $fmtHari($card['additional']) }} additional</span></div>
+                                    <div class="s extra">Reguler {{ $fmtHari($card['jatah_berjalan'] ?? 0) }} · <span class="fw-semibold text-success">+{{ $fmtHari($card['additional']) }} additional</span></div>
                                 @endif
                                 @if(!empty($card['is_minus']))
-                                    <div class="s"><span class="badge badge-danger">Minus {{ $fmtHari(abs($card['value'])) }} hari</span></div>
+                                    <div class="s minus"><span class="badge badge-danger">Minus {{ $fmtHari(abs($card['value'])) }} hari</span></div>
                                 @elseif(!empty($card['is_upcoming']))
-                                    <div class="s">Aktif mulai 1 Jan {{ $nowJkt->year + 1 }}
+                                    <div class="s extra">Aktif mulai 1 Jan {{ $nowJkt->year + 1 }}
                                         @if(!empty($card['bonus_upcoming']) && $card['bonus_upcoming'] > 0)
                                             <span class="text-success fw-semibold">(+{{ $fmtHari($card['bonus_upcoming']) }} hari additional masuk ke periode sebelumnya)</span>
                                         @endif

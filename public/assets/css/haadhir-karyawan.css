@@ -239,3 +239,50 @@ body.hd-karyawan .app-sidebar { background: var(--hd-card); border-right: 1px so
     .hd-active .btn-go { width: 100%; justify-content: center; }
 }
 .hd-active > .flex-grow-1 { flex: 1 1 0; }
+
+/* ===== HP: dibuat ringkas ===== */
+@media (max-width: 767.98px) {
+    .hd-dash .hd-card { padding: 14px 16px; border-radius: 18px; }
+    .hd-dash .hd-card-title { font-size: 14.5px; }
+    .hd-dash .hd-card-sub { font-size: 11.5px; }
+    .hd-dash .hd-card .btn-sm { padding: 5px 10px !important; font-size: 11.5px; }
+
+    /* Rekap: chip kecil satu baris */
+    .hd-a-rekap .mb-4 { margin-bottom: 10px !important; }
+    .hd-stats { gap: 8px; margin: 0 -16px; padding: 0 16px 2px; }
+    .hd-stat {
+        flex: 0 0 auto; display: flex; align-items: baseline; gap: 6px;
+        padding: 7px 12px; border-radius: 999px;
+    }
+    .hd-stat .n { font-size: 16px; }
+    .hd-stat .l { font-size: 11.5px; margin: 0; white-space: nowrap; }
+
+    /* Saldo cuti: tiap periode satu baris, keterangan panjang disembunyikan */
+    .hd-a-leave .mb-4 { margin-bottom: 8px !important; }
+    .hd-leave { grid-template-columns: minmax(0, 1fr); gap: 6px; margin-bottom: 8px !important; }
+    .hd-leave-card {
+        display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
+        column-gap: 10px; padding: 8px 12px; border-radius: 12px;
+    }
+    .hd-leave-card .n { grid-column: 2; grid-row: 1 / span 2; font-size: 18px; }
+    .hd-leave-card .l { grid-column: 1; grid-row: 1; font-size: 12.5px; }
+    .hd-leave-card .s { grid-column: 1; margin-top: 0; font-size: 10.5px; }
+    .hd-leave-card .s.extra { display: none; }
+    .hd-leave-card .s .badge { font-size: 10px; padding: 2px 6px; }
+    .hd-leave-total { padding: 8px 12px; border-radius: 12px; }
+    .hd-leave-total .fs-3 { font-size: 16px !important; }
+    .hd-leave-total i { font-size: 22px !important; }
+
+    /* Aktivitas & pengajuan sedikit lebih rapat */
+    .hd-act li { padding: 7px 0; }
+    .hd-act .ic { width: 30px; height: 30px; border-radius: 10px; }
+}
+@media (max-width: 767.98px) {
+    .hd-a-menu .mb-3 { margin-bottom: 6px !important; }
+    .hd-menu { gap: 2px; }
+    .hd-tile { padding: 6px 2px 8px; gap: 5px; }
+    .hd-tile .art { width: 46px; height: 46px; border-radius: 14px; }
+    .hd-tile .art img { width: 34px; height: 34px; }
+    .hd-tile .t-lbl { font-size: 11px; }
+    .hd-tile .dot { right: 10px; top: 2px; }
+}
