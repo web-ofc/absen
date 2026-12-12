@@ -321,3 +321,29 @@ body.hd-karyawan .app-sidebar { background: var(--hd-card); border-right: 1px so
     .hd-leave-card .s.extra { display: none; }
     .hd-leave-total { padding: 8px 12px; }
 }
+
+/* ===== v7: kartu rekap + sisa cuti atas-bawah di semua ukuran (sama dengan HP) ===== */
+.hd-a-summary { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 16px 18px; }
+.hd-sum-leave { border-left: 0; padding-left: 0; border-top: 1px dashed var(--hd-border); padding-top: 12px; }
+.hd-a-summary .hd-card-title { font-size: 15px; }
+.hd-a-summary .mb-3 { margin-bottom: 10px !important; }
+.hd-a-summary .hd-stats {
+    display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; overflow: visible;
+}
+.hd-a-summary .hd-stat {
+    flex: 0 0 auto; display: flex; align-items: baseline; gap: 6px; padding: 7px 14px; border-radius: 999px;
+}
+.hd-a-summary .hd-stat .n { font-size: 16px; }
+.hd-a-summary .hd-stat .l { font-size: 12px; margin: 0; white-space: nowrap; }
+.hd-a-summary .hd-leave { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 8px !important; }
+.hd-a-summary .hd-leave-card { display: block; padding: 10px 14px; border-radius: 14px; }
+.hd-a-summary .hd-leave-card .n { font-size: 20px; line-height: 1.1; }
+.hd-a-summary .hd-leave-card .l { font-size: 12px; margin-top: 2px; }
+.hd-a-summary .hd-leave-card .s { margin-top: 4px; font-size: 11px; }
+.hd-a-summary .hd-leave-total { padding: 8px 14px; border-radius: 14px; }
+.hd-a-summary .hd-leave-total .fs-3 { font-size: 17px !important; }
+.hd-a-summary .hd-leave-total i { font-size: 22px !important; }
+@media (max-width: 767.98px) {
+    /* HP: chip rekap tetap satu baris geser */
+    .hd-a-summary .hd-stats { flex-wrap: nowrap; overflow-x: auto; margin: 0 -18px; padding: 0 18px 2px; }
+}
