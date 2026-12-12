@@ -13,6 +13,8 @@ final class NotificationLinks
     /** @var array<string, array<int, string>> kategori → kandidat nama route (pertama yang ada dipakai) */
     private const MAP = [
         'leave_submitted' => ['approvalcuti.index'],
+        'ipc_updated' => ['approvalipulcep.index'],
+        'outside_zone_updated' => ['approvaloutsidezones.index'],
         'leave_' => ['manage-pengajuancuti.index'],
         'team_sick_' => ['reportsakitatasan.index'],
         'sick_' => ['manage-pengajuansakit.index'],

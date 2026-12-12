@@ -77,6 +77,7 @@ Route::prefix('v1')->group(function () {
                 Route::get('/requests', [MobileLeaveController::class, 'index']);
                 Route::post('/requests', [MobileLeaveController::class, 'store']);
                 Route::delete('/requests/{referensi}', [MobileLeaveController::class, 'destroy']);
+                Route::post('/requests/{referensi}/update', [MobileLeaveController::class, 'update']);
             });
 
             // In-App Notification Center
@@ -93,18 +94,21 @@ Route::prefix('v1')->group(function () {
                 Route::get('/', [MobileSubmissionController::class, 'listSickLeaves']);
                 Route::post('/', [MobileSubmissionController::class, 'storeSickLeave']);
                 Route::delete('/{id}', [MobileSubmissionController::class, 'destroySickLeave']);
+                Route::post('/{id}/update', [MobileSubmissionController::class, 'updateSickLeave'])->whereNumber('id');
             });
 
             Route::prefix('early-leaves')->group(function () {
                 Route::get('/', [MobileSubmissionController::class, 'listEarlyLeaves']);
                 Route::post('/', [MobileSubmissionController::class, 'storeEarlyLeave']);
                 Route::delete('/{id}', [MobileSubmissionController::class, 'destroyEarlyLeave']);
+                Route::put('/{id}', [MobileSubmissionController::class, 'updateEarlyLeave'])->whereNumber('id');
             });
 
             Route::prefix('outside-zones')->group(function () {
                 Route::get('/', [MobileSubmissionController::class, 'listOutsideZones']);
                 Route::post('/', [MobileSubmissionController::class, 'storeOutsideZone']);
                 Route::delete('/{id}', [MobileSubmissionController::class, 'destroyOutsideZone']);
+                Route::put('/{id}', [MobileSubmissionController::class, 'updateOutsideZone'])->whereNumber('id');
             });
 
             Route::prefix('wfh')->group(function () {

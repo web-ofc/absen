@@ -318,7 +318,7 @@ class PengajuanCutiService
      * Cari pengajuan cuti/sakit (pending atau disetujui) yang tanggalnya bertabrakan.
      * Mengembalikan pesan galat, atau null bila aman.
      */
-    public function findOverlap(int $karyawanId, string $start, string $end, ?int $excludeCutiId = null): ?string
+    public function findOverlap(int $karyawanId, string $start, string $end, ?int $excludeCutiId = null, ?int $excludeSakitId = null): ?string
     {
         $cuti = PengajuanCuti::with('cuti:id,kategori_cuti')
             ->where('karyawan_id', $karyawanId)
@@ -344,6 +344,7 @@ class PengajuanCutiService
             ->whereIn('status', ['pending', 'approved'])
             ->where('start_date', '<=', $end)
             ->where('end_date', '>=', $start)
+            ->when($excludeSakitId, fn ($q) => $q->where('id', '!=', $excludeSakitId))
             ->orderBy('start_date')
             ->first();
         if ($sakit) {

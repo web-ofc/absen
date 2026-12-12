@@ -475,6 +475,126 @@ class SubmissionApiController extends Controller
         ], 201);
     }
 
+    // ==================== EDIT PENGAJUAN PENDING ====================
+
+    /** POST /api/v1/mobile/sick-leaves/{id}/update (multipart; surat dokter opsional saat edit). */
+    public function updateSickLeave(Request $request, int $id)
+    {
+        $user = $request->user();
+        $row = $this->pendingOwned(PengajuanSakit::class, $id, $user);
+        if (!$row) {
+            return response()->json(['success' => false, 'message' => 'Pengajuan sakit pending tidak ditemukan atau sudah diproses.'], 404);
+        }
+
+        $validated = $request->validate([
+            'start_date' => ['required', 'date_format:Y-m-d'],
+            'end_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:start_date'],
+            'upload' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:10240'],
+        ], [
+            'upload.max' => 'Ukuran surat dokter maksimal 10 MB.',
+        ]);
+
+        $overlap = app(\App\Services\PengajuanCutiService::class)
+            ->findOverlap((int) $user->karyawan_id, $validated['start_date'], $validated['end_date'], null, $row->id);
+        if ($overlap) {
+            return response()->json(['success' => false, 'code' => 'LEAVE_OVERLAP', 'message' => $overlap], 422);
+        }
+
+        $data = [
+            'start_date' => $validated['start_date'],
+            'end_date' => $validated['end_date'],
+            'updated_by_id' => $user->id,
+        ];
+        if ($request->hasFile('upload')) {
+            $data['upload'] = $request->file('upload')->store('surat-sakit', 'public');
+        }
+        $row->update($data);
+
+        $this->notifyEdited($row, $user, 'sakit', "{$validated['start_date']} s/d {$validated['end_date']}", 'sick_updated');
+
+        return response()->json(['success' => true, 'message' => 'Pengajuan sakit berhasil diperbarui.', 'data' => ['id' => $row->id]]);
+    }
+
+    /** PUT /api/v1/mobile/early-leaves/{id} */
+    public function updateEarlyLeave(Request $request, int $id)
+    {
+        $user = $request->user();
+        $row = $this->pendingOwned(IzinPulangCepat::class, $id, $user);
+        if (!$row) {
+            return response()->json(['success' => false, 'message' => 'Pengajuan IPC pending tidak ditemukan atau sudah diproses.'], 404);
+        }
+
+        $validated = $request->validate([
+            'date' => ['required', 'date_format:Y-m-d'],
+            'alasan' => ['required', 'string', 'max:255'],
+        ]);
+        $row->update($validated + ['updated_by_id' => $user->id]);
+
+        $this->notifyEdited($row, $user, 'izin pulang cepat', $validated['date'], 'ipc_updated');
+
+        return response()->json(['success' => true, 'message' => 'Pengajuan izin pulang cepat berhasil diperbarui.', 'data' => ['id' => $row->id]]);
+    }
+
+    /** PUT /api/v1/mobile/outside-zones/{id} */
+    public function updateOutsideZone(Request $request, int $id)
+    {
+        $user = $request->user();
+        $row = $this->pendingOwned(OutsideZone::class, $id, $user);
+        if (!$row) {
+            return response()->json(['success' => false, 'message' => 'Pengajuan luar kantor pending tidak ditemukan atau sudah diproses.'], 404);
+        }
+
+        $validated = $request->validate([
+            'start_date' => ['required', 'date_format:Y-m-d'],
+            'end_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:start_date'],
+            'alasan' => ['required', 'string', 'max:255'],
+        ]);
+        $row->update($validated + ['updated_by_id' => $user->id]);
+
+        $this->notifyEdited($row, $user, 'tugas luar kantor', "{$validated['start_date']} s/d {$validated['end_date']}", 'outside_zone_updated');
+
+        return response()->json(['success' => true, 'message' => 'Pengajuan luar kantor berhasil diperbarui.', 'data' => ['id' => $row->id]]);
+    }
+
+    /** Baris pengajuan milik user yang masih pending (yang sudah diputuskan tidak boleh diubah). */
+    private function pendingOwned(string $model, int $id, $user)
+    {
+        if (!$user->karyawan_id) {
+            return null;
+        }
+
+        return $model::where('id', $id)
+            ->where('karyawan_id', $user->karyawan_id)
+            ->where('status', 'pending')
+            ->first();
+    }
+
+    /** Kabari atasan bahwa pengajuan yang menunggu persetujuannya diubah. */
+    private function notifyEdited($row, $user, string $kind, string $period, string $category): void
+    {
+        UserContextCacheService::forgetForKaryawan((int) $user->karyawan_id);
+        if (!$row->atasan_id) {
+            return;
+        }
+        UserContextCacheService::forgetForKaryawan((int) $row->atasan_id);
+
+        $atasan = User::where('karyawan_id', $row->atasan_id)->first();
+        if (!$atasan) {
+            return;
+        }
+        $name = DB::table('karyawans')->where('id', $user->karyawan_id)->value('nama_lengkap') ?: $user->name;
+        try {
+            $atasan->notify(new HaadhirAppNotification(
+                'Pengajuan diperbarui',
+                "{$name} mengubah pengajuan {$kind} ({$period}). Cek lagi sebelum disetujui, ya.",
+                $category,
+                ['id' => $row->id]
+            ));
+        } catch (\Throwable $e) {
+            Log::warning('Edited submission notify failed', ['error' => $e->getMessage()]);
+        }
+    }
+
     private function invalidateAndNotify(int $karyawanId, ?int $atasanId, string $title, string $body, string $category, array $meta): void
     {
         UserContextCacheService::forgetForKaryawan($karyawanId);

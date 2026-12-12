@@ -284,6 +284,61 @@ class LeaveApiController extends Controller
             return response()->json(['success' => false, 'message' => 'Akun belum terhubung dengan data karyawan.'], 422);
         }
 
+        return $this->saveLeave($request, $user);
+    }
+
+    /**
+     * POST /api/v1/mobile/leave/requests/{referensi}/update (multipart)
+     * Ubah pengajuan cuti yang masih pending: baris lama diganti baru dalam satu transaksi,
+     * supaya alokasi saldo (tahun lalu/tahun ini) dihitung ulang dengan aturan yang sama.
+     */
+    public function update(Request $request, string $referensi)
+    {
+        $user = $request->user();
+        if (!$user->karyawan_id) {
+            return response()->json(['success' => false, 'message' => 'Akses ditolak.'], 403);
+        }
+
+        $old = $this->pendingRows((int) $user->karyawan_id, $referensi);
+        if ($old->isEmpty()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Pengajuan pending tidak ditemukan atau sudah diproses.',
+            ], 404);
+        }
+
+        DB::beginTransaction();
+        try {
+            PengajuanCuti::whereIn('id', $old->pluck('id'))->delete();
+            $response = $this->saveLeave($request, $user, $old->first()->undangan_nikah, true);
+            if ($response->getStatusCode() >= 400) {
+                DB::rollBack();
+
+                return $response;
+            }
+            DB::commit();
+
+            return $response;
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            throw $e;
+        }
+    }
+
+    private function pendingRows(int $karyawanId, string $referensi)
+    {
+        $query = PengajuanCuti::where('karyawan_id', $karyawanId)->where('status', 'pending');
+        if (str_starts_with($referensi, 'single-')) {
+            $query->where('id', (int) str_replace('single-', '', $referensi));
+        } else {
+            $query->where('referensi_id', (int) $referensi);
+        }
+
+        return $query->get();
+    }
+
+    private function saveLeave(Request $request, $user, ?string $existingInvitation = null, bool $isUpdate = false)
+    {
         $cutiId = (int) $request->input('cuti_id');
         $needsInvitation = in_array($cutiId, self::NEEDS_INVITATION_IDS, true);
         $needsReason = in_array($cutiId, self::FREE_REASON_IDS, true);
@@ -310,7 +365,7 @@ class LeaveApiController extends Controller
         }
 
         $invitation = $request->file('undangan_nikah') ?? $request->file('document');
-        if ($needsInvitation && !$invitation) {
+        if ($needsInvitation && !$invitation && !$existingInvitation) {
             return response()->json([
                 'success' => false,
                 'code' => 'INVITATION_REQUIRED',
@@ -373,6 +428,9 @@ class LeaveApiController extends Controller
                 'public'
             );
             $records = array_map(fn ($r) => $r + ['undangan_nikah' => $path], $records);
+        } elseif ($needsInvitation && $existingInvitation) {
+            // Edit tanpa unggah ulang: pakai undangan yang sudah ada.
+            $records = array_map(fn ($r) => $r + ['undangan_nikah' => $existingInvitation], $records);
         }
 
         $created = $this->pengajuanCutiService->createBundle($records);
@@ -401,16 +459,18 @@ class LeaveApiController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => count($created) > 1
-                ? 'Pengajuan cuti terkirim. Dipotong dari sisa cuti tahun lalu lalu tahun ini.'
-                : 'Pengajuan cuti berhasil dikirim.',
+            'message' => $isUpdate
+                ? 'Pengajuan cuti berhasil diperbarui.'
+                : (count($created) > 1
+                    ? 'Pengajuan cuti terkirim. Dipotong dari sisa cuti tahun lalu lalu tahun ini.'
+                    : 'Pengajuan cuti berhasil dikirim.'),
             'data' => [
                 'referensi_id' => (string) $referensiId,
                 'ids' => array_map(fn ($r) => $r->id, $created),
                 'is_split' => count($created) > 1,
                 'end_date' => $end->toDateString(),
             ],
-        ], 201);
+        ], $isUpdate ? 200 : 201);
     }
 
     /**
