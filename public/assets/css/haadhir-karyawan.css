@@ -286,3 +286,38 @@ body.hd-karyawan .app-sidebar { background: var(--hd-card); border-right: 1px so
     .hd-tile .t-lbl { font-size: 11px; }
     .hd-tile .dot { right: 10px; top: 2px; }
 }
+
+/* ===== v6: rekap + sisa cuti satu kartu, kartu kuning di bawahnya ===== */
+.hd-grid { grid-template-areas: "summary summary" "active active" "menu pend" "act pend"; }
+.hd-a-summary { grid-area: summary; position: relative; z-index: 2; }
+.hd-a-active { grid-area: active; }
+.hd-a-summary { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 20px; }
+.hd-sum-leave { border-left: 1px solid var(--hd-border); padding-left: 20px; }
+.hd-link { font-size: 12.5px; font-weight: 600; color: var(--hd-blue); text-decoration: none; }
+.hd-leave { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+@media (max-width: 991.98px) {
+    .hd-grid { grid-template-areas: "summary" "active" "menu" "act" "pend"; }
+    .hd-a-summary { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+    .hd-sum-leave { border-left: 0; padding-left: 0; border-top: 1px dashed var(--hd-border); padding-top: 12px; }
+}
+
+@media (max-width: 767.98px) {
+    /* Header navy jadi latar penuh (tanpa sudut), kartu rekap naik menimpanya */
+    .hd-hero {
+        border-radius: 0; margin: -1.25rem -1.25rem 0; padding: 22px 20px 78px;
+    }
+    .hd-hero .hd-hero-today { display: none !important; }
+    .hd-hero .hd-clock { font-size: 22px; }
+    .hd-grid { margin-top: -62px; }
+
+    /* Sisa cuti: kotak kiri-kanan + total (ringkas) */
+    .hd-sum-leave .hd-card-title { margin-bottom: 8px !important; }
+    .hd-leave { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px; margin-bottom: 8px !important; }
+    .hd-leave-card { display: block; padding: 10px 12px; border-radius: 14px; }
+    .hd-leave-card .n { font-size: 20px; line-height: 1.1; }
+    .hd-leave-card .l { font-size: 11.5px; margin-top: 2px; }
+    .hd-leave-card .s { margin-top: 4px; }
+    .hd-leave-card .s.extra { display: none; }
+    .hd-leave-total { padding: 8px 12px; }
+}

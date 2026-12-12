@@ -157,7 +157,7 @@
                         <div class="hd-clock" data-time>--:--</div>
                         <div class="hd-date">{{ $nowJkt->locale('id')->translatedFormat('l, j F Y') }}</div>
                     </div>
-                    <div class="d-flex flex-wrap gap-3 align-items-stretch justify-content-lg-end w-100">
+                    <div class="hd-hero-today d-flex flex-wrap gap-3 align-items-stretch justify-content-lg-end w-100">
                         <div class="hd-today">
                             <div class="lbl">Masuk</div>
                             <div class="val">{{ $todayIn ? $todayIn->format('H:i') : '—' }}</div>
@@ -177,35 +177,18 @@
         </div>
     </div>
 
-    {{-- Kartu kuning: aksi aktif hari ini --}}
-    @foreach($activeCards as [$cTitle, $cText, $cUrl, $cIcon, $cBtn])
-        <a href="{{ $cUrl }}" class="hd-active mb-4">
-            <span class="ic"><img src="{{ $ico($cIcon) }}" alt=""></span>
-            <span class="flex-grow-1 min-w-0">
-                <span class="d-flex align-items-center gap-2 flex-wrap">
-                    <span class="ttl">{{ $cTitle }}</span>
-                    <span class="hd-on">Aktif</span>
-                </span>
-                <span class="txt">{{ $cText }}</span>
-            </span>
-            <span class="btn-go">{{ $cBtn }} <i class="ki-outline ki-arrow-right"></i></span>
-        </a>
-    @endforeach
-
     {{-- Popup cuti minus & pengumuman (sama dengan sebelumnya) --}}
     @include('dashboard.dashboard-user.partials.popup-cuti-minus')
     @include('dashboard.dashboard-user.partials.announcement')
 
     <div class="hd-grid">
-            {{-- ===== Rekap bulan ini ===== --}}
-            <div class="hd-card hd-a-rekap">
-                <div class="d-flex justify-content-between align-items-center mb-4">
-                    <div>
+            {{-- ===== Rekap bulan ini + saldo cuti (satu kartu, di HP naik di atas header navy) ===== --}}
+            <div class="hd-card hd-a-summary">
+                <div class="hd-sum-rekap">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
                         <h3 class="hd-card-title">Rekap {{ $nowJkt->locale('id')->translatedFormat('F Y') }}</h3>
-                        <div class="hd-card-sub">Kehadiranmu bulan ini</div>
+                        <a href="{{ route('attendancereport.index') }}" class="hd-link">Lihat riwayat</a>
                     </div>
-                    <a href="{{ route('attendancereport.index') }}" class="btn btn-sm btn-light-primary">Lihat riwayat</a>
-                </div>
                 <div class="hd-stats">
                     <div class="hd-stat green"><div class="n">{{ $hadir }}</div><div class="l">Hadir</div></div>
                     <div class="hd-stat amber"><div class="n">{{ $sakit }}</div><div class="l">Sakit</div></div>
@@ -213,18 +196,10 @@
                     <div class="hd-stat red"><div class="n">{{ $totalLate }}</div><div class="l">Terlambat</div></div>
                     <div class="hd-stat violet"><div class="n">{{ $totalLupaCheckout }}</div><div class="l">Lupa pulang</div></div>
                 </div>
-            </div>
-
-            {{-- ===== Saldo cuti ===== --}}
-            @if($showFiturCuti)
-                <div class="hd-card hd-a-leave">
-                    <div class="d-flex justify-content-between align-items-center mb-4">
-                        <div>
-                            <h3 class="hd-card-title">Saldo cuti</h3>
-                            <div class="hd-card-sub">Periode {{ $periodeTahun ?? $nowJkt->year }}</div>
-                        </div>
-                        <a href="{{ url('/manage-pengajuancuti') }}" class="btn btn-sm btn-primary">Ajukan</a>
-                    </div>
+                </div>
+                @if($showFiturCuti)
+                    <div class="hd-sum-leave">
+                        <h3 class="hd-card-title mb-3">Sisa cuti</h3>
                     <div class="hd-leave mb-3">
                         @foreach(($cutiCards ?? []) as $card)
                             <div class="hd-leave-card">
@@ -256,6 +231,26 @@
                     @if($totalSisaCuti < 0)
                         <div class="fs-8 mt-2" style="color: #991b1b;">Kelebihan {{ $fmtHari(abs($totalSisaCuti)) }} hari akan diperhitungkan dalam penggajian oleh HR.</div>
                     @endif
+                    </div>
+                @endif
+            </div>
+
+            {{-- ===== Kartu kuning: aksi aktif hari ini (di bawah kartu rekap) ===== --}}
+            @if(count($activeCards))
+                <div class="hd-a-active d-flex flex-column gap-3">
+                @foreach($activeCards as [$cTitle, $cText, $cUrl, $cIcon, $cBtn])
+                    <a href="{{ $cUrl }}" class="hd-active">
+                        <span class="ic"><img src="{{ $ico($cIcon) }}" alt=""></span>
+                        <span class="flex-grow-1 min-w-0">
+                            <span class="d-flex align-items-center gap-2 flex-wrap">
+                                <span class="ttl">{{ $cTitle }}</span>
+                                <span class="hd-on">Aktif</span>
+                            </span>
+                            <span class="txt">{{ $cText }}</span>
+                        </span>
+                        <span class="btn-go">{{ $cBtn }} <i class="ki-outline ki-arrow-right"></i></span>
+                    </a>
+                @endforeach
                 </div>
             @endif
 
