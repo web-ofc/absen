@@ -88,6 +88,12 @@ Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
 Route::middleware('auth')->group(function () {
     // Token CSRF segar untuk form yang lama terbuka di HP (dipakai haadhir-csrf.js).
     Route::get('/csrf-token', fn () => response()->json(['token' => csrf_token()]))->name('csrf.refresh');
+
+    // Pusat notifikasi web (tabel `notifications` yang sama dengan app Haadhir)
+    Route::get('/notifikasi', [\App\Http\Controllers\WebNotificationController::class, 'index'])->name('notifications.index');
+    Route::get('/notifikasi/{id}/buka', [\App\Http\Controllers\WebNotificationController::class, 'open'])->name('notifications.open');
+    Route::post('/notifikasi/baca-semua', [\App\Http\Controllers\WebNotificationController::class, 'markAllRead'])->name('notifications.read-all');
+    Route::delete('/notifikasi/{id}', [\App\Http\Controllers\WebNotificationController::class, 'destroy'])->name('notifications.destroy');
     Route::get('/dashboard-admin', [DashboardController::class, 'adminDashboard'])->name('dashboard.admin')->middleware('admin');
     Route::get('/dashboard-user', [DashboardController::class, 'UserDashboard'])->name('dashboard.user')->middleware('user');
     Route::get('/dashboard-calonkaryawan', [DashboardController::class, 'calonKaryawanDashboard'])->name('dashboard.calonkaryawan')->middleware('calon_karyawan');
