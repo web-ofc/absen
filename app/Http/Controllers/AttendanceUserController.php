@@ -29,30 +29,27 @@ class AttendanceUserController extends Controller
     /**
      * Display a listing of the resource.
      */
-        public function index()
+    public function index(Request $request)
     {
-        $user = Auth::user();
-        
-        // Statistik untuk cards
-        $stats = [
-            'total_attendance' => Attendance::where('user_id', $user->id)
-                ->whereYear('created_at', now()->year) // ✅ TAMBAH INI
-                ->count(),
-            'this_month' => Attendance::where('user_id', $user->id)
-                ->whereMonth('created_at', now()->month)
-                ->whereYear('created_at', now()->year)
-                ->count(),
-            'completed' => Attendance::where('user_id', $user->id)
-                ->whereYear('created_at', now()->year) // ✅ TAMBAH INI JUGA (opsional, tergantung kebutuhan)
-                ->whereNotNull('time_out')
-                ->count(),
-            'incomplete' => Attendance::where('user_id', $user->id)
-                ->whereYear('created_at', now()->year) // ✅ DAN INI (opsional)
-                ->whereNull('time_out')
-                ->count()
-        ];
-        
-        return view('pages.attendace-user-report.index', compact('stats'));
+        // Data sama persis dengan Riwayat di app (status telat dari jadwal, cuti, sakit, WFH, lupa pulang).
+        $month = preg_match('/^\d{4}-\d{2}$/', (string) $request->query('month')) ? $request->query('month') : now('Asia/Jakarta')->format('Y-m');
+        $filter = in_array($request->query('filter'), ['semua', 'hadir', 'terlambat', 'cuti_sakit', 'wfh'], true) ? $request->query('filter') : 'semua';
+
+        $apiRequest = Request::create('/', 'GET', ['month' => $month, 'filter' => $filter, 'with_wfh' => 1]);
+        $apiRequest->setUserResolver(fn () => Auth::user());
+        $payload = app(\App\Http\Controllers\Api\V1\AttendanceApiController::class)->history($apiRequest)->getData(true);
+        $history = $payload['data'] ?? ['month' => $month, 'summary' => [], 'items' => []];
+
+        $current = Carbon::createFromFormat('Y-m', $history['month'], 'Asia/Jakarta')->startOfMonth();
+        $nowMonth = now('Asia/Jakarta')->startOfMonth();
+
+        return view('pages.attendace-user-report.index', [
+            'history' => $history,
+            'filter' => $filter,
+            'monthLabel' => $current->locale('id')->translatedFormat('F Y'),
+            'prevMonth' => $current->copy()->subMonth()->format('Y-m'),
+            'nextMonth' => $current->lt($nowMonth) ? $current->copy()->addMonth()->format('Y-m') : null,
+        ]);
     }
 
     /**

@@ -11,6 +11,10 @@
 {{-- <script src="{{ asset('assets/plugins/custom/leaflet/leaflet.bundle.js') }}" ></script> --}}
 <script src="{{ asset('assets/plugins/global/plugins.bundle.js') }}"></script>
 <script src="{{ asset('assets/js/scripts.bundle.js') }}"></script>
+@if(Auth::check() && Auth::user()->role === 'user')
+{{-- Pesan sukses karyawan tampil sebagai modal bawah bergaya app (menggantikan popup/toast sukses) --}}
+<script src="{{ asset('assets/js/haadhir-sheet.js') }}?v=1"></script>
+@endif
 <script src="{{ asset('assets/plugins/custom/datatables/datatables.bundle.js') }}"></script>
 @hasSection('butuh-kalender')
 <script src="{{ asset('assets/plugins/custom/fullcalendar/fullcalendar.bundle.js') }}"></script>
