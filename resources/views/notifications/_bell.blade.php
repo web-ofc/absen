@@ -13,7 +13,7 @@
             {{ $bellUnread > 99 ? '99+' : $bellUnread }}
         </span>
     </a>
-    <div class="menu menu-sub menu-sub-dropdown menu-column w-325px w-lg-375px" data-kt-menu="true">
+    <div class="menu menu-sub menu-sub-dropdown menu-column w-325px w-lg-375px hd-bell-menu" data-kt-menu="true">
         <div class="d-flex align-items-center justify-content-between px-6 py-5 border-bottom">
             <div>
                 <div class="fw-bold fs-5 text-gray-900">Notifikasi</div>

@@ -619,3 +619,13 @@ body.hd-karyawan .hd-rec-chip,
 body.hd-karyawan .hd-side .menu-link.active { font-weight: 600 !important; }
 body.hd-karyawan .hd-side .menu-link { font-weight: 400; }
 body.hd-karyawan .hd-side-brand span { font-weight: 700; }
+
+/* ===== Dropdown notifikasi di HP: selebar layar & di tengah (desktop tetap) ===== */
+@media (max-width: 767.98px) {
+    .hd-bell-menu.show {
+        position: fixed !important; inset: 64px 12px auto 12px !important;
+        transform: none !important; width: auto !important; max-width: none !important;
+        border-radius: 20px; box-shadow: 0 16px 40px rgba(15, 23, 42, .18);
+    }
+    .hd-bell-menu .scroll-y { max-height: 60vh !important; }
+}
