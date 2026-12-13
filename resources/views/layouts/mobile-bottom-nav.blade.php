@@ -247,11 +247,19 @@
         </a>
     @endif
 
+    @if($navUser->role === 'user')
+        {{-- Karyawan: tab Profil (menu lain lewat sidebar & "Lainnya" di beranda) --}}
+        <a href="{{ route('user.profile') }}" class="fnav-item {{ request()->routeIs('user.profile*') ? 'active' : '' }}">
+            <span class="fnav-ico"><i class="ki-outline ki-profile-circle"></i></span>
+            Profil
+        </a>
+    @else
     <button type="button" class="fnav-item" id="fnavMenuBtn" aria-label="Menu lainnya">
         <span class="fnav-ico"><i class="ki-outline ki-element-11"></i></span>
         @if($navSheetBadge > 0)<span class="fnav-dot">{{ $navSheetBadge }}</span>@endif
         Menu
     </button>
+    @endif
 </nav>
 
 {{-- ================= BOTTOM SHEET (menu dari sidebar) ================= --}}
