@@ -566,3 +566,28 @@ body.hd-karyawan .app-sidebar { background: var(--hd-card); border-right: 1px so
 .hd-leave-total i { color: var(--hd-muted) !important; }
 .hd-leave-total.is-minus { background: #fef2f2 !important; }
 .hd-leave-total.is-minus .fs-3 { color: #dc2626 !important; }
+
+/* ===== v19: susunan kolom (bukan grid) supaya slot kosong tidak menyisakan jarak ===== */
+.hd-dash .hd-grid { display: flex !important; flex-direction: column; gap: 16px; }
+.hd-dash .hd-grid > * { min-width: 0; }
+.hd-a-summary { order: 1; } .hd-a-active { order: 2; } .hd-install { order: 3; } .hd-a-menu { order: 4; } .hd-a-act { order: 5; }
+.hd-dash .hd-grid > [hidden] { display: none !important; }
+@media (max-width: 767.98px) { .hd-dash .hd-grid { gap: 12px; } }
+
+/* ===== Kartu biru di HP: ringkas, kiri nama & jadwal, kanan jam & tanggal ===== */
+@media (max-width: 767.98px) {
+    .hd-dash > .hd-hero { padding: 16px 16px 70px; }
+    .hd-dash > .hd-hero > .row { flex-wrap: nowrap; align-items: flex-start !important; --bs-gutter-y: 0; --bs-gutter-x: 10px; }
+    .hd-dash > .hd-hero > .row > .col-lg-7 { flex: 1 1 auto; width: auto; min-width: 0; }
+    .hd-dash > .hd-hero > .row > .col-lg-5 { flex: 0 0 auto; width: auto; }
+    .hd-dash > .hd-hero > .row > .col-lg-5 > div { align-items: flex-end !important; gap: 0 !important; }
+    .hd-dash > .hd-hero > .row > .col-lg-5 .text-lg-end { text-align: right; }
+    .hd-hero .hd-avatar { width: 42px; height: 42px; border-radius: 14px; font-size: 16px; }
+    .hd-hero .hd-hi { font-size: 12px; }
+    .hd-hero .hd-name { font-size: 16px; margin: 0 0 6px; }
+    .hd-dash > .hd-hero .d-flex.align-items-center.gap-4 { gap: 10px !important; }
+    .hd-hero .hd-chiprow { margin-top: 2px !important; }
+    .hd-hero .hd-pill { font-size: 11px; padding: 4px 10px; }
+    .hd-hero .hd-clock { font-size: 20px; line-height: 1.1; }
+    .hd-hero .hd-date { font-size: 11px; white-space: nowrap; }
+}

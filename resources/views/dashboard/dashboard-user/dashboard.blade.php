@@ -155,7 +155,7 @@
                 <div class="d-flex flex-column align-items-lg-end gap-3">
                     <div class="text-lg-end">
                         <div class="hd-clock" data-time>--:--</div>
-                        <div class="hd-date">{{ $nowJkt->locale('id')->translatedFormat('l, j F Y') }}</div>
+                        <div class="hd-date"><span class="d-none d-md-inline">{{ $nowJkt->locale('id')->translatedFormat('l, j F Y') }}</span><span class="d-md-none">{{ $nowJkt->locale('id')->translatedFormat('D, j M') }}</span></div>
                     </div>
                     <div class="hd-hero-today d-flex flex-wrap gap-3 align-items-stretch justify-content-lg-end w-100">
                         <div class="hd-today">
@@ -357,20 +357,6 @@
                 <button type="button" class="x" id="hdInstallX" aria-label="Tutup"><i class="ki-outline ki-cross"></i></button>
             </div>
 
-            {{-- ===== Pengajuan menunggu ===== --}}
-            @php $pendingAll = $pendingCuti + $pendingSakit + $pendingIpc + $pendingOutside; @endphp
-            <div class="hd-card hd-a-pend">
-                <h3 class="hd-card-title mb-1">Pengajuan menunggu</h3>
-                <div class="hd-card-sub mb-3">{{ $pendingAll > 0 ? $pendingAll . ' pengajuan lagi diproses' : 'Nggak ada pengajuan yang menunggu' }}</div>
-                @foreach([['Cuti', $pendingCuti, url('/manage-pengajuancuti'), 'leave'], ['Sakit', $pendingSakit, url('/manage-pengajuansakit'), 'sick'], ['Pulang cepat', $pendingIpc, url('/manage-izinpulcep'), 'early_checkout'], ['Luar kantor', $pendingOutside, url('/manage-outsidezones'), 'outside_office']] as [$lbl, $n, $href, $img])
-                    @continue($lbl === 'Cuti' && !$showFiturCuti)
-                    <a href="{{ $href }}" class="d-flex align-items-center gap-3 py-2 text-decoration-none">
-                        <span class="hd-ico"><img src="{{ $ico($img) }}" alt=""></span>
-                        <span class="flex-grow-1 fw-semibold" style="color: var(--hd-text);">{{ $lbl }}</span>
-                        <span class="badge {{ $n > 0 ? 'badge-light-warning' : 'badge-light' }} fs-8">{{ $n > 0 ? $n . ' menunggu' : '—' }}</span>
-                    </a>
-                @endforeach
-            </div>
     </div>
 </div>
 <div class="hd-bs" id="hdActRoot">
