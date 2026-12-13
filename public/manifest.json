@@ -4,8 +4,8 @@
     "description": "Aplikasi Absensi Karyawan",
     "start_url": "/",
     "display": "standalone",
-    "background_color": "#0f1e46",
-    "theme_color": "#0f1e46",
+    "background_color": "#ffffff",
+    "theme_color": "#ffffff",
     "orientation": "portrait",
     "icons": [
         {

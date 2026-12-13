@@ -540,3 +540,15 @@ body.hd-karyawan .app-sidebar { background: var(--hd-card); border-right: 1px so
     body.hd-karyawan .app-header .ki-duotone { color: #fff !important; }
     body.hd-karyawan .app-header .btn:hover i { color: #bfdbfe !important; }
 }
+
+/* ===== v17: warna kartu header pakai gradien lama; topbar HP putih lagi ===== */
+.hd-hero { background: linear-gradient(135deg, #1e40af 0%, #3b82f6 50%, #60a5fa 100%); }
+.hd-hero.is-open { background: linear-gradient(135deg, #50064c 0%, #6c0386 50%, #350727 100%); }
+.hd-hero::after { background: radial-gradient(circle, rgba(255, 255, 255, .18), rgba(255, 255, 255, 0) 70%); }
+.hd-hero .hd-hi, .hd-hero .hd-date, .hd-today .lbl, .hd-hero .hd-install .m { color: rgba(255, 255, 255, .85); }
+@media (max-width: 767.98px) {
+    body.hd-karyawan .app-header { background: var(--bs-app-header-base-bg-color, #fff) !important; box-shadow: none !important; }
+    body.hd-karyawan .app-header .btn i,
+    body.hd-karyawan .app-header .ki-outline,
+    body.hd-karyawan .app-header .ki-duotone { color: var(--bs-gray-600) !important; }
+}
