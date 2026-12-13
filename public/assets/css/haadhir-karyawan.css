@@ -552,3 +552,17 @@ body.hd-karyawan .app-sidebar { background: var(--hd-card); border-right: 1px so
     body.hd-karyawan .app-header .ki-outline,
     body.hd-karyawan .app-header .ki-duotone { color: var(--bs-gray-600) !important; }
 }
+
+/* ===== v18: rekap & sisa cuti lebih kalem (satu warna), merah hanya untuk minus ===== */
+.hd-stat .n, .hd-stat.green .n, .hd-stat.amber .n, .hd-stat.blue .n, .hd-stat.red .n, .hd-stat.violet .n,
+.hd-stat .n[style] { color: var(--hd-text) !important; }
+.hd-stat .l { color: var(--hd-muted); }
+.hd-leave-card .n { color: var(--hd-text) !important; }
+.hd-leave-card .s .badge { background: var(--hd-card) !important; color: var(--hd-muted) !important; font-weight: 600; }
+.hd-leave-card .s.minus .badge { background: #fee2e2 !important; color: #b91c1c !important; }
+.hd-leave-card .text-success { color: var(--hd-muted) !important; }
+.hd-leave-total { background: var(--hd-bg) !important; }
+.hd-leave-total .fs-3, .hd-leave-total i { color: var(--hd-text) !important; }
+.hd-leave-total i { color: var(--hd-muted) !important; }
+.hd-leave-total.is-minus { background: #fef2f2 !important; }
+.hd-leave-total.is-minus .fs-3 { color: #dc2626 !important; }

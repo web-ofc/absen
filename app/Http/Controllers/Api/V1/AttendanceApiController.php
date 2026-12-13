@@ -138,6 +138,22 @@ class AttendanceApiController extends Controller
         $workSchedule = $user->work_schedule_id
             ? DB::table('work_schedules')->where('id', $user->work_schedule_id)->first(['start_time', 'end_time'])
             : null;
+        // Jadwal khusus (Ramadan, dll.) yang berlaku di bulan ini, sama dengan aturan saat absen.
+        $overrides = $user->work_schedule_id
+            ? DB::table('schedule_overrides')
+                ->where('work_schedule_id', $user->work_schedule_id)
+                ->where('is_active', true)
+                ->where('start_date', '<=', $endDate)
+                ->where('end_date', '>=', $startDate)
+                ->get(['start_date', 'end_date', 'override_start_time', 'override_end_time'])
+            : collect();
+        $scheduleOn = function (string $date) use ($workSchedule, $overrides) {
+            $o = $overrides->first(fn ($x) => $x->start_date <= $date && $x->end_date >= $date);
+            return [
+                $o && $o->override_start_time ? $o->override_start_time : ($workSchedule->start_time ?? null),
+                $o && $o->override_end_time ? $o->override_end_time : ($workSchedule->end_time ?? null),
+            ];
+        };
 
         $attendances = Attendance::where('user_id', $user->id)
             ->whereBetween('time_in', [$startDt, $endDt])
@@ -153,8 +169,9 @@ class AttendanceApiController extends Controller
             $isLate = false;
             $minutesLate = 0;
 
-            if ($workSchedule && !$user->can_anytime && $workSchedule->start_time) {
-                $schedStart = Carbon::parse($in->toDateString() . ' ' . $workSchedule->start_time, $tz);
+            [$dayStart, $dayEnd] = $scheduleOn($in->toDateString());
+            if ($workSchedule && !$user->can_anytime && $dayStart) {
+                $schedStart = Carbon::parse($in->toDateString() . ' ' . $dayStart, $tz);
                 if ($in->gt($schedStart)) {
                     $isLate = true;
                     $minutesLate = $in->diffInMinutes($schedStart);
@@ -179,8 +196,8 @@ class AttendanceApiController extends Controller
                 'location_in' => $point($att->check_in_lat, $att->check_in_lng),
                 'location_out' => $point($att->check_out_lat, $att->check_out_lng),
                 'worked_minutes' => $out ? (int) $in->diffInMinutes($out) : null,
-                'schedule' => $workSchedule && $workSchedule->start_time
-                    ? substr($workSchedule->start_time, 0, 5) . ($workSchedule->end_time ? '–' . substr($workSchedule->end_time, 0, 5) : '')
+                'schedule' => $workSchedule && $dayStart
+                    ? substr($dayStart, 0, 5) . ($dayEnd ? '–' . substr($dayEnd, 0, 5) : '')
                     : null,
                 'note' => $att->note_late ?: null,
             ];

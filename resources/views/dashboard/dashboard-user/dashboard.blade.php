@@ -221,7 +221,7 @@
                             </div>
                         @endforeach
                     </div>
-                    <div class="hd-leave-total" style="background: {{ $totalSisaCuti < 0 ? '#fef2f2' : 'var(--hd-blue-soft)' }};">
+                    <div class="hd-leave-total {{ $totalSisaCuti < 0 ? 'is-minus' : '' }}" style="background: {{ $totalSisaCuti < 0 ? '#fef2f2' : 'var(--hd-blue-soft)' }};">
                         <div>
                             <div class="hd-card-sub fw-semibold">Total sisa cuti</div>
                             <div class="fw-bolder fs-3" style="color: {{ $totalSisaCuti < 0 ? '#dc2626' : 'var(--hd-blue)' }};">{{ $fmtHari($totalSisaCuti) }} hari</div>
