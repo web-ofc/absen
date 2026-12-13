@@ -591,3 +591,31 @@ body.hd-karyawan .app-sidebar { background: var(--hd-card); border-right: 1px so
     .hd-hero .hd-clock { font-size: 20px; line-height: 1.1; }
     .hd-hero .hd-date { font-size: 11px; white-space: nowrap; }
 }
+
+/* ===== v20: kartu selebar kolom; teks tidak terlalu tebal ===== */
+.hd-dash .hd-grid { align-items: stretch !important; }
+.hd-dash .hd-grid > .hd-card, .hd-dash .hd-grid > .hd-a-active { width: 100%; }
+
+body.hd-karyawan .hd-card-title,
+body.hd-karyawan .hd-minus-title { font-weight: 600 !important; }
+body.hd-karyawan .hd-hero .hd-name { font-weight: 600; }
+body.hd-karyawan .hd-hero .hd-clock { font-weight: 600; }
+body.hd-karyawan .hd-avatar { font-weight: 600; }
+body.hd-karyawan .hd-stat .n,
+body.hd-karyawan .hd-leave-card .n,
+body.hd-karyawan .hd-leave-total .fs-3,
+body.hd-karyawan .hd-rec-date .d,
+body.hd-karyawan .hd-rec-times span { font-weight: 600 !important; }
+body.hd-karyawan .hd-leave-card .l,
+body.hd-karyawan .hd-tile .t-lbl,
+body.hd-karyawan .hd-pill,
+body.hd-karyawan .hd-link,
+body.hd-karyawan .hd-promo .lk,
+body.hd-karyawan .hd-filter a { font-weight: 500 !important; }
+body.hd-karyawan .hd-promo .t,
+body.hd-karyawan .hd-active .ttl,
+body.hd-karyawan .hd-rec-title { font-weight: 600; }
+body.hd-karyawan .hd-rec-chip,
+body.hd-karyawan .hd-side .menu-link.active { font-weight: 600 !important; }
+body.hd-karyawan .hd-side .menu-link { font-weight: 400; }
+body.hd-karyawan .hd-side-brand span { font-weight: 700; }

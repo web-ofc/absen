@@ -346,17 +346,6 @@
                 </div>
             </div>
 
-            {{-- ===== Ajakan pasang ke layar utama (HP, belum terpasang) ===== --}}
-            <div class="hd-install" id="hdInstall" hidden>
-                <img src="{{ asset('assets/media/Haadhir.png') }}" alt="">
-                <span class="flex-grow-1 min-w-0">
-                    <span class="t">Pasang Haadhir di HP</span>
-                    <span class="m" id="hdInstallMsg">Buka dari layar utama, tampil penuh tanpa bar browser kayak aplikasi.</span>
-                </span>
-                <button type="button" class="go" id="hdInstallGo">Pasang</button>
-                <button type="button" class="x" id="hdInstallX" aria-label="Tutup"><i class="ki-outline ki-cross"></i></button>
-            </div>
-
     </div>
 </div>
 <div class="hd-bs" id="hdActRoot">
@@ -394,34 +383,6 @@
         root.classList.add('show');
     });
     root.querySelector('.hd-bs-backdrop').addEventListener('click', () => root.classList.remove('show'));
-})();
-
-// Ajakan pasang ke layar utama: hanya di HP, belum terpasang, belum ditutup
-(function () {
-    const box = document.getElementById('hdInstall');
-    if (!box) return;
-    const standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
-    const isPhone = window.matchMedia('(max-width: 767.98px)').matches;
-    if (standalone || !isPhone || localStorage.getItem('hd_install_dismissed')) return;
-    const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent);
-    let deferred = null;
-    window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferred = e; box.hidden = false; });
-    if (isIOS) {
-        box.hidden = false;
-        document.getElementById('hdInstallMsg').textContent = 'Ketuk tombol Bagikan di Safari, lalu "Tambahkan ke Layar Utama".';
-        document.getElementById('hdInstallGo').hidden = true;
-    }
-    document.getElementById('hdInstallGo').addEventListener('click', async () => {
-        if (!deferred) return;
-        deferred.prompt();
-        await deferred.userChoice;
-        deferred = null;
-        box.hidden = true;
-    });
-    document.getElementById('hdInstallX').addEventListener('click', () => {
-        box.hidden = true;
-        localStorage.setItem('hd_install_dismissed', '1');
-    });
 })();
 
 // Popup ulang tahun, sekali per hari
