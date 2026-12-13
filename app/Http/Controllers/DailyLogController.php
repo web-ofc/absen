@@ -23,17 +23,79 @@ class DailyLogController extends Controller
     /**
      * Display a listing of the resource.
      */
-    public function index()
+    public function index(Request $request)
     {
+        // Karyawan: tampilan daftar bergaya app (seperti Riwayat), hanya log miliknya sendiri.
+        if ($request->user()->role === 'user') {
+            return $this->karyawanIndex($request);
+        }
+
         return view('dashboard.dashboard-admin.dailylog.index');
+    }
+
+    private function karyawanIndex(Request $request)
+    {
+        $tz = 'Asia/Jakarta';
+        $month = preg_match('/^\d{4}-\d{2}$/', (string) $request->query('month')) ? $request->query('month') : Carbon::now($tz)->format('Y-m');
+        $filter = in_array($request->query('filter'), ['semua', 'hadir', 'cuti', 'sakit', 'lainnya'], true) ? $request->query('filter') : 'semua';
+        $current = Carbon::createFromFormat('Y-m', $month, $tz)->startOfMonth();
+
+        $logs = DailyLog::query()
+            ->where('karyawan_id', $request->user()->karyawan_id)
+            ->whereBetween('tanggal', [$current->toDateString(), $current->copy()->endOfMonth()->toDateString()])
+            ->orderByDesc('tanggal')
+            ->get(['tanggal', 'tipe_log', 'status_kehadiran', 'keterangan']);
+
+        $kind = function ($l) {
+            $st = strtolower((string) $l->status_kehadiran);
+            return match (true) {
+                $l->tipe_log === 'attendance' && str_contains($st, 'hadir') => 'hadir',
+                $l->tipe_log === 'cuti' || str_contains($st, 'cuti') => 'cuti',
+                str_contains($st, 'sakit') => 'sakit',
+                default => 'lainnya',
+            };
+        };
+        $counts = ['hadir' => 0, 'cuti' => 0, 'sakit' => 0, 'lainnya' => 0];
+        $items = [];
+        foreach ($logs as $l) {
+            $k = $kind($l);
+            $counts[$k]++;
+            if ($filter !== 'semua' && $filter !== $k) {
+                continue;
+            }
+            preg_match('/check\s*in:\s*(\d{1,2}:\d{2})/i', (string) $l->keterangan, $in);
+            preg_match('/check\s*out:\s*(\d{1,2}:\d{2})/i', (string) $l->keterangan, $out);
+            $items[] = [
+                'date' => Carbon::parse($l->tanggal)->toDateString(),
+                'kind' => $k,
+                'status' => (string) $l->status_kehadiran,
+                'time_in' => $in[1] ?? null,
+                'time_out' => $out[1] ?? null,
+                'note' => ($in || $out) ? null : $l->keterangan,
+            ];
+        }
+
+        $nowMonth = Carbon::now($tz)->startOfMonth();
+
+        return view('dashboard.dashboard-user.dailylog.index', [
+            'items' => $items,
+            'counts' => $counts,
+            'filter' => $filter,
+            'month' => $current->format('Y-m'),
+            'monthLabel' => $current->locale('id')->translatedFormat('F Y'),
+            'prevMonth' => $current->copy()->subMonth()->format('Y-m'),
+            'nextMonth' => $current->lt($nowMonth) ? $current->copy()->addMonth()->format('Y-m') : null,
+        ]);
     }
 
         public function getData(Request $request)
 {
     $query = DailyLog::with(['karyawan']);
 
-    // Filter by karyawan_id (jika ada request)
-    if ($request->has('karyawan_id') && $request->karyawan_id != '') {
+    // Karyawan hanya boleh melihat log miliknya sendiri (karyawan_id dari URL diabaikan).
+    if ($request->user()->role === 'user') {
+        $query->where('karyawan_id', $request->user()->karyawan_id);
+    } elseif ($request->has('karyawan_id') && $request->karyawan_id != '') {
         $query->where('karyawan_id', $request->karyawan_id);
     }
 
