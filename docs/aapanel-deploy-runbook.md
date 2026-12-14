@@ -38,36 +38,24 @@ mysqldump --single-transaction --routines --triggers -u <user_db> -p <nama_db> \
    $PHP artisan config:clear && $PHP artisan migrate:status
    ```
 
-### 0C. Tandai migrasi yang tabelnya sudah ada
-DB produksi punya tabel yang dibuat manual sehingga belum tercatat di tabel `migrations`; tanpa langkah ini
-`migrate` berhenti dengan error `Table already exists`. Daftar ini **harus dicocokkan dengan hasil gladi**
-(`migrate:status` + `SHOW TABLES;`), jangan dipakai buta. Daftar awal (catatan lama):
+### 0C. Perbaiki kunci tabel + tandai migrasi lama — `docs/sql/prod-prep-keys.sql`
+**Hasil gladi lokal 14-12-2026 (dump prod `db_absen_testing`, 129 user, 28.807 absensi):**
+- 4 tabel prod **tidak punya PRIMARY KEY / AUTO_INCREMENT**: `migrations`, `failed_jobs`, `hak_karyawans`,
+  `password_reset_tokens`. Akibatnya `migrate` langsung gagal: `Field 'id' doesn't have a default value`.
+- 13 migrasi `create_*` belum tercatat padahal tabelnya sudah ada (12 daftar lama + `schedule_overrides`).
+  `karyawans_without_users` tidak perlu ditandai (migrasinya `CREATE OR REPLACE VIEW`).
 
+Keduanya diperbaiki satu file SQL (jalankan **sekali**, sebelum `migrate`):
 ```bash
-$PHP artisan tinker --execute="
-\$alreadyRan = [
-    '2025_10_27_161212_create_jenis_kontraks_table',
-    '2025_11_11_134619_create_absensi_cuti_setengah_haris_table',
-    '2025_11_13_134648_create_izin_pulang_cepats_table',
-    '2025_11_13_171051_create_task_list_progress_table',
-    '2025_11_18_093603_create_kesehatans_table',
-    '2025_11_19_141948_create_calon_karyawans_table',
-    '2025_11_28_101239_create_balance_cutis_table',
-    '2026_01_02_135221_create_list_ptkps_table',
-    '2026_01_06_135627_create_karyawan_ptkp_histories_table',
-    '2026_01_08_092423_create_jenis_ters_table',
-    '2026_01_08_102049_create_range_brutos_table',
-    '2026_03_10_193421_create_announcements_table',
-];
-\$batch = ((int) DB::table('migrations')->max('batch')) + 1;
-foreach (\$alreadyRan as \$m) {
-    if (!DB::table('migrations')->where('migration', \$m)->exists()) {
-        DB::table('migrations')->insert(['migration' => \$m, 'batch' => \$batch]);
-        echo 'Marked Ran: ' . \$m . PHP_EOL;
-    }
-}
-"
+mysql -u <user_db> -p <nama_db> < docs/sql/prod-prep-keys.sql
+$PHP artisan migrate:status    # yang Pending tinggal 14: karyawans_without_users + 13 migrasi 2026_12_*
 ```
+
+Import dump ke DB gladi wajib **tanpa DEFINER** (user `db_absen_testing@localhost` tidak ada di server lain):
+```bash
+gunzip -c prod-XXXX.sql.gz | sed -E 's/ DEFINER=`[^`]+`@`[^`]+`//g' | mysql -u <user_gladi> -p haadhir_gladi
+```
+Di server prod sendiri tidak perlu (DB-nya tidak di-import ulang).
 
 ### 0D. Jalankan migrasi di gladi & cek hasil
 ```bash
@@ -77,7 +65,15 @@ $PHP artisan cuti:sync-periode
 $PHP artisan attendance:remind && $PHP artisan prayer:remind
 ```
 Cek manual di DB gladi: `SELECT * FROM saldo_cutis_view LIMIT 20;` (saldo masuk akal?), jumlah karyawan aktif,
-absensi bulan berjalan. Kalau ada error → perbaiki di kode, push, gladi ulang dari 0A sampai bersih.
+absensi bulan berjalan.
+
+Hasil gladi lokal 14-12-2026 setelah prep SQL: 14 migrasi **lolos semua**; tidak ada tabel/kolom yang hilang
+dibanding skema kode (prod malah punya kolom `created_by_id`/`updated_by_id` ekstra yang memang dipakai model,
+dan 4 view `v_history_*`, `v_karyawan_jabatan_and_perusahaan_new`, `v_proyeksi_potong_cuti` yang dipakai kode
+tapi tidak ada migrasinya — jangan dihapus). 9 view bisa di-query. Smoke test 498 route GET (admin & user, web +
+API mobile, DataTables via AJAX): 471 aman; sisanya bukan masalah DB (route `/create` yang memang tidak punya
+method, dan payroll/reimbursement yang memanggil server mypayroll). `cuti:sync-periode` membuat periode 2027 - 2028
+(perilaku normal: periode tahun depan dibuat lebih awal). Kalau ada error → perbaiki di kode, push, gladi ulang dari 0A sampai bersih.
 Selesai gladi: hapus `/root/gladi-haadhir` dan DB `haadhir_gladi`.
 
 ---
@@ -127,7 +123,9 @@ mysqldump --single-transaction --routines --triggers -u <user_db> -p <nama_db> \
 git fetch origin main && git reset --hard origin/main
 COMPOSER_ALLOW_SUPERUSER=1 $PHP /usr/bin/composer install --no-dev --optimize-autoloader --no-interaction
 
-# 4. Tandai migrasi lama (blok tinker 0C, pakai daftar hasil gladi), lalu migrasi
+# 4. Prep kunci tabel + tandai migrasi lama (SEKALI saja, lihat 0C), lalu migrasi
+mysql -u <user_db> -p <nama_db> < docs/sql/prod-prep-keys.sql
+$PHP artisan migrate:status
 $PHP artisan migrate --force
 $PHP artisan cuti:sync-periode
 
