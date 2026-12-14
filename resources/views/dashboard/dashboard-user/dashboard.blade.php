@@ -235,9 +235,37 @@
                 @endif
             </div>
 
+            {{-- ===== Peringatan kontrak: sudah berakhir / berakhir <= 30 hari ===== --}}
+            @php
+                $kontrakAlert = null;
+                if (!empty($kontrakInfo) && empty($kontrakInfo['is_permanent']) && !empty($kontrakInfo['end_date'])) {
+                    $endKontrak = \Carbon\Carbon::parse($kontrakInfo['end_date'])->startOfDay();
+                    $sisaHariKontrak = (int) now()->startOfDay()->diffInDays($endKontrak, false);
+                    $namaKontrak = $kontrakInfo['kode_kontrak'] ?: ($kontrakInfo['jenis_kontrak'] ?? 'kerja');
+                    $tglKontrak = $endKontrak->locale('id')->translatedFormat('j F Y');
+                    if ($sisaHariKontrak < 0) {
+                        $kontrakAlert = ['danger', 'Kontrak kerja sudah berakhir',
+                            "Kontrak {$namaKontrak} kamu berakhir pada {$tglKontrak}. Segera hubungi HR untuk perpanjangan kontrak."];
+                    } elseif ($sisaHariKontrak <= 30) {
+                        $kapan = $sisaHariKontrak === 0 ? 'hari ini' : "{$sisaHariKontrak} hari lagi";
+                        $kontrakAlert = ['warning', 'Kontrak kerja segera berakhir',
+                            "Kontrak {$namaKontrak} kamu berakhir pada {$tglKontrak} ({$kapan}). Hubungi HR bila perlu perpanjangan."];
+                    }
+                }
+            @endphp
+
             {{-- ===== Kartu kuning: aksi aktif hari ini (di bawah kartu rekap) ===== --}}
-            @if(count($activeCards))
+            @if(count($activeCards) || $kontrakAlert)
                 <div class="hd-a-active d-flex flex-column gap-3">
+                @if($kontrakAlert)
+                    <div class="hd-contract hd-contract-{{ $kontrakAlert[0] }}" role="alert">
+                        <span class="ic"><i class="ki-outline {{ $kontrakAlert[0] === 'danger' ? 'ki-information-2' : 'ki-time' }}"></i></span>
+                        <span class="flex-grow-1 min-w-0">
+                            <span class="ttl">{{ $kontrakAlert[1] }}</span>
+                            <span class="txt">{{ $kontrakAlert[2] }}</span>
+                        </span>
+                    </div>
+                @endif
                 @foreach($activeCards as [$cTitle, $cText, $cUrl, $cIcon, $cBtn])
                     <a href="{{ $cUrl }}" class="hd-active">
                         <span class="ic"><img src="{{ $ico($cIcon) }}" alt=""></span>

@@ -217,6 +217,19 @@ body.hd-karyawan .app-sidebar { background: var(--hd-card); border-right: 1px so
 }
 .hd-active .btn-go i { color: #fff; font-size: 14px; }
 
+/* Peringatan kontrak kerja (berakhir / segera berakhir) */
+.hd-contract { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 18px; border: 1px solid; }
+.hd-contract .ic { width: 46px; height: 46px; border-radius: 14px; background: #fff; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+.hd-contract .ic i { font-size: 26px; }
+.hd-contract .ttl { display: block; font-size: 14.5px; font-weight: 700; }
+.hd-contract .txt { display: block; font-size: 12.5px; margin-top: 2px; }
+.hd-contract-danger { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
+.hd-contract-danger .ic i { color: #dc2626; }
+.hd-contract-danger .txt { color: #b91c1c; }
+.hd-contract-warning { background: #fffbeb; border-color: #fde68a; color: #92400e; }
+.hd-contract-warning .ic i { color: #d97706; }
+.hd-contract-warning .txt { color: #78716c; }
+
 @media (max-width: 991.98px) {
     .hd-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "rekap" "leave" "menu" "act" "pend"; gap: 14px; }
 }
