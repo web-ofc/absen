@@ -18,6 +18,20 @@
     </div>
 
     <div class="card-body pt-0">
+        {{-- Panduan admin: aturan jadwal bulan puasa (Ramadhan) --}}
+        <div class="notice d-flex bg-light-primary rounded border-primary border border-dashed p-5 mb-7">
+            <i class="ki-duotone ki-information-5 fs-2tx text-primary me-4"><span class="path1"></span><span class="path2"></span><span class="path3"></span></i>
+            <div class="fw-semibold">
+                <h4 class="text-gray-900 fw-bold mb-2">Aturan jadwal bulan puasa (Ramadhan)</h4>
+                <ol class="fs-6 text-gray-700 mb-0 ps-5">
+                    <li class="mb-1"><strong>Schedule Override</strong> hanya untuk memajukan/mengubah <strong>jam masuk</strong> jadwal kerja (khusus jadwal HO). Jam masuk ini yang dipakai untuk menentukan telat atau tidak. Override <u>tidak</u> mengubah lama kerja.</li>
+                    <li class="mb-1"><strong>Lama kerja</strong> (syarat boleh check-out) tetap ikut <strong>Jam Kerja Per Hari</strong> masing-masing karyawan di <a href="{{ url('manage-user') }}">Manage User</a>: check-out = jam check-in + jam kerja per hari. Contoh: jam kerja 8,5 jam, check-in 08:10 → boleh check-out 16:40.</li>
+                    <li class="mb-1">Saat <strong>awal puasa</strong>: ubah Jam Kerja Per Hari karyawan <strong>flexible &amp; HO</strong> sesuai kebijakan (misal 9 → 8,5 jam). Divisi yang tidak berubah biarkan tetap (misal 9 jam).</li>
+                    <li><strong>Setelah puasa selesai</strong>: kembalikan Jam Kerja Per Hari karyawan tadi ke semula (misal 9 jam). Override otomatis berhenti di tanggal selesainya.</li>
+                </ol>
+            </div>
+        </div>
+
         <table class="table align-middle table-row-dashed fs-6 gy-5" id="override_table">
             <thead>
                 <tr class="text-start text-gray-500 fw-bold fs-7 text-uppercase gs-0">
