@@ -12,6 +12,8 @@ use App\Services\PayrollApiService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
+use App\Services\UserContextCacheService;
 
 class AccountApiController extends Controller
 {
@@ -76,6 +78,7 @@ class AccountApiController extends Controller
                     'role' => $user->role,
                     'initials' => $user->initials,
                     'photo_url' => $user->photo_url,
+                    'has_photo' => (bool) $user->photo,
                     'can_anytime' => (bool) $user->can_anytime,
                     'can_attend_anywhere' => (bool) $user->can_attend_anywhere,
                     ...app(\App\Services\FaceMobileService::class)->status($user),
@@ -140,6 +143,38 @@ class AccountApiController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Kata sandi berhasil diperbarui.',
+        ]);
+    }
+
+    /**
+     * POST /api/v1/mobile/profile/photo (multipart, field `photo`)
+     * Ganti foto profil sendiri; disimpan sama seperti ganti foto di web.
+     */
+    public function updatePhoto(Request $request)
+    {
+        $request->validate([
+            'photo' => ['required', 'image', 'mimes:jpeg,png,jpg,webp', 'max:5120'],
+        ], [
+            'photo.required' => 'Pilih foto dulu.',
+            'photo.image' => 'File harus berupa gambar.',
+            'photo.mimes' => 'Format foto harus JPG, PNG, atau WEBP.',
+            'photo.max' => 'Ukuran foto maksimal 5 MB.',
+        ]);
+
+        $user = $request->user();
+        $old = $user->photo;
+        $user->photo = $request->file('photo')->store('profiles', 'public');
+        $user->save();
+
+        if ($old && $old !== $user->photo && Storage::disk('public')->exists($old)) {
+            Storage::disk('public')->delete($old);
+        }
+        UserContextCacheService::forgetForUser($user->id);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Foto profil berhasil diperbarui.',
+            'data' => ['photo_url' => $user->photo_url, 'has_photo' => true],
         ]);
     }
 

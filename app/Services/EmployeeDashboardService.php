@@ -169,6 +169,7 @@ class EmployeeDashboardService
                 'initials' => $user->initials,
                 'role' => $user->role,
                 'photo_url' => $user->photo_url,
+                'has_photo' => (bool) $user->photo,
                 'karyawan_id' => $karyawanId,
                 'nik' => $karyawan->nik ?? null,
                 'start_date_cuti' => $karyawan->start_date_cuti ?? null,
