@@ -1,39 +1,50 @@
 # Runbook Deploy & Sinkronisasi aaPanel (`haadhir.id` — `krono-srv1`)
 
-Panduan aman memindahkan server produksi dari drop file manual ke **GitHub (`git pull`)**, menyinkronkan tabel `migrations` produksi tanpa crash, serta mengaktifkan **Queue Worker (`database`) + Realtime WebSocket (Soketi via Podman + Nginx `/ws/`)**.
+Panduan aman menaikkan kode terbaru ke produksi `haadhir.id`, yang selama ini di-deploy lewat upload file manual
+dan database-nya masih versi lama. Urutannya: **gladi di salinan DB → siapkan server → eksekusi malam hari →
+aktifkan cron & queue → build app ke URL produksi**.
+
+> [!WARNING]
+> Jangan langsung `git pull` + `migrate` di produksi. Ada ±40 migrasi baru, sebagian **mengubah data** (bukan cuma
+> menambah tabel): bikin ulang view `saldo_cutis_view`, hapus view-view lama (`testing`, `saldo_cutis_view_*`),
+> isi `start_date_cuti`, reset status wajah mobile. Semua harus lolos gladi dulu.
+
+Perintah di bawah memakai PHP 8.3 aaPanel: `PHP=/www/server/php/83/bin/php`.
+Semua `artisan` yang dijalankan sebagai root wajib ditutup `chown -R www:www storage bootstrap/cache`,
+kalau tidak scheduler/queue (user `www`) gagal menulis log & cache.
 
 ---
 
-## 1. Perbaikan Cepat di aaPanel (Zero Downtime)
-1. **PHP Configuration (`App Store → PHP 8.1 / 8.3 → Configuration`):**
-   - Ubah `memory_limit = 512` → `memory_limit = 512M` → Save & Restart PHP.
-2. **Production `.env` (`/www/wwwroot/haadhir.id/.env`):**
-   ```env
-   APP_ENV=production
-   APP_DEBUG=false
+## 0. Gladi Resik di Salinan DB Produksi (WAJIB sebelum hari H)
+
+### 0A. Dump DB produksi (di server prod)
+```bash
+mkdir -p /root/backup-haadhir
+mysqldump --single-transaction --routines --triggers -u <user_db> -p <nama_db> \
+  | gzip > /root/backup-haadhir/prod-$(date +%Y%m%d-%H%M).sql.gz
+```
+
+### 0B. Siapkan lingkungan gladi (di server staging `absen.finis.id`)
+1. aaPanel → Databases → buat DB baru `haadhir_gladi`, lalu import dump 0A ke situ.
+2. Salin folder staging ke folder terpisah (staging yang dipakai tester jangan diganggu):
+   ```bash
+   cp -a /www/wwwroot/absen.finis.id /root/gladi-haadhir && cd /root/gladi-haadhir
    ```
-   Jalankan: `php artisan config:clear`
-3. **Install dari App Store aaPanel:**
-   - **Supervisor Manager** (untuk `queue:work database`)
-   - **Redis** + ekstensi PHP `redis` *(opsional untuk cache/session lebih cepat)*
-   - **PHP 8.3** *(opsional; Soketi + `pusher-php-server` sudah jalan mulus di PHP 8.1 maupun 8.3)*
+3. Edit `/root/gladi-haadhir/.env`: `DB_DATABASE=haadhir_gladi` (user/password DB sesuaikan), `QUEUE_CONNECTION=sync`,
+   `FCM_ENABLED=false` supaya gladi tidak mengirim push ke HP karyawan.
+4. Lihat status migrasi:
+   ```bash
+   PHP=/www/server/php/83/bin/php
+   $PHP artisan config:clear && $PHP artisan migrate:status
+   ```
 
----
-
-## 2. Backup & Sinkronisasi `migrations` Produksi (WAJIB 1x Sebelum `php artisan migrate`)
-
-> [!IMPORTANT]
-> Ke-12 tabel lama sudah ada di DB produksi, namun belum tercatat di tabel `migrations`. Jalankan blok ini **1 kali saja** agar `php artisan migrate` selanjutnya 100% sehat tanpa error `Table already exists`.
+### 0C. Tandai migrasi yang tabelnya sudah ada
+DB produksi punya tabel yang dibuat manual sehingga belum tercatat di tabel `migrations`; tanpa langkah ini
+`migrate` berhenti dengan error `Table already exists`. Daftar ini **harus dicocokkan dengan hasil gladi**
+(`migrate:status` + `SHOW TABLES;`), jangan dipakai buta. Daftar awal (catatan lama):
 
 ```bash
-cd /www/wwwroot/haadhir.id
-
-# 1. Backup folder aplikasi + DB terlebih dahulu (simpan di /root/backup-haadhir)
-mkdir -p /root/backup-haadhir
-cp -a /www/wwwroot/haadhir.id /root/backup-haadhir/haadhir-$(date +%Y%m%d-%H%M)
-
-# 2. Tandai 12 migration lama (yang tabelnya sudah ADA) sebagai Ran
-php artisan tinker --execute="
+$PHP artisan tinker --execute="
 \$alreadyRan = [
     '2025_10_27_161212_create_jenis_kontraks_table',
     '2025_11_11_134619_create_absensi_cuti_setengah_haris_table',
@@ -58,35 +69,110 @@ foreach (\$alreadyRan as \$m) {
 "
 ```
 
+### 0D. Jalankan migrasi di gladi & cek hasil
+```bash
+$PHP artisan migrate --pretend      # lihat SQL yang akan jalan, cari yang mencurigakan
+$PHP artisan migrate --force
+$PHP artisan cuti:sync-periode
+$PHP artisan attendance:remind && $PHP artisan prayer:remind
+```
+Cek manual di DB gladi: `SELECT * FROM saldo_cutis_view LIMIT 20;` (saldo masuk akal?), jumlah karyawan aktif,
+absensi bulan berjalan. Kalau ada error → perbaiki di kode, push, gladi ulang dari 0A sampai bersih.
+Selesai gladi: hapus `/root/gladi-haadhir` dan DB `haadhir_gladi`.
+
 ---
 
-## 3. Pindah ke Deploy GitHub (`git pull`) di Server
-Setelah commit lokal di-push ke `origin main` (`https://github.com/web-ofc/absen.git`):
+## 1. Persiapan Server Produksi (sebelum hari H, tidak mengganggu user)
+
+1. **PHP 8.3** untuk site `haadhir.id` (samakan dengan staging) + ekstensi yang sama dengan staging.
+   PHP Configuration: `memory_limit = 512M`.
+2. **Supervisor Manager** dari App Store aaPanel (untuk queue worker). Redis opsional.
+3. **Cek perubahan yang hanya ada di server.** Produksi dulu di-deploy dengan upload manual, bisa jadi ada
+   hotfix yang tidak pernah masuk repo. Sebelum `reset --hard`, bandingkan:
+   ```bash
+   cd /www/wwwroot/haadhir.id
+   git config --global --add safe.directory /www/wwwroot/haadhir.id
+   # kalau belum repo git: git init && git remote add origin https://github.com/web-ofc/absen.git
+   git fetch origin main
+   git diff --stat origin/main      # file yang beda dengan repo; pindahkan yang penting ke repo dulu
+   ```
+4. **`.env` produksi** (`/www/wwwroot/haadhir.id/.env`) — tambahkan, jangan hapus yang ada:
+   ```env
+   APP_ENV=production
+   APP_DEBUG=false
+   QUEUE_CONNECTION=database
+   FCM_ENABLED=true
+   FCM_CREDENTIALS_PATH=storage/app/firebase-service-account.json
+   ```
+   Upload service account Firebase (lihat §4b). Realtime/Soketi (§4) opsional: tanpa itu app memakai polling 30 detik.
+5. Siapkan (belum dinyalakan) daemon queue & cron dari §2 langkah 8.
+
+---
+
+## 2. Hari H — Eksekusi (malam, di luar jam absen, ±30 menit)
 
 ```bash
 cd /www/wwwroot/haadhir.id
-git config --global --add safe.directory /www/wwwroot/haadhir.id
+PHP=/www/server/php/83/bin/php
 
-# Simpan semua file lokal server ke stash backup agar tidak hilang, lalu samakan ke origin/main
-git fetch origin main
-git reset --hard origin/main
+# 1. Maintenance mode
+$PHP artisan down
 
-# Install dependency baru (termasuk pusher/pusher-php-server)
-composer install --no-dev --optimize-autoloader --no-interaction
+# 2. Backup terbaru (folder + DB)
+cp -a /www/wwwroot/haadhir.id /root/backup-haadhir/haadhir-$(date +%Y%m%d-%H%M)
+mysqldump --single-transaction --routines --triggers -u <user_db> -p <nama_db> \
+  | gzip > /root/backup-haadhir/prod-hariH-$(date +%Y%m%d-%H%M).sql.gz
 
-# Jalankan seluruh migration baru (cuti, indexes, face_descriptor_mobile, notifications, user_devices, jobs)
-php artisan migrate --force
-php artisan cuti:sync-periode
+# 3. Kode terbaru (.env dan storage/ diabaikan git, tidak tertimpa)
+git fetch origin main && git reset --hard origin/main
+COMPOSER_ALLOW_SUPERUSER=1 $PHP /usr/bin/composer install --no-dev --optimize-autoloader --no-interaction
 
-# Refresh cache produksi
-php artisan optimize:clear
-php artisan config:cache
-php artisan route:cache
-php artisan view:cache
+# 4. Tandai migrasi lama (blok tinker 0C, pakai daftar hasil gladi), lalu migrasi
+$PHP artisan migrate --force
+$PHP artisan cuti:sync-periode
+
+# 5. Link storage (foto profil) + cache
+$PHP artisan storage:link
+$PHP artisan optimize:clear
+$PHP artisan config:cache && $PHP artisan route:cache && $PHP artisan view:cache
 chown -R www:www storage bootstrap/cache
+
+# 6. Buka lagi
+$PHP artisan up
+git log --oneline -1
 ```
 
-*(Catatan: `.env` dan `storage/` masuk `.gitignore`, sehingga tidak akan tertimpa oleh `git reset --hard origin/main`. Token `personal_access_tokens` untuk VPS `mypayroll` juga 100% aman di database.)*
+7. **Smoke test:** login admin web, absen web, halaman saldo cuti, laporan absensi, login dari app versi produksi.
+8. **Nyalakan queue & cron** (setelah migrasi, karena tabel `jobs` baru ada sesudahnya):
+   - aaPanel → Supervisor Manager → Add Daemon: Name `haadhir-queue`, User `www`, Run Dir `/www/wwwroot/haadhir.id`,
+     Command `/www/server/php/83/bin/php artisan queue:work database --sleep=2 --tries=3 --max-time=3600`.
+   - aaPanel → Cron → Shell Script, **tiap 1 menit**, wajib sebagai `www`:
+     ```bash
+     cd /www/wwwroot/haadhir.id && sudo -u www /www/server/php/83/bin/php artisan schedule:run >> /dev/null 2>&1
+     ```
+     Scheduler menjalankan `cuti:sync-periode` (00:05), `prayer:remind` & `attendance:remind` (tiap menit).
+   - Cek beberapa menit kemudian: `tail -n 50 storage/logs/laravel.log` bersih, dan pengingat absen masuk ke HP uji.
+
+### Rollback (kalau langkah 3–7 gagal)
+```bash
+$PHP artisan down
+rsync -a --delete /root/backup-haadhir/haadhir-<waktu>/ /www/wwwroot/haadhir.id/
+gunzip < /root/backup-haadhir/prod-hariH-<waktu>.sql.gz | mysql -u <user_db> -p <nama_db>
+chown -R www:www /www/wwwroot/haadhir.id/storage /www/wwwroot/haadhir.id/bootstrap/cache
+$PHP artisan up
+```
+
+---
+
+## 3. Aplikasi Mobile ke Produksi
+
+- Default app mengarah ke staging (`absen.finis.id`). Build untuk produksi / Play Store:
+  ```bash
+  flutter build appbundle --release --dart-define=API_BASE_URL=https://haadhir.id/api/v1
+  ```
+  (tambah `--dart-define=WS_URL=...` kalau Soketi di §4 sudah aktif).
+- DB staging terpisah dari produksi: **data wajah mobile & pengajuan yang dibuat di staging tidak ikut pindah**.
+  Karyawan perlu daftar wajah ulang di app produksi lalu di-approve admin — umumkan dari awal.
 
 ---
 
@@ -170,9 +256,9 @@ Lalu jalankan `php artisan config:cache` dan tambahkan daemon di **aaPanel → S
 - **Name:** `haadhir-queue`
 - **User:** `www`
 - **Run Dir:** `/www/wwwroot/haadhir.id`
-- **Command:** `/www/server/php/81/bin/php artisan queue:work database --sleep=2 --tries=3 --max-time=3600`
+- **Command:** `/www/server/php/83/bin/php artisan queue:work database --sleep=2 --tries=3 --max-time=3600`
 
-*(Ganti `81` menjadi `83` bila site sudah dipindah ke PHP 8.3.)*
+*(Sama dengan daemon di §2 langkah 8; cukup satu daemon.)*
 
 ---
 
