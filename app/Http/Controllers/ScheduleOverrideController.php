@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\ScheduleOverride;
 use App\Models\WorkSchedule;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
 use Yajra\DataTables\Facades\DataTables;
@@ -91,10 +90,8 @@ class ScheduleOverrideController extends Controller
 
     public function store(Request $request)
     {
-        // "all" = pasang override yang sama ke setiap jadwal kerja (semua karyawan).
-        $forAll = $request->work_schedule_id === 'all';
         $validator = Validator::make($request->all(), [
-            'work_schedule_id'    => $forAll ? 'required' : 'required|exists:work_schedules,id',
+            'work_schedule_id'    => 'required|exists:work_schedules,id',
             'start_date'          => 'required|date',
             'end_date'            => 'required|date|after_or_equal:start_date',
             'override_start_time' => 'required',
@@ -114,28 +111,16 @@ class ScheduleOverrideController extends Controller
         }
 
         try {
-            $scheduleIds = $forAll
-                ? WorkSchedule::pluck('id')->all()
-                : [(int) $request->work_schedule_id];
+            ScheduleOverride::create([
+                'work_schedule_id'    => $request->work_schedule_id,
+                'start_date'          => $request->start_date,
+                'end_date'            => $request->end_date,
+                'override_start_time' => $request->override_start_time,
+                'override_end_time'   => $request->override_end_time ?: null,
+                'reason'              => $request->reason,
+            ]);
 
-            DB::transaction(function () use ($scheduleIds, $request) {
-                foreach ($scheduleIds as $scheduleId) {
-                    ScheduleOverride::create([
-                        'work_schedule_id'    => $scheduleId,
-                        'start_date'          => $request->start_date,
-                        'end_date'            => $request->end_date,
-                        'override_start_time' => $request->override_start_time,
-                        'override_end_time'   => $request->override_end_time ?: null,
-                        'reason'              => $request->reason,
-                    ]);
-                }
-            });
-
-            $message = $forAll
-                ? 'Override berhasil disimpan untuk ' . count($scheduleIds) . ' jadwal kerja'
-                : 'Override berhasil disimpan';
-
-            return response()->json(['success' => true, 'message' => $message]);
+            return response()->json(['success' => true, 'message' => 'Override berhasil disimpan']);
         } catch (\Exception $e) {
             return response()->json(['success' => false, 'message' => 'Terjadi kesalahan: ' . $e->getMessage()], 500);
         }

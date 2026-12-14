@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Support\WorkHours;
 use App\Events\AttendanceRecorded;
 use App\Models\AbsensiCutiSetengahHari;
 use App\Models\Attendance;
@@ -406,7 +405,7 @@ class AttendanceMobileService
         $expected = $this->expectedCheckout($user, $timeIn);
         $missed = $now->gt($expected->copy()->addHours(self::MISSED_CHECKOUT_GRACE_HOURS));
 
-        $requiredHours = $this->requiredHours($user, $timeIn);
+        $requiredHours = $this->requiredHours($user);
         $workedHours = $timeIn->floatDiffInHours($now, false);
 
         if (!$missed && $workedHours < ($requiredHours - 0.01)) {
@@ -605,10 +604,10 @@ class AttendanceMobileService
         }, $dates);
     }
 
-    /** Minimal jam kerja; ikut durasi schedule override bila sedang aktif. */
-    private function requiredHours(User $user, Carbon $timeIn): float
+    private function requiredHours(User $user): float
     {
-        return WorkHours::required($user, $timeIn);
+        $h = (float) ($user->daily_work_hours ?: 9.0);
+        return $h > 0 ? $h : 9.0;
     }
 
     /**
@@ -624,7 +623,7 @@ class AttendanceMobileService
 
     private function expectedCheckout(User $user, Carbon $timeIn): Carbon
     {
-        $byHours = $timeIn->copy()->addMinutes((int) round($this->requiredHours($user, $timeIn) * 60));
+        $byHours = $timeIn->copy()->addMinutes((int) round($this->requiredHours($user) * 60));
         $schedule = $user->workSchedule;
         if (!$schedule || $user->can_anytime) {
             return $byHours;

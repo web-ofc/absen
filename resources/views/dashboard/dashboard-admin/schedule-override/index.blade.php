@@ -61,7 +61,6 @@
                             <label class="required fs-6 fw-semibold mb-2">Jadwal Kerja</label>
                             <select class="form-select" name="work_schedule_id" id="work_schedule_id" data-control="select2" data-placeholder="Pilih Jadwal Kerja" data-dropdown-parent="#modal_form">
                                 <option value="">Pilih Jadwal Kerja</option>
-                                <option value="all">Semua jadwal kerja (semua karyawan)</option>
                                 @foreach($workSchedules as $schedule)
                                     <option value="{{ $schedule->id }}">
                                         {{ $schedule->name }}

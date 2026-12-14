@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Support\WorkHours;
 use App\Models\Attendance;
 use App\Models\Geozone;
 use App\Models\User;
@@ -206,10 +205,7 @@ class AttendanceController extends Controller
             ->first();
 
         $predictedTimeOut = null;
-        $requiredHours = WorkHours::required(
-            $user,
-            $lastAttendance ? Carbon::parse($lastAttendance->time_in, 'Asia/Jakarta') : Carbon::now('Asia/Jakarta')
-        );
+        $requiredHours = (float) ($user->daily_work_hours ?? 9.0);
 
         if ($lastAttendance && is_null($lastAttendance->time_out)) {
             $timeIn = Carbon::parse($lastAttendance->time_in, 'Asia/Jakarta');
@@ -496,10 +492,7 @@ class AttendanceController extends Controller
             $jamKerja = Carbon::parse($lastAttendance->time_in, 'Asia/Jakarta')
                 ->floatDiffInHours($serverTime);
 
-            $requiredHours = WorkHours::required(
-                $authenticatedUser,
-                Carbon::parse($lastAttendance->time_in, 'Asia/Jakarta')
-            );
+            $requiredHours = (float) ($authenticatedUser->daily_work_hours ?? 9.0);
 
             // Toleransi 0.01 jam (36 detik) untuk menghindari masalah pembulatan
             if ($jamKerja < ($requiredHours - 0.01)) {
@@ -599,12 +592,7 @@ class AttendanceController extends Controller
 
         $predictedTimeOut = null;
         $checkoutNote = null;
-        $requiredHours = WorkHours::required(
-            $user,
-            $lastAttendance && $lastAttendance->time_in
-                ? Carbon::parse($lastAttendance->time_in, 'Asia/Jakarta')
-                : Carbon::now('Asia/Jakarta')
-        );
+        $requiredHours = (float) ($user->daily_work_hours ?? 9.0);
 
         if ($lastAttendance && $lastAttendance->time_in && !$lastAttendance->time_out) {
             $timeIn = Carbon::parse($lastAttendance->time_in, 'Asia/Jakarta');
@@ -950,10 +938,7 @@ class AttendanceController extends Controller
             $jamKerja = Carbon::parse($lastAttendance->time_in, 'Asia/Jakarta')
                 ->floatDiffInHours($serverTime);
 
-            $requiredHours = WorkHours::required(
-                $authenticatedUser,
-                Carbon::parse($lastAttendance->time_in, 'Asia/Jakarta')
-            );
+            $requiredHours = (float) ($authenticatedUser->daily_work_hours ?? 9.0);
 
             if ($jamKerja < ($requiredHours - 0.01)) {
                 $remainingHours = $requiredHours - $jamKerja;
