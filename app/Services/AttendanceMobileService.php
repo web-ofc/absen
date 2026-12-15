@@ -311,6 +311,7 @@ class AttendanceMobileService
         if ($face['error']) {
             Log::warning('Mobile attendance face rejected', [
                 'user_id' => $user->id, 'code' => $face['error'], 'distance' => $face['distance'],
+                'nearest_user_id' => $face['nearest_user_id'] ?? null, 'nearest_distance' => $face['nearest_distance'] ?? null,
             ]);
             return $fail(422, $face['error'], match ($face['error']) {
                 'FACE_DIMENSION_MISMATCH' => 'Versi data wajah tidak cocok. Silakan daftar ulang wajah.',

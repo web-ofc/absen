@@ -166,7 +166,53 @@ class FaceMobileService
             return ['error' => 'FACE_MISMATCH', 'distance' => $distance];
         }
 
+        // Cegah titip absen: wajah yang lebih mirip karyawan lain yang terdaftar daripada pemilik akun ditolak.
+        if (config('face.mobile_identity_check', true)) {
+            $nearest = $this->nearestOtherUser($user, $probe);
+            if ($nearest && self::isCloserToOther($distance, $nearest['distance'], (float) config('face.mobile_identity_margin', 0.05))) {
+                return [
+                    'error' => 'FACE_MISMATCH',
+                    'distance' => $distance,
+                    'nearest_user_id' => $nearest['user_id'],
+                    'nearest_distance' => $nearest['distance'],
+                ];
+            }
+        }
+
         return ['error' => null, 'distance' => $distance];
+    }
+
+    /** Wajah dianggap milik orang lain bila jaraknya ke karyawan lain lebih dekat (dengan margin) daripada ke pemilik akun. */
+    public static function isCloserToOther(float $ownDistance, float $otherDistance, float $margin): bool
+    {
+        return $otherDistance + $margin < $ownDistance;
+    }
+
+    /**
+     * Karyawan lain dengan wajah mobile aktif yang paling mirip dengan vektor ini.
+     *
+     * @return array{user_id: int, distance: float}|null
+     */
+    public function nearestOtherUser(User $user, array $probe): ?array
+    {
+        $best = null;
+        $others = User::query()
+            ->whereNotNull('face_descriptor_mobile')
+            ->where('id', '<>', $user->id)
+            ->pluck('face_descriptor_mobile', 'id');
+
+        foreach ($others as $id => $json) {
+            $vector = json_decode((string) $json, true);
+            if (!is_array($vector) || count($vector) !== count($probe)) {
+                continue;
+            }
+            $d = $this->distance($probe, array_map('floatval', $vector));
+            if ($d !== null && ($best === null || $d < $best['distance'])) {
+                $best = ['user_id' => (int) $id, 'distance' => $d];
+            }
+        }
+
+        return $best;
     }
 
     /** Jarak Euclidean antara dua vektor yang sudah dinormalisasi L2. */
