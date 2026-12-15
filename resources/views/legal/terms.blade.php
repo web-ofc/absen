@@ -1,11 +1,12 @@
 @extends('legal.layout')
 @section('title', 'Ketentuan Layanan')
-@section('effective', '11 Desember 2026')
+@section('effective', '15 Desember 2026')
 
 @section('content')
 <section>
-    <p>Dengan masuk dan menggunakan aplikasi Haadhir, kamu menyetujui ketentuan berikut. Ketentuan ini melengkapi
-        peraturan kerja perusahaan tempat kamu bekerja.</p>
+    <p>Haadhir dikembangkan dan dikelola oleh <strong>Kandias</strong> (pengembang perorangan) untuk dipakai perusahaan
+        tempat kamu bekerja. Dengan masuk dan menggunakan aplikasi Haadhir, kamu menyetujui ketentuan berikut.
+        Ketentuan ini melengkapi peraturan kerja perusahaan tempat kamu bekerja.</p>
 </section>
 
 <section>
@@ -14,6 +15,7 @@
         <li>Akun dibuat oleh HR dan hanya boleh dipakai oleh pemiliknya.</li>
         <li>Jaga kerahasiaan kata sandimu. Segera hubungi HR bila akunmu dipakai orang lain.</li>
         <li>Akun dapat dinonaktifkan bila hubungan kerja berakhir atau terjadi pelanggaran.</li>
+        <li>Kamu dapat meminta penghapusan akun dan data lewat halaman <a href="{{ route('legal.delete-account') }}">Hapus Akun & Data</a>.</li>
     </ul>
 </section>
 

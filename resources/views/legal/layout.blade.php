@@ -24,12 +24,12 @@
 <body>
 <header>
     <h1>@yield('title')</h1>
-    <p>Aplikasi Haadhir · Berlaku sejak @yield('effective')</p>
+    <p>Aplikasi Haadhir oleh Kandias · Berlaku sejak @yield('effective')</p>
 </header>
 <main>
     @yield('content')
     <p class="muted">Pertanyaan tentang dokumen ini? Hubungi kami di
-        <a href="mailto:kandias203@gmail.com">kandias203@gmail.com</a>.</p>
+        <a href="mailto:kronodevops@gmail.com">kronodevops@gmail.com</a>.</p>
 </main>
 </body>
 </html>
