@@ -38,7 +38,8 @@ async function boot() {
 
 /** Baca foto (otomatis tegak sesuai EXIF), kecilkan bila terlalu besar, jadikan tensor RGB. */
 async function loadImage(file) {
-  const { data, info } = await sharp(file)
+  // failOn 'none': foto JPEG yang sedikit rusak / tidak standar tetap dibaca (libvips bawaan terlalu ketat).
+  const { data, info } = await sharp(file, { failOn: 'none' })
     .rotate()
     .resize({ width: MAX_SIDE, height: MAX_SIDE, fit: 'inside', withoutEnlargement: true })
     .removeAlpha()
