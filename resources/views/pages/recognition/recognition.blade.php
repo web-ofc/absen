@@ -755,6 +755,7 @@ document.addEventListener("DOMContentLoaded", function () {
     let isSubmitting = false;
     let faceMatcher = null;
     let modelsLoaded = false;
+    let cameraOpening = false;
     let videoStarted = false;
 
     let bootMessage = { title: 'Memuat...', hint: '' };
@@ -1373,11 +1374,30 @@ document.addEventListener("DOMContentLoaded", function () {
         }
     }
 
+    // Status persiapan pengenal wajah yang jujur: tahap + detik berjalan (pertama kali bisa ±10 detik).
+    let modelPhase = '';
+    let modelStartedAt = 0;
+    function refreshModelStatus() {
+        if (modelsLoaded || bootFailed) return;
+        const secs = Math.max(0, Math.round((Date.now() - modelStartedAt) / 1000));
+        if (videoStarted) {
+            bootMessage = { title: 'Kamera siap', hint: `Menyelesaikan pengenal wajah... ${secs} dtk` };
+        } else if (!cameraOpening) {
+            bootMessage = { title: 'Menyiapkan pengenal wajah...', hint: `${modelPhase} · ${secs} dtk (pertama kali bisa ±10 dtk)` };
+        }
+        updateButtonState();
+    }
+
     async function loadModels() {
         if (modelsLoaded || bootFailed) return;
 
-        bootMessage = { title: 'Menyiapkan pengenal wajah...', hint: 'Hanya sebentar' };
-        updateButtonState();
+        modelPhase = 'Mengunduh data wajah';
+        modelStartedAt = Date.now();
+        refreshModelStatus();
+        const ticker = setInterval(() => {
+            if (modelsLoaded || bootFailed) return clearInterval(ticker);
+            refreshModelStatus();
+        }, 1000);
 
         // iPhone/iPad: matikan "packing" WebGL TensorFlow (versi lama face-api) yang dikenal
         // bikin Safari iOS macet/hasil kacau. Sedikit lebih lambat, tapi stabil.
@@ -1392,8 +1412,11 @@ document.addEventListener("DOMContentLoaded", function () {
                 faceapi.nets.faceLandmark68Net.loadFromUri(modelPath),
                 faceapi.nets.faceRecognitionNet.loadFromUri(modelPath)
             ]);
+            modelPhase = 'Memanaskan pengenal wajah';
+            refreshModelStatus();
             await warmUpModels();
             modelsLoaded = true;
+            if (videoStarted) startFaceRecognition();
         } catch (error) {
             console.error('Model loading error:', error);
             bootFailed = true;
@@ -1405,6 +1428,7 @@ document.addEventListener("DOMContentLoaded", function () {
     function startVideo() {
         if (videoStarted || bootFailed) return;
 
+        cameraOpening = true;
         bootMessage = { title: 'Membuka kamera...', hint: '' };
         updateButtonState();
 
@@ -1428,12 +1452,15 @@ document.addEventListener("DOMContentLoaded", function () {
             video.onloadedmetadata = () => {
                 video.play().then(() => {
                     videoStarted = true;
+                    cameraOpening = false;
+                    refreshModelStatus();
                     updateButtonState();
                     startFaceRecognition();
                 });
             };
         })
         .catch(err => {
+            cameraOpening = false;
             console.error('Camera error:', err);
             bootFailed = true;
             bootMessage = { title: 'Kamera tidak bisa diakses', hint: 'Izinkan akses kamera di pengaturan browser' };
@@ -1906,13 +1933,17 @@ document.addEventListener("DOMContentLoaded", function () {
         bootMessage = { title: 'Memuat profil...', hint: '' };
         updateButtonState();
 
-        // Profil, model wajah, dan popup aturan berjalan bersamaan (dulu berurutan);
-        // scan tetap baru mulai setelah user menekan "Saya Mengerti".
+        // Profil, model wajah, dan popup aturan berjalan bersamaan (dulu berurutan).
+        // Scan tetap baru mulai setelah user menekan "Saya Mengerti" dan model siap.
         const rulesAcknowledged = showRulesNotice();
-        await Promise.all([loadUserGeozones(), loadModels()]);
+        const modelsReady = loadModels();
+        await loadUserGeozones();
         await rulesAcknowledged;
 
+        // Kamera langsung dibuka (karyawan sudah melihat wajahnya) sementara pengenal wajah selesai disiapkan.
         startVideo();
+        await modelsReady;
+        startFaceRecognition();
     })();
 });
 </script>
