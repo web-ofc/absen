@@ -3,7 +3,7 @@
 namespace Tests\Unit;
 
 use App\Services\WebFaceVerifier;
-use PHPUnit\Framework\TestCase;
+use Tests\TestCase;
 
 class WebFaceVerifierTest extends TestCase
 {
@@ -21,5 +21,14 @@ class WebFaceVerifierTest extends TestCase
     {
         $this->assertSame(0.0, WebFaceVerifier::distance([0.1, 0.2], [0.1, 0.2]));
         $this->assertSame(5.0, WebFaceVerifier::distance([0, 0], [3, 4]));
+    }
+
+    public function test_same_person_registered_on_two_accounts_is_not_treated_as_proxy_attendance(): void
+    {
+        config(['face.web_model_max_distance' => 0.5]);
+        // Staging 16-12-2026: wajah Kandias juga terdaftar di akun tes -> jarak dua wajah terdaftar kecil.
+        $this->assertTrue(WebFaceVerifier::isSamePersonRegistration(0.30));
+        // Karyawan berbeda: jarak wajah terdaftar jauh -> tetap titip absen.
+        $this->assertFalse(WebFaceVerifier::isSamePersonRegistration(0.62));
     }
 }

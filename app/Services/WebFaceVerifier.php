@@ -86,8 +86,19 @@ class WebFaceVerifier
         }
 
         // Titip absen: wajah lebih mirip karyawan lain yang terdaftar daripada pemilik akun.
+        // Pengecualian: wajah terdaftar kedua akun itu orang yang sama (mis. akun tes / reviewer berwajah
+        // pemilik) = pendaftaran ganda, bukan titip absen.
         $nearest = $this->nearestOtherUser($user, $probe);
         if ($nearest && FaceMobileService::isCloserToOther($distance, $nearest['distance'], (float) config('face.web_model_identity_margin', 0.02))) {
+            $registeredGap = self::distance($ownDescriptor, $nearest['vector']);
+            if (self::isSamePersonRegistration($registeredGap)) {
+                \Illuminate\Support\Facades\Log::info('Wajah web terdaftar ganda (orang yang sama di dua akun)', [
+                    'user_id' => $user->id, 'other_user_id' => $nearest['user_id'], 'registered_distance' => $registeredGap,
+                ]);
+
+                return ['error' => null, 'distance' => $distance, 'faces' => (int) $result['faces']];
+            }
+
             return [
                 'error' => 'FACE_MISMATCH',
                 'distance' => $distance,
@@ -100,7 +111,13 @@ class WebFaceVerifier
         return ['error' => null, 'distance' => $distance, 'faces' => (int) $result['faces']];
     }
 
-    /** @return array{user_id: int, distance: float}|null */
+    /** Dua wajah terdaftar dianggap orang yang sama bila jaraknya di bawah batas cocok absen. */
+    public static function isSamePersonRegistration(float $registeredDistance): bool
+    {
+        return $registeredDistance <= (float) config('face.web_model_max_distance', 0.5);
+    }
+
+    /** @return array{user_id: int, distance: float, vector: array}|null */
     public function nearestOtherUser(User $user, array $probe): ?array
     {
         $best = null;
@@ -118,7 +135,7 @@ class WebFaceVerifier
             }
             $d = self::distance($probe, $vector);
             if ($best === null || $d < $best['distance']) {
-                $best = ['user_id' => (int) $id, 'distance' => $d];
+                $best = ['user_id' => (int) $id, 'distance' => $d, 'vector' => $vector];
             }
         }
 
