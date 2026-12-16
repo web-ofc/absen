@@ -5,7 +5,8 @@
  * face-api yang SAMA dengan absen web (public/models: tiny face detector + 68 landmark +
  * face recognition). Hasilnya dibandingkan Laravel dengan users.face_descriptor (wajah web).
  *
- * Hanya mendengarkan 127.0.0.1. Tanpa modul native TensorFlow: backend WebAssembly.
+ * Default hanya mendengarkan 127.0.0.1 (di Docker: FACE_SERVICE_HOST=0.0.0.0 + port dipetakan ke 127.0.0.1).
+ * Tanpa modul native TensorFlow: backend WebAssembly.
  *
  *   GET  /health                       -> { ok: true, backend }
  *   POST /descriptor  { "path": "..." } -> { faces, descriptor|null, score, width, height }
@@ -16,7 +17,7 @@ const sharp = require('sharp');
 const faceapi = require('@vladmandic/face-api/dist/face-api.node-wasm.js');
 const wasm = require('@tensorflow/tfjs-backend-wasm');
 
-const HOST = '127.0.0.1';
+const HOST = process.env.FACE_SERVICE_HOST || '127.0.0.1';
 const PORT = Number(process.env.FACE_SERVICE_PORT || 3910);
 const MODELS = process.env.FACE_SERVICE_MODELS || path.join(__dirname, '..', 'public', 'models');
 const MAX_SIDE = 1024;
