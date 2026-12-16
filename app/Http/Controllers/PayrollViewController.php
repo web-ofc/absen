@@ -104,10 +104,10 @@ class PayrollViewController extends Controller
      */
     public function notifySlipReleased(Request $request)
     {
-        if (!$request->user() || $request->user()->role !== 'admin') {
+        if (!$request->user() || ($request->user()->role !== 'admin' && !self::isIntegrationToken($request->user()->currentAccessToken()))) {
             return response()->json([
                 'success' => false,
-                'message' => 'Hanya admin yang diizinkan mengirim notifikasi slip gaji.',
+                'message' => 'Hanya admin atau token integrasi payroll yang diizinkan mengirim notifikasi slip gaji.',
             ], 403);
         }
 
@@ -183,6 +183,24 @@ class PayrollViewController extends Controller
             'notified_count'     => $notifiedCount,
             'skipped_no_account' => $skippedNoAccount,
         ]);
+    }
+
+    /**
+     * Token integrasi internal (mis. sallary-apps): token API asli (bukan sesi web), bukan token aplikasi
+     * mobile, dan punya izin "*" atau "payroll:notify". Token sallary-apps milik akun ber-role user,
+     * jadi cek admin saja membuat notif slip gaji selalu ditolak 403.
+     */
+    public static function isIntegrationToken(mixed $token): bool
+    {
+        if (!$token instanceof \Laravel\Sanctum\PersonalAccessToken) {
+            return false;
+        }
+        $abilities = (array) $token->abilities;
+        if (in_array('mobile', $abilities, true)) {
+            return false;
+        }
+
+        return in_array('*', $abilities, true) || in_array('payroll:notify', $abilities, true);
     }
 
     private function formatPeriodeLabel(string $periode): string
