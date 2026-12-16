@@ -26,3 +26,4 @@ yarn-error.log
 *firebase*service*account*.json
 *-firebase-adminsdk-*.json
 storage/app/firebase/
+/face-service/node_modules

@@ -1,0 +1,25 @@
+<?php
+
+namespace Tests\Unit;
+
+use App\Services\WebFaceVerifier;
+use PHPUnit\Framework\TestCase;
+
+class WebFaceVerifierTest extends TestCase
+{
+    public function test_parse_descriptor_accepts_only_128_numbers(): void
+    {
+        $ok = json_encode(array_fill(0, 128, 0.1));
+        $this->assertCount(128, WebFaceVerifier::parseDescriptor($ok));
+        $this->assertNull(WebFaceVerifier::parseDescriptor(json_encode(array_fill(0, 127, 0.1))));
+        $this->assertNull(WebFaceVerifier::parseDescriptor('[0.1, "x"]'));
+        $this->assertNull(WebFaceVerifier::parseDescriptor(null));
+        $this->assertNull(WebFaceVerifier::parseDescriptor('rusak'));
+    }
+
+    public function test_distance_matches_plain_euclidean_like_face_api(): void
+    {
+        $this->assertSame(0.0, WebFaceVerifier::distance([0.1, 0.2], [0.1, 0.2]));
+        $this->assertSame(5.0, WebFaceVerifier::distance([0, 0], [3, 4]));
+    }
+}

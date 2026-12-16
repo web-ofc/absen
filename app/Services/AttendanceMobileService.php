@@ -30,8 +30,10 @@ class AttendanceMobileService
     private const CHECKIN_FALLBACK_SHIFT_HOURS = 9;
     private const MISSED_CHECKOUT_GRACE_HOURS = 6;
 
-    public function __construct(private readonly FaceMobileService $faceService)
-    {
+    public function __construct(
+        private readonly FaceMobileService $faceService,
+        private readonly WebFaceVerifier $webFace,
+    ) {
     }
 
     public function getConfig(User $user): array
@@ -54,7 +56,10 @@ class AttendanceMobileService
                 || $user->hasOutsideZonecheduleToday(),
             'max_gps_accuracy_meters' => self::MAX_GPS_ACCURACY_METERS,
             ...$this->faceService->status($user),
-            'face_max_distance' => (float) config('face.mobile_max_distance'),
+            // Bila wajah dicek dengan model web di server, pre-check MobileFaceNet di HP dimatikan (jarak maks 2.0).
+            'face_max_distance' => $this->webFace->enabled() && $this->webFace->webDescriptor($user) !== null
+                ? 2.0
+                : (float) config('face.mobile_max_distance'),
             'face_descriptor_mobile' => $user->face_descriptor_mobile ? json_decode($user->face_descriptor_mobile, true) : null,
             'geozones' => $geozones,
             'next_action' => $state['next_action'],
@@ -298,27 +303,51 @@ class AttendanceMobileService
             return $fail(422, 'MOCK_LOCATION', 'Lokasi palsu terdeteksi. Matikan aplikasi pengubah lokasi (fake GPS), lalu coba lagi.');
         }
 
-        // 2. Wajah: wajib sudah disetujui HR, lolos cek wajah hidup, dan cocok menurut hitungan server
-        if (empty($user->face_descriptor_mobile)) {
-            return $fail(403, 'FACE_NOT_APPROVED', $user->face_mobile_status === 'pending'
-                ? 'Data wajah Anda masih menunggu persetujuan HR.'
-                : 'Data wajah belum terdaftar atau belum disetujui HR.', $this->faceService->status($user));
-        }
+        // 2. Wajah. Bila wajah web terdaftar dan face-service aktif: foto absen dicek dengan model yang
+        //    sama dengan absen web (lebih akurat). Selain itu: vektor MobileFaceNet dari HP (cara lama).
         if (!filter_var($input['liveness_verified'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
             return $fail(422, 'LIVENESS_FAILED', 'Verifikasi wajah hidup gagal. Silakan scan ulang.');
         }
-        $face = $this->faceService->verify($user, (array) ($input['face_descriptor'] ?? []));
+
+        $face = null;
+        $webDescriptor = $this->webFace->enabled() ? $this->webFace->webDescriptor($user) : null;
+        if ($webDescriptor !== null) {
+            [$photoPath, $isTemp] = WebFaceVerifier::photoPath($photoFile, $input['photo'] ?? null);
+            if ($photoPath !== null) {
+                try {
+                    $face = ['method' => 'web'] + $this->webFace->verify($user, $webDescriptor, $photoPath);
+                } catch (\Throwable $e) {
+                    Log::warning('face-service tidak tersedia, pakai verifikasi mobile', ['user_id' => $user->id, 'error' => $e->getMessage()]);
+                } finally {
+                    if ($isTemp) {
+                        @unlink($photoPath);
+                    }
+                }
+            }
+        }
+
+        if ($face === null) {
+            if (empty($user->face_descriptor_mobile)) {
+                return $fail(403, 'FACE_NOT_APPROVED', $user->face_mobile_status === 'pending'
+                    ? 'Data wajah Anda masih menunggu persetujuan HR.'
+                    : 'Data wajah belum terdaftar atau belum disetujui HR.', $this->faceService->status($user));
+            }
+            $face = ['method' => 'mobile'] + $this->faceService->verify($user, (array) ($input['face_descriptor'] ?? []));
+        }
+
         if ($face['error']) {
             Log::warning('Mobile attendance face rejected', [
-                'user_id' => $user->id, 'code' => $face['error'], 'distance' => $face['distance'],
+                'user_id' => $user->id, 'method' => $face['method'], 'code' => $face['error'], 'distance' => $face['distance'],
                 'nearest_user_id' => $face['nearest_user_id'] ?? null, 'nearest_distance' => $face['nearest_distance'] ?? null,
             ]);
             return $fail(422, $face['error'], match ($face['error']) {
+                'FACE_NOT_DETECTED' => 'Wajah tidak terlihat jelas di foto. Pastikan wajah di tengah dan cukup terang, lalu scan ulang.',
                 'FACE_DIMENSION_MISMATCH' => 'Versi data wajah tidak cocok. Silakan daftar ulang wajah.',
                 'FACE_REPLAY', 'FACE_INVALID' => 'Data wajah tidak valid. Silakan scan ulang.',
                 default => 'Wajah tidak cocok dengan data yang terdaftar.',
             });
         }
+        Log::info('Mobile attendance face verified', ['user_id' => $user->id, 'method' => $face['method'], 'distance' => $face['distance']]);
         $faceDistance = $face['distance'];
 
         // 3. Validasi GPS & Geozone (kecuali can_attend_anywhere, jadwal WFH, atau luar zona approved hari ini)

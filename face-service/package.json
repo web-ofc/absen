@@ -1,0 +1,19 @@
+{
+  "name": "haadhir-face-service",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Hitung vektor wajah dari foto absen app pakai model face-api yang sama dengan absen web.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@tensorflow/tfjs": "4.22.0",
+    "@tensorflow/tfjs-backend-wasm": "4.22.0",
+    "@vladmandic/face-api": "1.7.15",
+    "sharp": "0.33.5"
+  }
+}
