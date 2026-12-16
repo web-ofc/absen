@@ -1348,6 +1348,31 @@ document.addEventListener("DOMContentLoaded", function () {
         return canvas.toDataURL("image/jpeg", 0.85);
     }
 
+    /**
+     * Deteksi pertama TensorFlow (WebGL) lambat 1-3 detik karena menyusun shader GPU.
+     * Jalankan sekali pada gambar kosong saat popup aturan masih dibaca, supaya begitu
+     * kamera menyala wajah langsung terdeteksi. Ukuran 160 & 224 = ukuran yang dipakai scan.
+     */
+    async function warmUpModels() {
+        try {
+            const blank = document.createElement('canvas');
+            blank.width = blank.height = 224;
+            const ctx = blank.getContext('2d');
+            ctx.fillStyle = '#808080';
+            ctx.fillRect(0, 0, 224, 224);
+            for (const inputSize of [160, 224]) {
+                await faceapi.detectAllFaces(blank, new faceapi.TinyFaceDetectorOptions({ inputSize, scoreThreshold: 0.4 }));
+            }
+            const face = document.createElement('canvas');
+            face.width = face.height = 150;
+            face.getContext('2d').drawImage(blank, 0, 0, 150, 150);
+            await faceapi.nets.faceLandmark68Net.detectLandmarks(face);
+            await faceapi.computeFaceDescriptor(face);
+        } catch (e) {
+            console.warn('Warm-up model dilewati:', e);
+        }
+    }
+
     async function loadModels() {
         if (modelsLoaded || bootFailed) return;
 
@@ -1367,6 +1392,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 faceapi.nets.faceLandmark68Net.loadFromUri(modelPath),
                 faceapi.nets.faceRecognitionNet.loadFromUri(modelPath)
             ]);
+            await warmUpModels();
             modelsLoaded = true;
         } catch (error) {
             console.error('Model loading error:', error);
@@ -1879,11 +1905,11 @@ document.addEventListener("DOMContentLoaded", function () {
     (async () => {
         bootMessage = { title: 'Memuat profil...', hint: '' };
         updateButtonState();
-        await loadUserGeozones();
 
-        // Popup tampil sambil model dimuat; scan baru mulai setelah user menekan "Saya Mengerti"
+        // Profil, model wajah, dan popup aturan berjalan bersamaan (dulu berurutan);
+        // scan tetap baru mulai setelah user menekan "Saya Mengerti".
         const rulesAcknowledged = showRulesNotice();
-        await loadModels();
+        await Promise.all([loadUserGeozones(), loadModels()]);
         await rulesAcknowledged;
 
         startVideo();

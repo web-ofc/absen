@@ -22,6 +22,10 @@
 
 # Cache 7 hari untuk aset vendor yang jarang berubah. File buatan sendiri tidak ikut.
 <IfModule mod_headers.c>
+    # Model face-api (6,8 MB) tidak pernah berubah: simpan 30 hari supaya absen web tidak download ulang.
+    <If "%{REQUEST_URI} =~ m#^/models/#">
+        Header set Cache-Control "public, max-age=2592000"
+    </If>
     <If "%{REQUEST_URI} =~ m#/assets/(plugins|media)/|\.bundle\.(js|css)$|/assets/js/face-api\.js$#">
         Header set Cache-Control "public, max-age=604800"
     </If>
