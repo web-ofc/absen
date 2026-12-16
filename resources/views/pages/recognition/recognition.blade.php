@@ -704,12 +704,16 @@ document.addEventListener("DOMContentLoaded", function () {
     // ================== CONFIG ==================
     const LOCK_DURATION = 55;          // detik, di bawah TTL token server (60)
     const MATCH_THRESHOLD = 0.45;      // jarak euclidean maksimal untuk dianggap cocok
-    const REQUIRED_CONSECUTIVE = 4;    // frame berturut-turut (≈1 detik di 4 FPS)
     // iPhone/iPad: Safari menjalankan deteksi wajah di thread utama dan lebih berat,
     // jadi frekuensinya diturunkan supaya halaman tetap bisa disentuh.
     const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent)
         || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     const DETECTION_FPS = IS_IOS ? 2 : 4;
+    // Frame cocok yang dibutuhkan sebelum terkunci (≈1-1,5 detik). Frame gagal sesekali hanya
+    // mengurangi progres, tidak mengulang dari nol (dulu di iPhone lingkaran hijau jarang penuh).
+    const REQUIRED_CONSECUTIVE = IS_IOS ? 3 : 4;
+    // iPhone: frame kamera diperkecil dulu sebelum dideteksi supaya GPU Safari tidak macet.
+    const IOS_DETECT_MAX_SIDE = 512;
     const TOKEN_URL = "{{ route('attendance.token') }}";
     const SUBMIT_URL = "/attendance";
     const REPORT_URL = "{{ route('attendancereport.index') }}";
@@ -1433,11 +1437,12 @@ document.addEventListener("DOMContentLoaded", function () {
         updateButtonState();
 
         navigator.mediaDevices.getUserMedia({
-            // iPhone/iPad: resolusi rendah membuat Safari memotong sensor (kamera
-            // terlihat nge-zoom). Minta 1280x720 supaya bidang pandang penuh.
+            // iPhone/iPad: kamera depan aslinya 4:3. Format 16:9 (1280x720) adalah potongan sensor
+            // sehingga terlihat nge-zoom; minta 4:3 supaya bidang pandang penuh.
             video: IS_IOS ? {
                 width: { ideal: 1280 },
-                height: { ideal: 720 },
+                height: { ideal: 960 },
+                aspectRatio: { ideal: 4 / 3 },
                 facingMode: 'user',
                 frameRate: { ideal: 15, max: 30 }
             } : {
@@ -1483,9 +1488,36 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     // Deteksi SEMUA wajah di frame (bukan cuma satu), lengkap dengan descriptor
+    // Ukuran sumber deteksi terakhir (video asli, atau kanvas kecil di iPhone) untuk hitung posisi wajah.
+    let detectSrcW = 0;
+    let detectSrcH = 0;
+    let detectCanvas = null;
+
+    function detectionInput() {
+        const vw = video.videoWidth;
+        const vh = video.videoHeight;
+        if (!IS_IOS || !vw || !vh || Math.max(vw, vh) <= IOS_DETECT_MAX_SIDE) {
+            detectSrcW = vw;
+            detectSrcH = vh;
+            return video;
+        }
+        const scale = IOS_DETECT_MAX_SIDE / Math.max(vw, vh);
+        const w = Math.round(vw * scale);
+        const h = Math.round(vh * scale);
+        if (!detectCanvas) detectCanvas = document.createElement('canvas');
+        if (detectCanvas.width !== w || detectCanvas.height !== h) {
+            detectCanvas.width = w;
+            detectCanvas.height = h;
+        }
+        detectCanvas.getContext('2d').drawImage(video, 0, 0, w, h);
+        detectSrcW = w;
+        detectSrcH = h;
+        return detectCanvas;
+    }
+
     function detectFaces(inputSize) {
         return faceapi
-            .detectAllFaces(video, new faceapi.TinyFaceDetectorOptions({
+            .detectAllFaces(detectionInput(), new faceapi.TinyFaceDetectorOptions({
                 inputSize: inputSize,
                 scoreThreshold: 0.4
             }))
@@ -1534,8 +1566,8 @@ document.addEventListener("DOMContentLoaded", function () {
      * koordinat viewBox SVG, dengan memperhitungkan object-fit: cover dan mirror.
      */
     function analyzeFacePosition(box, centerTolerance = FACE_CENTER_TOLERANCE) {
-        const vw = video.videoWidth;
-        const vh = video.videoHeight;
+        const vw = detectSrcW || video.videoWidth;
+        const vh = detectSrcH || video.videoHeight;
         const cw = cameraEl.clientWidth;
         const ch = cameraEl.clientHeight;
         if (!vw || !vh || !cw || !ch) return 'ok';
@@ -1600,19 +1632,19 @@ document.addEventListener("DOMContentLoaded", function () {
                 const { status: position, det } = pickFace(dets, FACE_CENTER_TOLERANCE);
 
                 if (position === 'none') {
-                    consecutiveDetections = 0;
+                    consecutiveDetections = Math.max(0, consecutiveDetections - 1);
                     currentDetectedUser = null;
                     faceFeedback = FEEDBACK.searching;
                 } else {
                     if (position !== 'ok') { // 'far' | 'close' | 'offcenter' | 'multi'
-                        consecutiveDetections = 0;
+                        consecutiveDetections = position === 'multi' ? 0 : Math.max(0, consecutiveDetections - 1);
                         currentDetectedUser = null;
                         faceFeedback = FEEDBACK[position];
                     } else {
                         const result = faceMatcher.findBestMatch(det.descriptor);
 
                         if (result.label === 'unknown') {
-                            consecutiveDetections = 0;
+                            consecutiveDetections = Math.max(0, consecutiveDetections - 2);
                             currentDetectedUser = 'unknown';
                             faceFeedback = FEEDBACK.mismatch;
                         } else {
