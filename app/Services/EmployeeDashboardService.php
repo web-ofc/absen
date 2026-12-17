@@ -161,6 +161,8 @@ class EmployeeDashboardService
             ? DB::table('karyawans')->where('id', $karyawanId)->first(['id', 'nik', 'nama_lengkap', 'start_date_cuti'])
             : null;
 
+        $isMuslim = app(PrayerTimeService::class)->isMuslim($user);
+
         return [
             'server_time' => $now->toIso8601String(),
             'user' => [
@@ -177,7 +179,8 @@ class EmployeeDashboardService
                 'show_fitur_cuti' => (bool) ($navCtx['show_fitur_cuti'] ?? true),
                 'can_attend_anywhere' => (bool) $user->can_attend_anywhere,
                 // Menu & pengingat waktu sholat hanya untuk karyawan beragama Islam.
-                'is_muslim' => app(PrayerTimeService::class)->isMuslim($user),
+                'is_muslim' => $isMuslim,
+                'jabatan' => $this->jabatan($karyawanId),
                 // Menu approval reimbursement (sama dengan web: karyawan_id penyetuju).
                 'can_approve_reimbursement' => \App\Support\ReimbursementAccess::canApprove($user),
                 ...app(\App\Services\FaceMobileService::class)->status($user),
@@ -208,7 +211,13 @@ class EmployeeDashboardService
                         ->format('H:i')
                     : null,
                 'geozones' => $geozones,
+                // Sesi terbuka dari hari sebelumnya (belum absen pulang) → kartu status "Kemarin".
+                'previous_open_session' => $this->previousOpenSession($user, $lastAttendance, $now),
+                // Hari ini tidak perlu absen: libur / akhir pekan / cuti / sakit / WFH.
+                'day_off' => $todayAttendance ? null : $this->dayOff($user, $workSchedule, $now),
             ],
+            // Kartu beranda: waktu sholat berikutnya (khusus muslim).
+            'next_prayer' => $isMuslim ? $this->nextPrayer($user, $now) : null,
             'monthly_summary' => [
                 'month' => $now->format('Y-m'),
                 'hadir' => $hadirCount,
@@ -235,6 +244,92 @@ class EmployeeDashboardService
             ],
             'announcements' => $announcements,
         ];
+    }
+
+    /** Jabatan terbaru karyawan (view yang sama dengan halaman Akun). */
+    public function jabatan(?int $karyawanId): ?string
+    {
+        if (!$karyawanId) {
+            return null;
+        }
+
+        try {
+            $row = DB::table('v_karyawan_jabatan_and_perusahaan_new')->where('id', $karyawanId)->first();
+        } catch (\Throwable $e) {
+            report($e);
+
+            return null;
+        }
+
+        $name = trim((string) ($row->nama_jabatan_terbaru ?? ($row->nama_jabatan ?? '')));
+
+        return $name !== '' ? $name : null;
+    }
+
+    /** Absen terakhir dari hari sebelumnya yang belum pulang (maks 36 jam lalu). */
+    public function previousOpenSession(User $user, ?Attendance $last, Carbon $now): ?array
+    {
+        if (!$last || $last->time_out || !$last->time_in) {
+            return null;
+        }
+
+        $timeIn = Carbon::parse($last->time_in, self::TZ);
+        if ($timeIn->gte($now->copy()->startOfDay()) || $timeIn->lt($now->copy()->subHours(36))) {
+            return null;
+        }
+
+        return [
+            'date' => $timeIn->toDateString(),
+            'time_in' => $timeIn->format('H:i'),
+            'is_yesterday' => $timeIn->isSameDay($now->copy()->subDay()),
+            'estimated_checkout' => app(AttendanceMobileService::class)->estimatedCheckout($user, $timeIn)->format('H:i'),
+        ];
+    }
+
+    /**
+     * Alasan hari ini tidak perlu absen, aturan sama dengan pengingat absen:
+     * cuti penuh / sakit / WFH disetujui, tanggal merah, atau Sabtu-Minggu bagi non-shift.
+     *
+     * @return array{kind: string, label: string, note?: string}|null
+     */
+    public function dayOff(User $user, ?object $workSchedule, Carbon $now): ?array
+    {
+        $date = $now->toDateString();
+
+        if ($blocked = app(AttendanceMobileService::class)->blockedToday($user, $date)) {
+            return [
+                'kind' => $blocked['kind'],
+                'label' => match ($blocked['kind']) {
+                    'leave' => 'Sedang Cuti',
+                    'sick' => 'Izin Sakit',
+                    'wfh' => 'Jadwal WFH',
+                    default => 'Tidak Perlu Absen',
+                },
+            ];
+        }
+
+        $holiday = \App\Models\PublicHoliday::where('is_active', 1)->whereDate('date', $date)->value('holiday_name');
+        if ($holiday) {
+            return ['kind' => 'holiday', 'label' => 'Hari Libur', 'note' => $holiday];
+        }
+
+        if ($now->isWeekend() && empty($workSchedule?->is_shift)) {
+            return ['kind' => 'weekend', 'label' => 'Libur Akhir Pekan'];
+        }
+
+        return null;
+    }
+
+    /** Waktu sholat berikutnya; gangguan jadwal tidak boleh menjatuhkan beranda. */
+    private function nextPrayer(User $user, Carbon $now): ?array
+    {
+        try {
+            return app(PrayerTimeService::class)->nextPrayer($user, $now);
+        } catch (\Throwable $e) {
+            report($e);
+
+            return null;
+        }
     }
 
     /**

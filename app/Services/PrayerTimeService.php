@@ -137,6 +137,42 @@ class PrayerTimeService
         ];
     }
 
+    /**
+     * Waktu sholat wajib berikutnya untuk kartu beranda (Terbit dilewati). Lewat Isya →
+     * Subuh besok. `at` ISO-8601 dengan offset zona lokasi supaya app bisa hitung mundur.
+     *
+     * @return array{key: string, name: string, time: string, at: string, tz_label: string, location: string}
+     */
+    public function nextPrayer(User $user, ?Carbon $now = null): array
+    {
+        $loc = $this->locationFor($user);
+        $tz = sprintf('%+03d:%02d', intdiv($loc['tz'], 60), abs($loc['tz']) % 60);
+        $local = ($now ? $now->copy() : Carbon::now())->setTimezone($tz);
+
+        foreach ([0, 1] as $addDays) {
+            $date = $local->copy()->startOfDay()->addDays($addDays);
+            $times = $this->timesFor($loc, $date);
+            foreach (array_keys(self::NAMES) as $key) {
+                if ($key === 'terbit' || empty($times[$key])) {
+                    continue;
+                }
+                $at = Carbon::createFromFormat('Y-m-d H:i', $date->toDateString() . ' ' . $times[$key], $tz)->second(0);
+                if ($at->gt($local)) {
+                    return [
+                        'key' => $key,
+                        'name' => self::NAMES[$key],
+                        'time' => $times[$key],
+                        'at' => $at->toIso8601String(),
+                        'tz_label' => $loc['tz_label'],
+                        'location' => $loc['name'],
+                    ];
+                }
+            }
+        }
+
+        throw new \RuntimeException('Jadwal sholat tidak tersedia.');
+    }
+
     /** ID kab/kota myquran dari nama kota (cache selamanya; tidak ketemu → cache 1 hari). */
     private function cityId(string $name): ?string
     {
