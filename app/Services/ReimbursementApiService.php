@@ -188,17 +188,6 @@ class ReimbursementApiService
     }
     
     /**
-     * Tolak reimbursement yang masih menunggu.
-     */
-    public function rejectReimbursement(int $id, int $rejectedId, string $reason): array
-    {
-        return $this->makeRequest('put', "reimbursements/{$id}/reject", [
-            'rejected_id' => $rejectedId,
-            'reason' => $reason,
-        ]);
-    }
-
-    /**
      * ✅ GET SUMMARY STATISTICS
      * @param array $filters ['karyawan_id', 'company_id', 'year_budget', 'periode_slip']
      */

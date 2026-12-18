@@ -162,7 +162,6 @@ Route::prefix('v1')->group(function () {
                 Route::get('/', [MobileReimbursementController::class, 'index']);
                 Route::get('/{id}', [MobileReimbursementController::class, 'show'])->whereNumber('id');
                 Route::post('/{id}/approve', [MobileReimbursementController::class, 'approve'])->whereNumber('id');
-                Route::post('/{id}/reject', [MobileReimbursementController::class, 'reject'])->whereNumber('id');
             });
 
             // Catatan lembur pribadi (hanya pencatatan)
