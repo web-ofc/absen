@@ -8,11 +8,13 @@ use App\Models\Cuti;
 use App\Models\PengajuanCuti;
 use App\Models\PublicHoliday;
 use App\Models\User;
+use App\Models\WorkSchedule;
 use App\Notifications\HaadhirAppNotification;
 use App\Services\EmployeeDashboardService;
 use App\Services\PengajuanCutiService;
 use App\Services\PeriodeCutiService;
 use App\Services\UserContextCacheService;
+use App\Services\WorkdayService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -22,8 +24,8 @@ class LeaveApiController extends Controller
 {
     private const UNPAID_LEAVE_IDS = [11, 21];
 
-    /** Sama dengan web: cuti melahirkan (id 1) otomatis 90 hari kalender. */
-    private const FIXED_90_DAYS_IDS = [1, 19]; // melahirkan & keguguran karyawan: 90 hari kalender
+    /** Sama dengan web: melahirkan & keguguran karyawan otomatis 90 hari kalender. */
+    private const FIXED_90_DAYS_IDS = PengajuanCutiService::CALENDAR_DAY_LEAVE_IDS;
 
     /** Sama dengan web: cuti menikah (7) & menikahkan anak (17) wajib unggah undangan. */
     private const NEEDS_INVITATION_IDS = [7, 17];
@@ -100,12 +102,13 @@ class LeaveApiController extends Controller
             ])
             ->values();
 
+        $workDays = app(WorkdayService::class)->workDaysFor((int) ($user->karyawan_id ?? 0));
         $rollover = $this->periodeCutiService->getRolloverPeriod($now);
         $aktif = $this->periodeCutiService->getActivePeriod($now);
 
         $holidays = PublicHoliday::query()
             ->where('is_active', 1)
-            ->whereBetween('date', [$now->copy()->subDays(60)->toDateString(), $now->copy()->addDays(400)->toDateString()])
+            ->whereBetween('date', [$now->copy()->subYear()->toDateString(), $now->copy()->addDays(400)->toDateString()])
             ->orderBy('date')
             ->get(['date', 'holiday_name'])
             ->mapWithKeys(fn ($h) => [Carbon::parse($h->date)->toDateString() => $h->holiday_name]);
@@ -127,6 +130,9 @@ class LeaveApiController extends Controller
                     ? Carbon::parse($aktif->expired_cuti_end)->toDateString()
                     : null,
                 'holidays' => $holidays->isEmpty() ? (object) [] : $holidays,
+                // Hari kerja karyawan (ISO 1 = Senin ... 7 = Minggu) untuk kalender cuti & sakit.
+                'work_days' => $workDays,
+                'work_days_label' => WorkSchedule::workDaysLabel($workDays),
                 'max_document_kb' => 2048,
             ],
         ]);
@@ -263,7 +269,7 @@ class LeaveApiController extends Controller
                     'approved_at' => $first->approved_at ? Carbon::parse($first->approved_at)->toIso8601String() : null,
                     'atasan_name' => $first->atasan->nama_lengkap ?? null,
                     'invitation_url' => $first->undangan_nikah ? asset('storage/' . $first->undangan_nikah) : null,
-                    'is_split' => $sorted->count() > 1,
+                    'is_split' => $sorted->pluck('periodecuti_id')->unique()->count() > 1,
                     'segments' => $sorted->map(fn ($s) => [
                         'id' => $s->id,
                         'periode_tahun' => $s->periodecuti->periode_tahun ?? null,
@@ -390,6 +396,12 @@ class LeaveApiController extends Controller
             ? $start->copy()->addDays(89)
             : Carbon::createFromFormat('Y-m-d', $validated['end_date'], 'Asia/Jakarta')->startOfDay();
 
+        // Hari kerja saja yang dihitung (libur & tanggal merah di tengah rentang dilewati), sama dengan web.
+        $plan = $this->pengajuanCutiService->workPlan((int) $user->karyawan_id, $cuti, $start, $end);
+        if ($planError = $this->pengajuanCutiService->workPlanError($plan, $cuti, false, $start->toDateString(), $end->toDateString())) {
+            return response()->json(['success' => false, 'code' => 'LEAVE_RANGE_INVALID', 'message' => $planError], 422);
+        }
+
         if ($overlap = $this->pengajuanCutiService->findOverlap((int) $user->karyawan_id, $start->format('Y-m-d'), $end->format('Y-m-d'))) {
             return response()->json(['success' => false, 'code' => 'LEAVE_OVERLAP', 'message' => $overlap], 422);
         }
@@ -410,18 +422,15 @@ class LeaveApiController extends Controller
                     $start,
                     $end,
                     $cuti,
-                    $baseData
+                    $baseData,
+                    workDates: $plan['dates'] ?? null
                 );
             } else {
                 // Sama dengan web: cuti khusus tidak memotong saldo dan tidak terikat periode.
-                $records = [
-                    array_merge($baseData, [
-                        'periodecuti_id' => null,
-                        'cuti_dipakai' => null,
-                        'start_date' => $start->format('Y-m-d'),
-                        'end_date' => $end->format('Y-m-d'),
-                    ]),
-                ];
+                $records = $this->pengajuanCutiService->nonSaldoRecords(array_merge($baseData, [
+                    'start_date' => $start->format('Y-m-d'),
+                    'end_date' => $end->format('Y-m-d'),
+                ]), $plan);
             }
         } catch (\InvalidArgumentException $e) {
             return response()->json([
@@ -444,6 +453,8 @@ class LeaveApiController extends Controller
 
         $created = $this->pengajuanCutiService->createBundle($records);
         $referensiId = $created[0]->referensi_id ?? $created[0]->id;
+        // Dipotong dari 2 periode (bukan sekadar terpecah karena hari libur).
+        $usesTwoPeriods = collect($created)->pluck('periodecuti_id')->unique()->count() > 1;
 
         UserContextCacheService::forgetForKaryawan((int) $user->karyawan_id);
         if (!empty($karyawan->atasan_id)) {
@@ -470,13 +481,14 @@ class LeaveApiController extends Controller
             'success' => true,
             'message' => $isUpdate
                 ? 'Pengajuan cuti berhasil diperbarui.'
-                : (count($created) > 1
+                : ($usesTwoPeriods
                     ? 'Pengajuan cuti terkirim. Dipotong dari sisa cuti tahun lalu lalu tahun ini.'
                     : 'Pengajuan cuti berhasil dikirim.'),
             'data' => [
                 'referensi_id' => (string) $referensiId,
                 'ids' => array_map(fn ($r) => $r->id, $created),
-                'is_split' => count($created) > 1,
+                'is_split' => $usesTwoPeriods,
+                'work_days' => $plan === null ? null : count($plan['dates']),
                 'end_date' => $end->toDateString(),
             ],
         ], $isUpdate ? 200 : 201);

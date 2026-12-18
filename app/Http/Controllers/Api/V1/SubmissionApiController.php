@@ -23,8 +23,16 @@ class SubmissionApiController extends Controller
      * Daftar berhalaman untuk app baru (`?page=`). Status `reject` mencakup `reject` & `rejected`.
      * @return array{items: mixed, meta: array}
      */
-    private function pagedList(Request $request, $baseQuery, string $orderColumn, callable $map): array
+    private function pagedList(Request $request, $baseQuery, string $orderColumn, callable $map, string $startColumn = 'start_date', string $endColumn = 'end_date'): array
     {
+        // Opsional ?month=YYYY-MM: hanya pengajuan yang tanggalnya mengenai bulan tersebut.
+        if (preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', (string) $request->query('month'))) {
+            $month = Carbon::parse($request->query('month') . '-01');
+            $baseQuery = (clone $baseQuery)
+                ->where($startColumn, '<=', $month->copy()->endOfMonth()->toDateString())
+                ->where($endColumn, '>=', $month->toDateString());
+        }
+
         $perPage = min(max((int) $request->query('per_page', 20), 5), 50);
         $page = max((int) $request->query('page', 1), 1);
         $status = $request->query('status');
@@ -86,6 +94,7 @@ class SubmissionApiController extends Controller
             'start_date' => self::dateOnly($r->start_date),
             'end_date' => self::dateOnly($r->end_date),
             'total_hari' => count($r->countedDates()),
+            'dates' => $r->countedDates(),
             'status' => $r->status,
             'catatan_approval' => $r->catatan_approval,
             'approved_at' => self::iso($r->approved_at),
@@ -124,6 +133,9 @@ class SubmissionApiController extends Controller
             'upload.max' => 'Ukuran surat dokter maksimal 10 MB.',
         ]);
 
+        if (!app(\App\Services\WorkdayService::class)->planFor((int) $user->karyawan_id, Carbon::parse($validated['start_date']), Carbon::parse($validated['end_date']))['dates']) {
+            return response()->json(['success' => false, 'code' => 'SICK_RANGE_INVALID', 'message' => 'Tanggal yang dipilih semuanya hari libur atau tanggal merah. Pilih minimal satu hari kerja.'], 422);
+        }
         $overlap = app(\App\Services\PengajuanCutiService::class)
             ->findOverlap((int) $user->karyawan_id, $validated['start_date'], $validated['end_date']);
         if ($overlap) {
@@ -210,7 +222,7 @@ class SubmissionApiController extends Controller
             ->exists();
 
         if ($request->has('page')) {
-            return response()->json(['success' => true, 'message' => 'OK', 'data' => $this->pagedList($request, $base, 'created_at', $map) + ['has_active_today' => $hasActiveToday]]);
+            return response()->json(['success' => true, 'message' => 'OK', 'data' => $this->pagedList($request, $base, 'created_at', $map, 'date', 'date') + ['has_active_today' => $hasActiveToday]]);
         }
 
         $items = $base->orderByDesc('created_at')->limit(50)->get()->map($map);
@@ -494,6 +506,9 @@ class SubmissionApiController extends Controller
             'upload.max' => 'Ukuran surat dokter maksimal 10 MB.',
         ]);
 
+        if (!app(\App\Services\WorkdayService::class)->planFor((int) $user->karyawan_id, Carbon::parse($validated['start_date']), Carbon::parse($validated['end_date']))['dates']) {
+            return response()->json(['success' => false, 'code' => 'SICK_RANGE_INVALID', 'message' => 'Tanggal yang dipilih semuanya hari libur atau tanggal merah. Pilih minimal satu hari kerja.'], 422);
+        }
         $overlap = app(\App\Services\PengajuanCutiService::class)
             ->findOverlap((int) $user->karyawan_id, $validated['start_date'], $validated['end_date'], null, $row->id);
         if ($overlap) {

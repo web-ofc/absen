@@ -25,11 +25,6 @@ class PengajuanCutiController extends Controller
 {
     private const UNPAID_LEAVE_IDS = [11, 21];
 
-    /**
-     * Cuti 90 hari kalender (libur tidak dipotong, tanggal selesai otomatis):
-     * 1 = melahirkan, 19 = keguguran karyawan.
-     */
-    private const CALENDAR_DAY_LEAVE_IDS = [1, 19];
 
     public function __construct(
         private readonly PeriodeCutiService $periodeCutiService,
@@ -74,7 +69,7 @@ class PengajuanCutiController extends Controller
         
         $karyawanId = Auth::user()->karyawan_id ?? Auth::user()->karyawan?->id;
         $myWorkDays = $karyawanId ? $this->workdayService->workDaysFor((int) $karyawanId) : [1, 2, 3, 4, 5];
-        $calendarDayLeaveIds = self::CALENDAR_DAY_LEAVE_IDS;
+        $calendarDayLeaveIds = PengajuanCutiService::CALENDAR_DAY_LEAVE_IDS;
 
         // Karyawan: halaman Cuti baru (saldo, kalender, riwayat, ajukan bertahap). ?tampilan=lama = halaman lama.
         if (!$isAdmin && request('tampilan') !== 'lama') {
@@ -149,67 +144,6 @@ class PengajuanCutiController extends Controller
             'work_days' => $days,
             'label' => \App\Models\WorkSchedule::workDaysLabel($days),
         ]);
-    }
-
-    /**
-     * Rencana hari efektif: null bila jenis cuti dihitung per hari kalender.
-     */
-    private function workPlan(int $karyawanId, ?Cuti $cuti, Carbon $start, Carbon $end): ?array
-    {
-        if (!$cuti || in_array((int) $cuti->id, self::CALENDAR_DAY_LEAVE_IDS, true)) {
-            return null;
-        }
-
-        return $this->workdayService->planFor($karyawanId, $start, $end);
-    }
-
-    /**
-     * Validasi rentang terhadap hari efektif. Mengembalikan pesan galat atau null.
-     */
-    private function workPlanError(?array $plan, ?Cuti $cuti, bool $isAdmin, string $start, string $end): ?string
-    {
-        if ($cuti && (int) $cuti->is_half_day === 1 && !$isAdmin && $start !== $end) {
-            return 'Cuti setengah hari hanya bisa diajukan untuk 1 tanggal.';
-        }
-        if ($plan !== null && count($plan['dates']) === 0) {
-            return 'Tanggal yang dipilih semuanya hari libur atau tanggal merah. Pilih minimal satu hari kerja.';
-        }
-        if ($plan !== null && $cuti && !$isAdmin && (int) $cuti->max_hari > 0 && count($plan['dates']) > (int) $cuti->max_hari) {
-            return sprintf('%s maksimal %d hari kerja per pengajuan. Kamu memilih %d hari kerja.', $cuti->kategori_cuti, (int) $cuti->max_hari, count($plan['dates']));
-        }
-
-        return null;
-    }
-
-    private function workPlanNote(?array $plan): string
-    {
-        if ($plan === null) {
-            return '';
-        }
-        $note = ' ' . count($plan['dates']) . ' hari kerja';
-        if ($plan['skipped']) {
-            $note .= ', ' . count($plan['skipped']) . ' hari libur/tanggal merah tidak dihitung';
-        }
-
-        return $note . '.';
-    }
-
-    /**
-     * Pengajuan yang tidak memotong saldo, dipecah per blok hari efektif.
-     */
-    private function nonSaldoRecords(array $data, ?array $plan): array
-    {
-        $data['cuti_dipakai'] = null;
-        $data['periodecuti_id'] = null;
-
-        if ($plan === null) {
-            return [$data];
-        }
-
-        return array_map(
-            fn ($block) => array_merge($data, ['start_date' => $block[0], 'end_date' => $block[1]]),
-            $plan['blocks']
-        );
     }
 
         public function checkBundlePending(Request $request)
@@ -1268,7 +1202,7 @@ public function store(Request $request)
         $data = $request->only(['alasan_cuti', 'cuti_id']);
         $data['start_date']     = Carbon::parse($request->start_date)->format('Y-m-d');
         $data['end_date']       = Carbon::parse($request->end_date)->format('Y-m-d');
-        if (!$isAdmin && in_array((int) $request->cuti_id, self::CALENDAR_DAY_LEAVE_IDS, true)) {
+        if (!$isAdmin && in_array((int) $request->cuti_id, PengajuanCutiService::CALENDAR_DAY_LEAVE_IDS, true)) {
             $data['end_date'] = Carbon::parse($data['start_date'])->addDays(89)->format('Y-m-d');
             $request->merge(['end_date' => $data['end_date']]);
         }
@@ -1291,8 +1225,8 @@ public function store(Request $request)
         }
 
         $cuti = \App\Models\Cuti::find($request->cuti_id);
-        $plan = $this->workPlan((int) $data['karyawan_id'], $cuti, Carbon::parse($data['start_date']), Carbon::parse($data['end_date']));
-        if ($planError = $this->workPlanError($plan, $cuti, $isAdmin, $data['start_date'], $data['end_date'])) {
+        $plan = $this->pengajuanCutiService->workPlan((int) $data['karyawan_id'], $cuti, Carbon::parse($data['start_date']), Carbon::parse($data['end_date']));
+        if ($planError = $this->pengajuanCutiService->workPlanError($plan, $cuti, $isAdmin, $data['start_date'], $data['end_date'])) {
             return response()->json(['success' => false, 'message' => $planError], 422);
         }
 
@@ -1368,17 +1302,17 @@ public function store(Request $request)
 
             return response()->json([
                 'success' => true,
-                'message' => 'Pengajuan cuti berhasil ditambahkan.' . $this->workPlanNote($plan),
+                'message' => 'Pengajuan cuti berhasil ditambahkan.' . $this->pengajuanCutiService->workPlanNote($plan),
             ]);
         } else {
             // Cuti tidak memotong saldo (misal: cuti nikah, unpaid leave admin, dll)
             DB::transaction(function () use ($data, $plan) {
-                $this->pengajuanCutiService->createBundle($this->nonSaldoRecords($data, $plan));
+                $this->pengajuanCutiService->createBundle($this->pengajuanCutiService->nonSaldoRecords($data, $plan));
             });
 
             return response()->json([
                 'success' => true,
-                'message' => 'Pengajuan cuti berhasil ditambahkan.' . $this->workPlanNote($plan),
+                'message' => 'Pengajuan cuti berhasil ditambahkan.' . $this->pengajuanCutiService->workPlanNote($plan),
             ]);
         }
 
@@ -1466,7 +1400,7 @@ public function store(Request $request)
         $data = $request->only(['alasan_cuti', 'cuti_id']);
         $data['start_date']    = Carbon::parse($request->start_date)->format('Y-m-d');
         $data['end_date']      = Carbon::parse($request->end_date)->format('Y-m-d');
-        if (!$isAdmin && in_array((int) $request->cuti_id, self::CALENDAR_DAY_LEAVE_IDS, true)) {
+        if (!$isAdmin && in_array((int) $request->cuti_id, PengajuanCutiService::CALENDAR_DAY_LEAVE_IDS, true)) {
             $data['end_date'] = Carbon::parse($data['start_date'])->addDays(89)->format('Y-m-d');
             $request->merge(['end_date' => $data['end_date']]);
         }
@@ -1495,8 +1429,8 @@ public function store(Request $request)
 
         $karyawanId = $data['karyawan_id'];
         $cuti = \App\Models\Cuti::find($request->cuti_id);
-        $plan = $this->workPlan((int) $karyawanId, $cuti, Carbon::parse($data['start_date']), Carbon::parse($data['end_date']));
-        if ($planError = $this->workPlanError($plan, $cuti, $isAdmin, $data['start_date'], $data['end_date'])) {
+        $plan = $this->pengajuanCutiService->workPlan((int) $karyawanId, $cuti, Carbon::parse($data['start_date']), Carbon::parse($data['end_date']));
+        if ($planError = $this->pengajuanCutiService->workPlanError($plan, $cuti, $isAdmin, $data['start_date'], $data['end_date'])) {
             return response()->json(['success' => false, 'message' => $planError], 422);
         }
 
@@ -1590,17 +1524,17 @@ public function store(Request $request)
                 $this->pengajuanCutiService->createBundle($allocated);
             });
 
-            return response()->json(['success' => true, 'message' => 'Pengajuan cuti berhasil diperbarui.' . $this->workPlanNote($plan)]);
+            return response()->json(['success' => true, 'message' => 'Pengajuan cuti berhasil diperbarui.' . $this->pengajuanCutiService->workPlanNote($plan)]);
         } else {
             DB::transaction(function () use ($pengajuanIdLama, $data, $plan) {
                 PengajuanCuti::where('id', $pengajuanIdLama)->delete();
 
-                $this->pengajuanCutiService->createBundle($this->nonSaldoRecords($data, $plan));
+                $this->pengajuanCutiService->createBundle($this->pengajuanCutiService->nonSaldoRecords($data, $plan));
             });
 
             return response()->json([
                 'success' => true,
-                'message' => 'Pengajuan cuti berhasil diperbarui.' . $this->workPlanNote($plan),
+                'message' => 'Pengajuan cuti berhasil diperbarui.' . $this->pengajuanCutiService->workPlanNote($plan),
             ]);
         }
 

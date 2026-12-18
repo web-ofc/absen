@@ -10,6 +10,12 @@ use InvalidArgumentException;
 
 class PengajuanCutiService
 {
+    /**
+     * Cuti 90 hari kalender (libur tidak dipotong, tanggal selesai otomatis):
+     * 1 = melahirkan, 19 = keguguran karyawan.
+     */
+    public const CALENDAR_DAY_LEAVE_IDS = [1, 19];
+
     public function __construct(private readonly PeriodeCutiService $periodeService)
     {
     }
@@ -311,6 +317,67 @@ class PengajuanCutiService
                 'end_date' => $end->format('Y-m-d'),
             ]),
         ];
+    }
+
+    /**
+     * Rencana hari efektif: null bila jenis cuti dihitung per hari kalender.
+     */
+    public function workPlan(int $karyawanId, ?Cuti $cuti, Carbon $start, Carbon $end): ?array
+    {
+        if (!$cuti || in_array((int) $cuti->id, self::CALENDAR_DAY_LEAVE_IDS, true)) {
+            return null;
+        }
+
+        return app(WorkdayService::class)->planFor($karyawanId, $start, $end);
+    }
+
+    /**
+     * Validasi rentang terhadap hari efektif. Mengembalikan pesan galat atau null.
+     */
+    public function workPlanError(?array $plan, ?Cuti $cuti, bool $isAdmin, string $start, string $end): ?string
+    {
+        if ($cuti && (int) $cuti->is_half_day === 1 && !$isAdmin && $start !== $end) {
+            return 'Cuti setengah hari hanya bisa diajukan untuk 1 tanggal.';
+        }
+        if ($plan !== null && count($plan['dates']) === 0) {
+            return 'Tanggal yang dipilih semuanya hari libur atau tanggal merah. Pilih minimal satu hari kerja.';
+        }
+        if ($plan !== null && $cuti && !$isAdmin && (int) $cuti->max_hari > 0 && count($plan['dates']) > (int) $cuti->max_hari) {
+            return sprintf('%s maksimal %d hari kerja per pengajuan. Kamu memilih %d hari kerja.', $cuti->kategori_cuti, (int) $cuti->max_hari, count($plan['dates']));
+        }
+
+        return null;
+    }
+
+    public function workPlanNote(?array $plan): string
+    {
+        if ($plan === null) {
+            return '';
+        }
+        $note = ' ' . count($plan['dates']) . ' hari kerja';
+        if ($plan['skipped']) {
+            $note .= ', ' . count($plan['skipped']) . ' hari libur/tanggal merah tidak dihitung';
+        }
+
+        return $note . '.';
+    }
+
+    /**
+     * Pengajuan yang tidak memotong saldo, dipecah per blok hari efektif.
+     */
+    public function nonSaldoRecords(array $data, ?array $plan): array
+    {
+        $data['cuti_dipakai'] = null;
+        $data['periodecuti_id'] = null;
+
+        if ($plan === null) {
+            return [$data];
+        }
+
+        return array_map(
+            fn ($block) => array_merge($data, ['start_date' => $block[0], 'end_date' => $block[1]]),
+            $plan['blocks']
+        );
     }
 
     /**
