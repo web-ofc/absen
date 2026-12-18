@@ -129,7 +129,18 @@
                     <span class="form-check-label">Minggu</span>
                 </label>
             </div>
-            <small class="text-muted">Dipakai untuk menghitung cuti: hari di luar hari kerja tidak ikut terpotong. Atur khusus untuk karyawan fleksibel atau yang hari kerjanya beda dari jadwal.</small>
+            <div class="alert alert-warning d-flex align-items-start p-3 mt-3 mb-0" style="font-size: 13px;">
+                <i class="fas fa-exclamation-triangle me-3 mt-1"></i>
+                <div>
+                    <div class="fw-semibold mb-1">Hari kerja menentukan cuti yang terpotong. Urutan yang dipakai:</div>
+                    <ol class="mb-1 ps-4">
+                        <li>Hari kerja khusus karyawan, kalau diatur di sini.</li>
+                        <li>Kalau tidak, hari kerja dari jadwal kerjanya (atur di menu Jadwal Kerja).</li>
+                        <li>Kalau tidak punya jadwal (absen kapan saja), Senin–Jumat.</li>
+                    </ol>
+                    <div class="text-gray-700">Karyawan fleksibel atau yang hari kerjanya beda dari jadwal: pilih <b>Atur khusus karyawan ini</b>. Perubahan hanya berlaku untuk pengajuan baru.</div>
+                </div>
+            </div>
         </div>
 
         <div class="mb-3">
