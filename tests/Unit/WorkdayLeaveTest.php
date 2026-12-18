@@ -123,4 +123,18 @@ class WorkdayLeaveTest extends TestCase
 
         $this->assertSame(['0.5 hari dari periode 2026', '0.5 hari dari periode 2026'], array_column($rows, 'cuti_dipakai'));
     }
+
+    public function test_prioritas_hari_kerja_user_lalu_jadwal_lalu_senin_jumat(): void
+    {
+        $jadwalSabtu = (new WorkSchedule())->forceFill(['work_days' => '1,2,3,4,5,6', 'is_shift' => 0]);
+
+        // Hari kerja khusus karyawan menang
+        $this->assertSame([1, 2, 3, 4, 5, 6, 7], WorkdayService::resolveWorkDays('1,2,3,4,5,6,7', $jadwalSabtu));
+        // Kosong → ikut jadwal
+        $this->assertSame(self::SENIN_SABTU, WorkdayService::resolveWorkDays(null, $jadwalSabtu));
+        $this->assertSame(self::SENIN_SABTU, WorkdayService::resolveWorkDays('', $jadwalSabtu));
+        // Fleksibel tanpa jadwal → Senin–Jumat, kecuali diatur khusus
+        $this->assertSame(self::SENIN_JUMAT, WorkdayService::resolveWorkDays(null, null));
+        $this->assertSame(self::SENIN_SABTU, WorkdayService::resolveWorkDays('1,2,3,4,5,6', null));
+    }
 }

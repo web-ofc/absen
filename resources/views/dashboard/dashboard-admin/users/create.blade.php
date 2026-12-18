@@ -65,6 +65,49 @@
             <small class="text-muted" id="workScheduleHelp">Wajib dipilih jika tidak bisa absen kapan saja</small>
         </div>
 
+        @php
+            $wdMode = old('work_days_mode', 'ikut');
+            $wdSelected = old('work_days', [1, 2, 3, 4, 5]);
+        @endphp
+        <div class="mb-3">
+            <label class="form-label">Hari Kerja</label>
+            <select name="work_days_mode" id="work_days_mode" class="form-select">
+                <option value="ikut" {{ $wdMode === 'ikut' ? 'selected' : '' }}>Ikut jadwal kerja (tanpa jadwal: Senin–Jumat)</option>
+                <option value="khusus" {{ $wdMode === 'khusus' ? 'selected' : '' }}>Atur khusus karyawan ini</option>
+            </select>
+            <div id="workDaysCustom" class="d-flex flex-wrap mt-3" style="display: {{ $wdMode === 'khusus' ? 'flex' : 'none' }} !important;">
+                <label class="form-check form-check-inline me-4 mb-2">
+                    <input type="checkbox" name="work_days[]" value="1" class="form-check-input" {{ in_array(1, array_map('intval', (array) $wdSelected)) ? 'checked' : '' }}>
+                    <span class="form-check-label">Senin</span>
+                </label>
+                <label class="form-check form-check-inline me-4 mb-2">
+                    <input type="checkbox" name="work_days[]" value="2" class="form-check-input" {{ in_array(2, array_map('intval', (array) $wdSelected)) ? 'checked' : '' }}>
+                    <span class="form-check-label">Selasa</span>
+                </label>
+                <label class="form-check form-check-inline me-4 mb-2">
+                    <input type="checkbox" name="work_days[]" value="3" class="form-check-input" {{ in_array(3, array_map('intval', (array) $wdSelected)) ? 'checked' : '' }}>
+                    <span class="form-check-label">Rabu</span>
+                </label>
+                <label class="form-check form-check-inline me-4 mb-2">
+                    <input type="checkbox" name="work_days[]" value="4" class="form-check-input" {{ in_array(4, array_map('intval', (array) $wdSelected)) ? 'checked' : '' }}>
+                    <span class="form-check-label">Kamis</span>
+                </label>
+                <label class="form-check form-check-inline me-4 mb-2">
+                    <input type="checkbox" name="work_days[]" value="5" class="form-check-input" {{ in_array(5, array_map('intval', (array) $wdSelected)) ? 'checked' : '' }}>
+                    <span class="form-check-label">Jumat</span>
+                </label>
+                <label class="form-check form-check-inline me-4 mb-2">
+                    <input type="checkbox" name="work_days[]" value="6" class="form-check-input" {{ in_array(6, array_map('intval', (array) $wdSelected)) ? 'checked' : '' }}>
+                    <span class="form-check-label">Sabtu</span>
+                </label>
+                <label class="form-check form-check-inline me-4 mb-2">
+                    <input type="checkbox" name="work_days[]" value="7" class="form-check-input" {{ in_array(7, array_map('intval', (array) $wdSelected)) ? 'checked' : '' }}>
+                    <span class="form-check-label">Minggu</span>
+                </label>
+            </div>
+            <small class="text-muted">Dipakai untuk menghitung cuti: hari di luar hari kerja tidak ikut terpotong. Atur khusus untuk karyawan fleksibel atau yang hari kerjanya beda dari jadwal.</small>
+        </div>
+
         <div class="mb-3">
             <label for="karyawan_id" class="form-label">Pilih Karyawan (Opsional)</label>
             <select name="karyawan_id" id="karyawan_id" class="form-select" data-control="select2">
@@ -150,6 +193,11 @@ document.getElementById('can_anytime').addEventListener('change', function() {
         workScheduleRequired.style.display = 'inline';
         workScheduleHelp.textContent = 'Wajib dipilih jika tidak bisa absen kapan saja';
     }
+});
+
+// Hari kerja khusus karyawan
+document.getElementById('work_days_mode').addEventListener('change', function() {
+    document.getElementById('workDaysCustom').style.setProperty('display', this.value === 'khusus' ? 'flex' : 'none', 'important');
 });
 
 // Toggle geozone field berdasarkan can_attend_anywhere

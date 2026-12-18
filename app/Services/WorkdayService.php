@@ -16,12 +16,25 @@ class WorkdayService
 {
     /**
      * Hari kerja karyawan (ISO 1 = Senin ... 7 = Minggu).
+     * Urutan: hari kerja khusus di user → hari kerja jadwal kerjanya → Senin–Jumat (fleksibel tanpa jadwal).
      *
      * @return list<int>
      */
     public function workDaysFor(int $karyawanId): array
     {
-        $schedule = User::where('karyawan_id', $karyawanId)->with('workSchedule')->first()?->workSchedule;
+        $user = User::where('karyawan_id', $karyawanId)->with('workSchedule')->first();
+
+        return self::resolveWorkDays($user?->work_days, $user?->workSchedule);
+    }
+
+    /**
+     * @return list<int>
+     */
+    public static function resolveWorkDays(?string $userWorkDays, ?WorkSchedule $schedule): array
+    {
+        if (WorkSchedule::serializeWorkDays(explode(',', (string) $userWorkDays)) !== null) {
+            return WorkSchedule::parseWorkDays($userWorkDays);
+        }
 
         return $schedule ? $schedule->workDayList() : WorkSchedule::parseWorkDays(null);
     }

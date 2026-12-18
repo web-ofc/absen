@@ -179,6 +179,11 @@ class UserController extends Controller
             }
         }
 
+        $userWorkDays = $this->userWorkDaysInput($request);
+        if ($userWorkDays === false) {
+            return response()->json(['success' => false, 'message' => 'Pilih minimal satu hari kerja, atau pilih "Ikut jadwal kerja".'], 422);
+        }
+
         // Simpan foto
         $photoData = $request->photo;
         $photoName = 'user_' . time() . '_' . $request->name . '.jpg';
@@ -197,6 +202,7 @@ class UserController extends Controller
                 'can_attend_anywhere' => $request->boolean('can_attend_anywhere'),
                 'can_anytime' => $request->boolean('can_anytime'),
                 'work_schedule_id' => $workScheduleId,
+                'work_days' => $userWorkDays,
                  'karyawan_id' => $request->karyawan_id, // ✅ tambahan
                 'role' => $request->role,
                 'daily_work_hours' => $request->daily_work_hours,
@@ -285,6 +291,11 @@ class UserController extends Controller
         }
     }
 
+    $userWorkDays = $this->userWorkDaysInput($request);
+    if ($userWorkDays === false) {
+        return response()->json(['success' => false, 'message' => 'Pilih minimal satu hari kerja, atau pilih "Ikut jadwal kerja".'], 422);
+    }
+
     try {
         // Update data user
         $user->name = $request->name;
@@ -292,6 +303,9 @@ class UserController extends Controller
         $user->can_attend_anywhere = $request->boolean('can_attend_anywhere');
         $user->can_anytime = $request->boolean('can_anytime');
         $user->work_schedule_id = $workScheduleId;
+        if ($request->has('work_days_mode')) {
+            $user->work_days = $userWorkDays;
+        }
         $user->karyawan_id = $request->karyawan_id; // ✅ Tambahan baru
         $user->role = $request->role;
         $user->daily_work_hours = $request->daily_work_hours;
@@ -357,5 +371,17 @@ class UserController extends Controller
         $user->delete();
 
         return response()->json(['success' => true, 'message' => 'User berhasil dihapus!']);
+    }
+
+    /**
+     * Hari kerja khusus dari form user: null = ikut jadwal kerja, false = mode khusus tanpa hari dipilih.
+     */
+    private function userWorkDaysInput(Request $request): string|null|false
+    {
+        if ($request->input('work_days_mode') !== 'khusus') {
+            return null;
+        }
+
+        return \App\Models\WorkSchedule::serializeWorkDays($request->input('work_days', [])) ?? false;
     }
 }
