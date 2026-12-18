@@ -73,7 +73,38 @@ class PengajuanCutiController extends Controller
         $myWorkDays = $karyawanId ? $this->workdayService->workDaysFor((int) $karyawanId) : [1, 2, 3, 4, 5];
         $calendarDayLeaveIds = self::CALENDAR_DAY_LEAVE_IDS;
 
+        // Karyawan: halaman Cuti baru (saldo, kalender, riwayat, ajukan bertahap). ?tampilan=lama = halaman lama.
+        if (!$isAdmin && request('tampilan') !== 'lama') {
+            return view('dashboard.dashboard-user.cuti.index', [
+                'myWorkDays' => $myWorkDays,
+                'workDaysLabel' => \App\Models\WorkSchedule::workDaysLabel($myWorkDays),
+                'calendarDayLeaveIds' => $calendarDayLeaveIds,
+            ]);
+        }
+
         return view('dashboard.dashboard-admin.pengajuan-cuti.index', compact('cutis', 'allCutis', 'modalCutis', 'karyawans', 'publicHolidays', 'myWorkDays', 'calendarDayLeaveIds'));
+    }
+
+    /**
+     * Halaman Cuti karyawan: jenis cuti, saldo 2 periode, tanggal merah (sama dengan app mobile).
+     */
+    public function ringkasan(Request $request)
+    {
+        $data = app(\App\Http\Controllers\Api\V1\LeaveApiController::class)->formConfig($request)->getData(true)['data'];
+        $karyawanId = (int) (Auth::user()->karyawan_id ?? Auth::user()->karyawan?->id);
+        $data['work_days'] = $karyawanId ? $this->workdayService->workDaysFor($karyawanId) : [1, 2, 3, 4, 5];
+
+        return response()->json(['success' => true, 'data' => $data]);
+    }
+
+    /**
+     * Halaman Cuti karyawan: riwayat per pengajuan (gabungan baris satu referensi), sama dengan app mobile.
+     */
+    public function riwayat(Request $request)
+    {
+        $request->merge(['page' => max(1, (int) $request->query('page', 1)), 'per_page' => (int) $request->query('per_page', 50)]);
+
+        return app(\App\Http\Controllers\Api\V1\LeaveApiController::class)->index($request);
     }
 
     /**
@@ -172,12 +203,14 @@ class PengajuanCutiController extends Controller
                 return response()->json(['has_bundle_pending' => false]);
             }
 
-            // Cari referensi_id yang bundle (> 1 record) dan statusnya pending
+            // Cari bundle pending yang memakai 2 periode (rollover + periode aktif).
+            // Bundle yang terpecah karena hari libur/tanggal merah (1 periode) tidak menghalangi.
             $bundlePending = PengajuanCuti::select('referensi_id')
                 ->where('karyawan_id', $karyawan->id)
                 ->where('status', 'pending')
+                ->whereNotNull('referensi_id')
                 ->groupBy('referensi_id')
-                ->havingRaw('COUNT(*) > 1')
+                ->havingRaw('COUNT(DISTINCT periodecuti_id) > 1')
                 ->first();
 
             if ($bundlePending) {
