@@ -47,6 +47,7 @@ class ReimbursementApprovalApiController extends Controller
                     'month_label' => $this->month($r['periode_slip'] ?? null),
                     'total' => (int) ($r['total_amount'] ?? 0),
                     'item_count' => count($r['childs'] ?? []),
+                    'created_at' => $r['created_at'] ?? null,
                 ])->values(),
                 'pagination' => $res['pagination'] ?? null,
             ],
@@ -81,6 +82,8 @@ class ReimbursementApprovalApiController extends Controller
                 'month_label' => $this->month($h['periode_slip'] ?? null),
                 'year_budget' => $h['year_budget'] ?? null,
                 'approved' => (bool) ($h['status'] ?? false),
+                'rejected' => !empty($h['rejected_at']),
+                'reject_reason' => $h['reject_reason'] ?? null,
                 'approver' => $h['approver']['nama_lengkap'] ?? null,
                 'approved_at' => $h['approved_at'] ?? null,
                 'total' => $total,
@@ -127,6 +130,31 @@ class ReimbursementApprovalApiController extends Controller
         $this->api->clearAllCache();
 
         return response()->json(['success' => true, 'message' => 'Reimbursement disetujui.', 'data' => null]);
+    }
+
+    /** POST /api/v1/mobile/reimbursement-approvals/{id}/reject — body: reason (wajib). */
+    public function reject(Request $request, $id)
+    {
+        if ($deny = $this->deny($request)) {
+            return $deny;
+        }
+        $data = $request->validate(['reason' => ['required', 'string', 'max:255']], [
+            'reason.required' => 'Alasan penolakan wajib diisi.',
+        ]);
+
+        $res = $this->api->rejectReimbursement((int) $id, (int) $request->user()->karyawan_id, $data['reason']);
+        if (!($res['success'] ?? false)) {
+            Log::warning('Mobile tolak reimbursement gagal', ['id' => $id, 'result' => $res]);
+            // Payroll versi lama belum punya endpoint tolak.
+            $message = (int) ($res['status'] ?? 0) === 404
+                ? 'Aplikasi payroll belum mendukung penolakan. Hubungi HR.'
+                : (json_decode((string) ($res['error'] ?? ''), true)['message'] ?? 'Reimbursement belum bisa ditolak. Coba lagi sebentar.');
+
+            return $this->upstreamError($res, $message);
+        }
+        $this->api->clearAllCache();
+
+        return response()->json(['success' => true, 'message' => 'Reimbursement ditolak.', 'data' => null]);
     }
 
     private function deny(Request $request)

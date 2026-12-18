@@ -14,7 +14,10 @@ class PrayerApiController extends Controller
     {
     }
 
-    /** GET /api/v1/mobile/prayer-times — jadwal hari ini (tanggal lokal sesuai zona waktu). */
+    /**
+     * GET /api/v1/mobile/prayer-times — jadwal hari ini (tanggal lokal sesuai zona waktu).
+     * `upcoming` = 10 hari ke depan, dipakai app untuk memasang pengingat di HP.
+     */
     public function index(Request $request)
     {
         $user = $request->user();
@@ -85,6 +88,11 @@ class PrayerApiController extends Controller
                 'times' => collect(PrayerTimeService::NAMES)
                     ->map(fn ($label, $key) => ['key' => $key, 'label' => $label, 'time' => $times[$key]])
                     ->values(),
+                'upcoming' => collect(range(0, 9))->map(function ($i) use ($loc, $now) {
+                    $date = $now->copy()->startOfDay()->addDays($i);
+
+                    return ['date' => $date->toDateString(), 'times' => $this->prayer->timesFor($loc, $date)];
+                }),
             ],
         ]);
     }
