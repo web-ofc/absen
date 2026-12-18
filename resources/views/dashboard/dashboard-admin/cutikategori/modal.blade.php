@@ -30,6 +30,13 @@
                         <div class="invalid-feedback" id="error-deskripsi"></div>
                     </div>
                     <!--end::Input Deskripsi-->
+
+                    <div class="mb-5">
+                        <label for="max_hari" class="form-label">Maksimal hari per pengajuan</label>
+                        <input type="number" min="1" max="365" class="form-control" id="max_hari" name="max_hari" placeholder="Kosongkan bila tidak dibatasi">
+                        <div class="form-text">Dihitung per hari kerja (libur &amp; tanggal merah tidak dihitung). Contoh: Cuti Menikah 3.</div>
+                        <div class="invalid-feedback" id="error-max_hari"></div>
+                    </div>
                     
                     <div class="fv-row mb-7">
                         <label class="fs-6 fw-semibold mb-2">Status Saldo</label>

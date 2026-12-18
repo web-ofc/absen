@@ -82,6 +82,7 @@ class CutiController extends Controller
             'status_saldo' => 'required|boolean',
             'is_half_day' => 'required|boolean',
             'deskripsi' => 'nullable|string|max:255',
+            'max_hari' => 'nullable|integer|min:1|max:365',
         ];
 
         $validator = Validator::make($request->all(), $rules);
@@ -89,7 +90,7 @@ class CutiController extends Controller
             return response()->json(['errors' => $validator->errors()], 422);
         }
 
-        Cuti::create($request->only(['kategori_cuti', 'status_saldo', 'is_half_day', 'deskripsi']));
+        Cuti::create($request->only(['kategori_cuti', 'status_saldo', 'is_half_day', 'deskripsi', 'max_hari']));
 
         return response()->json(['success' => true, 'message' => 'Kategori cuti berhasil ditambahkan.']);
     }
@@ -109,6 +110,7 @@ class CutiController extends Controller
             'status_saldo' => 'required|boolean',
             'is_half_day' => 'required|boolean',
             'deskripsi' => 'nullable|string|max:255',
+            'max_hari' => 'nullable|integer|min:1|max:365',
         ];
 
         $validator = Validator::make($request->all(), $rules);
@@ -117,7 +119,7 @@ class CutiController extends Controller
         }
 
         $cuti = Cuti::findOrFail($id);
-        $cuti->update($request->only(['kategori_cuti', 'status_saldo', 'is_half_day', 'deskripsi']));
+        $cuti->update($request->only(['kategori_cuti', 'status_saldo', 'is_half_day', 'deskripsi', 'max_hari']));
 
         return response()->json(['success' => true, 'message' => 'Kategori cuti berhasil diperbarui.']);
     }

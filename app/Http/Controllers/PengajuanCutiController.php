@@ -148,6 +148,9 @@ class PengajuanCutiController extends Controller
         if ($plan !== null && count($plan['dates']) === 0) {
             return 'Tanggal yang dipilih semuanya hari libur atau tanggal merah. Pilih minimal satu hari kerja.';
         }
+        if ($plan !== null && $cuti && !$isAdmin && (int) $cuti->max_hari > 0 && count($plan['dates']) > (int) $cuti->max_hari) {
+            return sprintf('%s maksimal %d hari kerja per pengajuan. Kamu memilih %d hari kerja.', $cuti->kategori_cuti, (int) $cuti->max_hari, count($plan['dates']));
+        }
 
         return null;
     }

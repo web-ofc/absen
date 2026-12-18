@@ -86,7 +86,7 @@ class LeaveApiController extends Controller
 
         $types = Cuti::whereNotIn('id', self::UNPAID_LEAVE_IDS)
             ->orderBy('id')
-            ->get(['id', 'kategori_cuti', 'status_saldo', 'is_half_day', 'deskripsi'])
+            ->get(['id', 'kategori_cuti', 'status_saldo', 'is_half_day', 'deskripsi', 'max_hari'])
             ->map(fn ($c) => [
                 'id' => $c->id,
                 'kategori_cuti' => $c->kategori_cuti,
@@ -96,6 +96,7 @@ class LeaveApiController extends Controller
                 'needs_reason' => in_array((int) $c->id, self::FREE_REASON_IDS, true),
                 'needs_invitation' => in_array((int) $c->id, self::NEEDS_INVITATION_IDS, true),
                 'fixed_days' => in_array((int) $c->id, self::FIXED_90_DAYS_IDS, true) ? 90 : null,
+                'max_hari' => $c->max_hari ? (int) $c->max_hari : null,
             ])
             ->values();
 

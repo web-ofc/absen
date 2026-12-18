@@ -114,6 +114,7 @@ $(function() {
             $('#cuti_id').val(data.id);
             $('#kategori_cuti').val(data.kategori_cuti);
             $('#deskripsi').val(data.deskripsi);
+            $('#max_hari').val(data.max_hari ?? '');
             $('#status_saldo').prop('checked', data.status_saldo);
             $('#is_half_day').prop('checked', data.is_half_day);
             $('#modal_form').modal('show');

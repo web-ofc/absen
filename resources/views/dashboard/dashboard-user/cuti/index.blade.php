@@ -40,8 +40,8 @@
     .hc-cal .dow { font-size: 11px; font-weight: 700; color: var(--hd-muted, #64748b); text-align: center; padding: 4px 0; }
     .hc-day { aspect-ratio: 1 / 1; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; color: var(--hd-text, #0f172a); position: relative; cursor: default; }
     .hc-day.out { visibility: hidden; }
-    .hc-day.off { color: #a1a5b7; }
-    .hc-day.holiday { color: #dc2626; background: #fff1f2; }
+    .hc-day.off { color: #fff; background: #7f1d1d; }
+    .hc-day.holiday { color: #fff; background: #dc2626; }
     .hc-day.today { box-shadow: inset 0 0 0 2px #2563eb; }
     .hc-day.approved { background: #dcfce7; color: #166534; }
     .hc-day.pending { background: #fef3c7; color: #92400e; }
@@ -51,8 +51,8 @@
     .hc-legend span::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
     .hc-legend .l-app::before { background: #bbf7d0; }
     .hc-legend .l-pen::before { background: #fde68a; }
-    .hc-legend .l-hol::before { background: #fecdd3; }
-    .hc-legend .l-off::before { background: #e5e7eb; }
+    .hc-legend .l-hol::before { background: #dc2626; }
+    .hc-legend .l-off::before { background: #7f1d1d; }
     .hc-cal-note { margin-top: 10px; font-size: 12.5px; min-height: 18px; color: var(--hd-text, #0f172a); }
 
     /* Riwayat */
@@ -92,11 +92,30 @@
     .hc-back { border: 0; background: transparent; color: #2563eb; font-weight: 600; font-size: 13px; padding: 0; margin-bottom: 12px; }
     .hc-picked { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 14px; background: #f8fafc; margin-bottom: 14px; font-size: 13px; }
     .hc-picked b { color: var(--hd-text, #0f172a); }
-    .hc-calendar-inline .flatpickr-calendar { box-shadow: none; border: 1px solid var(--hd-border, #e6ebf3); border-radius: 16px; margin: 0 auto; }
-    .flatpickr-day.cuti-off { color: #a1a5b7; background: #f5f6f8; }
-    .flatpickr-day.cuti-holiday { color: #dc2626; background: #fff1f2; font-weight: 700; }
-    .flatpickr-day.cuti-off.inRange, .flatpickr-day.cuti-holiday.inRange { text-decoration: line-through; }
-    .flatpickr-day.cuti-off.selected, .flatpickr-day.cuti-holiday.selected { text-decoration: none; }
+    .hc-calendar-inline .flatpickr-calendar { box-shadow: none; border: 1px solid var(--hd-border, #e6ebf3); border-radius: 18px; margin: 0 auto; width: 100% !important; max-width: 520px; padding: 6px 6px 10px; }
+    .hc-calendar-inline .flatpickr-months { padding: 6px 0 4px; }
+    .hc-calendar-inline .flatpickr-current-month { font-size: 17px; }
+    .hc-calendar-inline .flatpickr-rContainer, .hc-calendar-inline .flatpickr-days, .hc-calendar-inline .dayContainer { width: 100% !important; min-width: 100% !important; max-width: 100% !important; }
+    .hc-calendar-inline .flatpickr-weekdays { height: 34px; }
+    .hc-calendar-inline span.flatpickr-weekday { font-size: 13px; font-weight: 700; }
+    .hc-calendar-inline .dayContainer { gap: 4px 0; }
+    .hc-calendar-inline .flatpickr-day { max-width: none; flex-basis: 14.2857%; height: 50px; line-height: 50px; font-size: 15px; font-weight: 600; border-radius: 12px; }
+    .hc-calendar-inline .flatpickr-day.flatpickr-disabled { color: #cbd5e1; }
+    .flatpickr-day.cuti-off { color: #fff; background: #7f1d1d; border-color: #7f1d1d; }
+    .flatpickr-day.cuti-holiday { color: #fff; background: #dc2626; border-color: #dc2626; font-weight: 700; }
+    .flatpickr-day.cuti-off.prevMonthDay, .flatpickr-day.cuti-off.nextMonthDay,
+    .flatpickr-day.cuti-holiday.prevMonthDay, .flatpickr-day.cuti-holiday.nextMonthDay { opacity: .45; }
+    .flatpickr-day.cuti-off.inRange, .flatpickr-day.cuti-holiday.inRange { text-decoration: line-through; box-shadow: none; }
+    .flatpickr-day.cuti-off.flatpickr-disabled, .flatpickr-day.cuti-holiday.flatpickr-disabled { opacity: .35; }
+    .hc-cal-legend { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-top: 10px; font-size: 11.5px; color: var(--hd-muted, #64748b); }
+    .hc-cal-legend span::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+    .hc-cal-legend .l-off::before { background: #7f1d1d; }
+    .hc-cal-legend .l-hol::before { background: #dc2626; }
+    .hc-cal-legend .l-sel::before { background: #2563eb; }
+    .hc-search { position: relative; margin-bottom: 12px; }
+    .hc-search i { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--hd-muted, #64748b); }
+    .hc-search input { padding-left: 40px; border-radius: 14px; }
+    .hc-type .cut.max { background: #eef2ff; color: #4338ca; }
     .hc-calc { margin-top: 14px; border-radius: 16px; padding: 14px 16px; background: #f8fafc; }
     .hc-calc .big { font-size: 15px; font-weight: 700; color: var(--hd-text, #0f172a); }
     .hc-calc .small { font-size: 12.5px; color: var(--hd-muted, #64748b); }
@@ -108,6 +127,14 @@
     .hc-sum .row-i span:last-child { font-weight: 600; color: var(--hd-text, #0f172a); text-align: right; }
     .hc-field-err { color: #dc2626; font-size: 12px; margin-top: 4px; min-height: 0; }
 
+    @media (max-width: 767px) {
+        #hcDetail .modal-dialog { margin: 0; max-width: 100% !important; width: 100%; min-height: 100%; display: flex; align-items: flex-end; }
+        #hcDetail .modal-content { border-radius: 24px 24px 0 0 !important; max-height: 62vh; width: 100%; }
+        #hcDetail .modal-body { overflow-y: auto; }
+        #hcDetail.fade .modal-dialog { transform: translateY(100%); transition: transform .28s ease-out; }
+        #hcDetail.show .modal-dialog { transform: none; }
+        #hcDetail .modal-content::before { content: ''; display: block; width: 44px; height: 5px; border-radius: 999px; background: #cbd5e1; margin: 10px auto 0; }
+    }
     [data-bs-theme="dark"] .hc-calc, [data-bs-theme="dark"] .hc-sum, [data-bs-theme="dark"] .hc-picked { background: rgba(255, 255, 255, .04); }
 
     @media (max-width: 991px) {
@@ -131,7 +158,8 @@
         .hc-day { border-radius: 10px; font-size: 12.5px; }
         .hc-type { flex-wrap: wrap; row-gap: 8px; }
         .hc-type .body { flex-basis: calc(100% - 60px); }
-        .hc-type .cut { margin-left: 56px; }
+        .hc-type > .d-flex { margin-left: 56px !important; }
+        .hc-type .cut { margin-left: 0; }
         #hcShowOthers .cut { display: none; }
         .hc-others { max-height: none; }
     }
@@ -197,7 +225,7 @@
 
 {{-- Wizard ajukan cuti --}}
 <div class="modal fade" id="hcWizard" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down" style="max-width: 560px;">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down" style="max-width: 600px;">
         <div class="modal-content">
             <div class="modal-header border-0 pb-0">
                 <div>
@@ -214,7 +242,7 @@
                     <div id="hcTypeMain"></div>
                     <div id="hcTypeOthers" class="d-none">
                         <button type="button" class="hc-back" id="hcOthersBack"><i class="fas fa-arrow-left me-1"></i> Kembali</button>
-                        <div class="hc-sub mb-2">Cuti lainnya beserta potongannya</div>
+                        <div class="hc-search"><i class="fas fa-search"></i><input type="search" id="hcOthersSearch" class="form-control form-control-solid" placeholder="Cari jenis cuti, mis. menikah, duka, haji" autocomplete="off"></div>
                         <div class="hc-others" id="hcOthersList"></div>
                     </div>
                 </div>
@@ -224,6 +252,7 @@
                     <div class="hc-picked"><i class="fas fa-suitcase text-primary"></i><div>Jenis: <b id="hcPickedType"></b></div></div>
                     <div class="hc-sub mb-2" id="hcDateHint"></div>
                     <div class="hc-calendar-inline"><input type="text" id="hcRange" class="d-none"></div>
+                    <div class="hc-cal-legend"><span class="l-sel">Dipilih</span><span class="l-off">Libur kamu</span><span class="l-hol">Tanggal merah</span></div>
                     <div class="hc-calc d-none" id="hcCalc"></div>
                 </div>
 
@@ -254,7 +283,7 @@
 
 {{-- Detail pengajuan --}}
 <div class="modal fade" id="hcDetail" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-fullscreen-sm-down" style="max-width: 480px;">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 480px;">
         <div class="modal-content" style="border-radius: 22px;">
             <div class="modal-header border-0 pb-0">
                 <h2 class="fw-bold mb-0" style="font-size: 18px;" id="hcDetailTitle">Detail Cuti</h2>
@@ -491,12 +520,15 @@
         if (!t.potong_saldo) return { text: 'Tidak potong saldo', saldo: false };
         return { text: t.is_half_day ? 'Potong ½ hari' : 'Potong 1 hari', saldo: true };
     }
+    function maxLabel(t) {
+        return t.max_hari && !t.fixed_days ? `<span class="cut max">Maks ${t.max_hari} hari</span>` : '';
+    }
     function typeButton(t, icon, title, desc) {
         const c = cutLabel(t);
         return `<button type="button" class="hc-type" data-type="${t.id}">
             <span class="ic"><i class="fas ${icon}"></i></span>
             <span class="body"><span class="t d-block">${esc(title || t.kategori_cuti)}</span><span class="d d-block">${esc(desc || t.deskripsi || '')}</span></span>
-            <span class="cut ${c.saldo ? 'saldo' : ''}">${c.text}</span>
+            <span class="d-flex flex-wrap gap-1 ms-auto justify-content-end">${maxLabel(t)}<span class="cut ${c.saldo ? 'saldo' : ''}">${c.text}</span></span>
         </button>`;
     }
     function renderTypes() {
@@ -515,14 +547,27 @@
             </button>`;
         }
         document.getElementById('hcTypeMain').innerHTML = main;
-        document.getElementById('hcOthersList').innerHTML = others.map(t => typeButton(t, 'fa-calendar-check')).join('');
+        document.getElementById('hcOthersList').innerHTML = others.map(t => typeButton(t, 'fa-calendar-check')).join('')
+            + '<div class="hc-empty d-none" id="hcOthersEmpty">Jenis cuti tidak ditemukan.</div>';
+        document.getElementById('hcOthersSearch').value = '';
         document.querySelectorAll('#hcWizard [data-type]').forEach(b => b.addEventListener('click', () => pickType(Number(b.dataset.type))));
         const more = document.getElementById('hcShowOthers');
         if (more) more.addEventListener('click', () => toggleOthers(true));
     }
+    document.getElementById('hcOthersSearch').addEventListener('input', function () {
+        const q = this.value.trim().toLowerCase();
+        let shown = 0;
+        document.querySelectorAll('#hcOthersList .hc-type').forEach(b => {
+            const hit = !q || b.textContent.toLowerCase().includes(q);
+            b.classList.toggle('d-none', !hit);
+            if (hit) shown++;
+        });
+        document.getElementById('hcOthersEmpty').classList.toggle('d-none', shown > 0);
+    });
     function toggleOthers(show) {
         document.getElementById('hcTypeMain').classList.toggle('d-none', show);
         document.getElementById('hcTypeOthers').classList.toggle('d-none', !show);
+        if (show) setTimeout(() => document.getElementById('hcOthersSearch').focus(), 50);
     }
     document.getElementById('hcOthersBack').addEventListener('click', () => toggleOthers(false));
 
@@ -540,7 +585,8 @@
         document.getElementById('hcPickedType').textContent = t.kategori_cuti;
         document.getElementById('hcDateHint').textContent = t.fixed_days
             ? `Pilih tanggal mulai. Tanggal selesai otomatis ${t.fixed_days} hari kalender.`
-            : (t.is_half_day ? 'Pilih 1 tanggal kerja.' : 'Klik tanggal mulai, lalu tanggal selesai. Hari libur & tanggal merah di tengah tidak dihitung.');
+            : (t.is_half_day ? 'Pilih 1 tanggal kerja.' : 'Klik tanggal mulai, lalu tanggal selesai. Hari libur & tanggal merah di tengah tidak dihitung.'
+                + (t.max_hari ? ` Maksimal ${t.max_hari} hari kerja.` : ''));
         picker = flatpickr('#hcRange', {
             inline: true, mode: single ? 'single' : 'range', dateFormat: 'Y-m-d', locale: FP_ID,
             onDayCreate: (a, b, fp, el) => {
@@ -549,9 +595,27 @@
                 el.classList.add(cfg.holidays[ymd(el.dateObj)] ? 'cuti-holiday' : 'cuti-off');
                 el.title = reason;
             },
-            onChange: sel => calc(sel),
+            onChange: sel => { limitRange(sel); calc(sel); },
         });
         calc([]);
+    }
+
+    // Jenis cuti berbatas (mis. Menikah 3 hari): setelah tanggal mulai dipilih, tanggal setelah
+    // hari kerja ke-N tidak bisa dipilih. Libur & tanggal merah tidak ikut dihitung.
+    function limitRange(sel) {
+        const t = wiz.type;
+        if (!t.max_hari || t.fixed_days || picker.config.mode !== 'range') return;
+        if (sel.length === 1) {
+            const d = new Date(sel[0]);
+            let count = offReason(d, t.id) ? 0 : 1;
+            for (let guard = 0; count < t.max_hari && guard < 400; guard++) {
+                d.setDate(d.getDate() + 1);
+                if (!offReason(d, t.id)) count++;
+            }
+            picker.set('maxDate', d);
+        } else if (picker.config.maxDate) {
+            picker.set('maxDate', null);
+        }
     }
 
     function calc(sel) {
@@ -577,13 +641,18 @@
             const r = offReason(d, t.id);
             if (r) skipped.push(`${d.getDate()} ${BULAN_S[d.getMonth()]} (${r})`); else kerja++;
         }
+        if (t.max_hari && !t.fixed_days && kerja > t.max_hari) {
+            box.classList.add('err');
+            box.innerHTML = `<div class="big">Maksimal ${t.max_hari} hari kerja</div><div class="small">${esc(t.kategori_cuti)} hanya bisa diambil ${t.max_hari} hari kerja per pengajuan. Kamu memilih ${kerja} hari kerja.</div>`;
+            return;
+        }
         const potong = t.is_half_day ? kerja * 0.5 : kerja;
         wiz.start = ymd(start); wiz.end = ymd(end);
         wiz.plan = { total, kerja, potong, skipped };
         let main;
         if (t.fixed_days) main = `${total} hari kalender · ${fmtRange(wiz.start, wiz.end)}`;
         else if (t.potong_saldo) main = `${num(potong)} hari dipotong dari saldo`;
-        else main = `${kerja} hari kerja`;
+        else main = `${kerja} hari kerja` + (t.max_hari ? ` dari maksimal ${t.max_hari}` : '');
         box.innerHTML = `<div class="big">${main}</div>
             <div class="small">${fmtRange(wiz.start, wiz.end)} · ${total} hari dipilih</div>
             ${skipped.length ? `<div class="small mt-1">Tidak dihitung: ${esc(skipped.join(', '))}</div>` : ''}`;
