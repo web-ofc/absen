@@ -97,7 +97,7 @@
                                     <span class="path1"></span>
                                     <span class="path2"></span>
                                 </i>
-                                Balance Cuti Minus
+                                Cuti Minus → Unpaid Leave
                                 <span id="badge_minus_count" class="badge badge-danger ms-2 d-none">0</span>
                             </button>
                             <!--end::Bulk Balance Minus-->

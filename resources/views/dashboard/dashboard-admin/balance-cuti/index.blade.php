@@ -49,7 +49,7 @@
                                         <span class="path1"></span>
                                         <span class="path2"></span>
                                     </i>
-                                    Balance Cuti Minus
+                                    Cuti Minus → Unpaid Leave
                                     <span id="badge_minus_count" class="badge badge-danger ms-2 d-none">0</span>
                                 </button>
                                 <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#kt_modal_add_balance">
@@ -415,6 +415,7 @@
                     periodecuti_id: $('#add_periodecuti_id').val(),
                     balance_amount: $('#add_balance_amount').val(),
                     keterangan: $('#add_keterangan').val(),
+                    confirm: form.dataset.confirm || 0,
                     _token: '{{ csrf_token() }}'
                 };
 
@@ -425,6 +426,7 @@
                     success: function(response) {
                         submitButton.removeAttribute('data-kt-indicator');
                         submitButton.disabled = false;
+                        form.dataset.confirm = '';
 
                         Swal.fire({
                             text: response.message,
@@ -445,6 +447,26 @@
                     error: function(xhr) {
                         submitButton.removeAttribute('data-kt-indicator');
                         submitButton.disabled = false;
+                        form.dataset.confirm = '';
+
+                        if (xhr.status === 409 && xhr.responseJSON && xhr.responseJSON.needs_confirm) {
+                            Swal.fire({
+                                title: 'Balance melebihi jatah',
+                                text: xhr.responseJSON.message,
+                                icon: 'warning',
+                                showCancelButton: true,
+                                confirmButtonText: 'Tetap simpan',
+                                cancelButtonText: 'Batal',
+                                buttonsStyling: false,
+                                customClass: { confirmButton: 'btn btn-warning me-2', cancelButton: 'btn btn-light' }
+                            }).then(function (r) {
+                                if (r.isConfirmed) {
+                                    form.dataset.confirm = '1';
+                                    $(form).trigger('submit');
+                                }
+                            });
+                            return;
+                        }
 
                         if (xhr.status === 422) {
                             const errors = xhr.responseJSON.errors;
@@ -501,6 +523,7 @@
                     periodecuti_id: $('#edit_periodecuti_id').val(),
                     balance_amount: $('#edit_balance_amount').val(),
                     keterangan: $('#edit_keterangan').val(),
+                    confirm: form.dataset.confirm || 0,
                     _token: '{{ csrf_token() }}',
                     _method: 'PUT'
                 };
@@ -512,6 +535,7 @@
                     success: function(response) {
                         submitButton.removeAttribute('data-kt-indicator');
                         submitButton.disabled = false;
+                        form.dataset.confirm = '';
 
                         Swal.fire({
                             text: response.message,
@@ -530,6 +554,26 @@
                     error: function(xhr) {
                         submitButton.removeAttribute('data-kt-indicator');
                         submitButton.disabled = false;
+                        form.dataset.confirm = '';
+
+                        if (xhr.status === 409 && xhr.responseJSON && xhr.responseJSON.needs_confirm) {
+                            Swal.fire({
+                                title: 'Balance melebihi jatah',
+                                text: xhr.responseJSON.message,
+                                icon: 'warning',
+                                showCancelButton: true,
+                                confirmButtonText: 'Tetap simpan',
+                                cancelButtonText: 'Batal',
+                                buttonsStyling: false,
+                                customClass: { confirmButton: 'btn btn-warning me-2', cancelButton: 'btn btn-light' }
+                            }).then(function (r) {
+                                if (r.isConfirmed) {
+                                    form.dataset.confirm = '1';
+                                    $(form).trigger('submit');
+                                }
+                            });
+                            return;
+                        }
 
                         if (xhr.status === 422) {
                             const errors = xhr.responseJSON.errors;

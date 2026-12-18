@@ -112,10 +112,10 @@
             <div class="modal-header bbm-header align-items-start">
                 <div>
                     <h3 class="fw-bold mb-1" style="color: #0f172a; font-size: 18px; letter-spacing: -0.01em;">
-                        Balance Cuti Minus
+                        Cuti Minus &rarr; Unpaid Leave
                     </h3>
                     <div style="color: #64748b; font-size: 13px;">
-                        Seimbangkan saldo karyawan minus menjadi 0 melalui catatan Balance Cuti setelah potong gaji.
+                        Cuti yang memotong saldo (paling akhir dulu, periode yang sama) diubah jadi Unpaid Leave secukupnya sampai sisa 0. Jatah tetap, karyawan dapat notifikasi.
                     </div>
                 </div>
                 <button type="button" class="btn btn-icon btn-sm btn-active-light-secondary" data-bs-dismiss="modal" aria-label="Tutup">
@@ -142,9 +142,9 @@
                     </div>
                     <div class="col-md-8">
                         <label class="form-label fw-semibold mb-2" style="font-size: 12.5px; color: #334155;">
-                            Keterangan Penyesuaian
+                            Catatan (opsional)
                         </label>
-                        <input type="text" id="bulk_minus_keterangan" class="form-control bbm-input" maxlength="255" placeholder="Contoh: Potong Gaji Cuti Minus - Desember 2026" />
+                        <input type="text" id="bulk_minus_keterangan" class="form-control bbm-input" maxlength="255" placeholder="Contoh: Potong gaji cuti minus - Desember 2026" />
                     </div>
                 </div>
 
@@ -178,9 +178,8 @@
                                         </th>
                                         <th>Karyawan</th>
                                         <th class="text-end">Terpakai / Jatah</th>
-                                        <th class="text-end">Balance</th>
                                         <th class="text-end">Sisa</th>
-                                        <th class="text-end pe-4">Penyesuaian</th>
+                                        <th class="pe-4">Diubah jadi Unpaid Leave</th>
                                     </tr>
                                 </thead>
                                 <tbody id="bulk_minus_tbody"></tbody>
@@ -195,12 +194,12 @@
                     <span class="fw-semibold text-gray-900" id="bulk_minus_selected_count">0</span>
                     dari <span id="bulk_minus_total_count">0</span> dipilih
                     <span class="mx-2 text-gray-400">&bull;</span>
-                    Total <span class="fw-bold text-gray-900">+<span id="bulk_minus_total_days">0</span> hr</span>
+                    Total <span class="fw-bold text-gray-900"><span id="bulk_minus_total_days">0</span> hr Unpaid Leave</span>
                 </div>
                 <div class="d-flex gap-2">
                     <button type="button" class="btn btn-light fw-semibold" style="border-radius: 8px; font-size: 13.5px;" data-bs-dismiss="modal">Batal</button>
                     <button type="button" class="btn bbm-btn-primary" id="btn_submit_bulk_balance_minus" disabled>
-                        <span class="indicator-label">Balance ke 0</span>
+                        <span class="indicator-label">Ubah jadi Unpaid Leave</span>
                         <span class="indicator-progress d-none">
                             Memproses... <span class="spinner-border spinner-border-sm align-middle ms-2"></span>
                         </span>
@@ -223,6 +222,24 @@
     function fmtNum(val) {
         const num = parseFloat(val || 0);
         return Number.isInteger(num) ? String(num) : num.toFixed(1).replace(/\.0$/, '');
+    }
+
+    const BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    function tgl(s) { const p = String(s).split('-'); return `${parseInt(p[2], 10)} ${BLN[parseInt(p[1], 10) - 1]} ${p[0]}`; }
+    function unpaidCell(row) {
+        const ch = row.unpaid_changes || [];
+        if (!ch.length) {
+            return '<span style="color:#b45309">Tidak ada cuti disetujui yang bisa diubah</span>';
+        }
+        const lines = ch.map(function (c) {
+            const parts = [];
+            if (c.split_half_date) parts.push(tgl(c.split_half_date) + ' (½ hari)');
+            if (c.unpaid_from) parts.push(c.unpaid_from === c.unpaid_to ? tgl(c.unpaid_from) : tgl(c.unpaid_from) + ' – ' + tgl(c.unpaid_to));
+            return `<div><span style="color:#0f172a;font-weight:600">${parts.join(', ')}</span> <span style="color:#94a3b8">· ${$('<div>').text(c.kategori).html()}</span></div>`;
+        }).join('');
+        const short = parseFloat(row.unpaid_days || 0) < parseFloat(row.adjustment_needed || 0) - 0.01
+            ? `<div style="color:#b45309">Cuti disetujui hanya cukup ${fmtNum(row.unpaid_days)} hr</div>` : '';
+        return `<div style="font-weight:700;color:#0f172a">${fmtNum(row.unpaid_days)} hari</div>${lines}${short}`;
     }
 
     function updateBulkSummary() {
@@ -293,7 +310,7 @@
                                 <div class="form-check form-check-sm form-check-custom form-check-solid">
                                     <input class="form-check-input bulk-minus-checkbox" type="checkbox"
                                            value="${row.karyawan_id}"
-                                           data-adjustment="${row.adjustment_needed}"
+                                           data-adjustment="${row.unpaid_days}"
                                            ${isChecked ? 'checked' : ''} />
                                 </div>
                             </td>
@@ -306,12 +323,8 @@
                             <td class="text-end" style="color: #475569;">
                                 ${fmtNum(row.cuti_terpakai)} <span style="color: #94a3b8;">/ ${fmtNum(row.jatah_berjalan)}</span>${addNote}
                             </td>
-                            <td class="text-end" style="color: #64748b;">${fmtNum(row.balance_cuti)}</td>
                             <td class="text-end fw-bold" style="color: #dc2626;">${fmtNum(row.sisa_cuti)}</td>
-                            <td class="text-end pe-4">
-                                <span class="fw-bold" style="color: #0f172a;">+${fmtNum(row.adjustment_needed)}</span>
-                                <span style="color: #94a3b8; font-size: 11.5px; margin-left: 4px;">&rarr; 0</span>
-                            </td>
+                            <td class="pe-4" style="font-size: 12.5px;">${unpaidCell(row)}</td>
                         </tr>`;
                 });
 
@@ -375,17 +388,12 @@
                 return;
             }
 
-            if (!keterangan) {
-                Swal.fire('Perhatian', 'Keterangan penyesuaian wajib diisi.', 'warning');
-                $('#bulk_minus_keterangan').focus();
-                return;
-            }
 
             const totalDays = $('#bulk_minus_total_days').text();
 
             Swal.fire({
-                title: 'Konfirmasi Balance Cuti',
-                html: `Seimbangkan saldo <strong>${selectedIds.length} karyawan</strong> pada periode <strong>${periodeText}</strong> (total <strong>+${totalDays} hari</strong>) menjadi <strong>0</strong>?<br><br><span class="text-muted fs-7">${$('<div>').text(keterangan).html()}</span>`,
+                title: 'Ubah jadi Unpaid Leave?',
+                html: `Cuti <strong>${selectedIds.length} karyawan</strong> pada periode <strong>${periodeText}</strong> (total <strong>${totalDays} hari</strong>) diubah jadi <strong>Unpaid Leave</strong> sesuai daftar, sisa saldo jadi <strong>0</strong>. Karyawan mendapat notifikasi.${keterangan ? `<br><br><span class="text-muted fs-7">${$('<div>').text(keterangan).html()}</span>` : ''}`,
                 icon: 'question',
                 showCancelButton: true,
                 confirmButtonText: 'Ya, Proses',
@@ -434,7 +442,7 @@
                     error: function (xhr) {
                         const msg = (xhr.responseJSON && xhr.responseJSON.message)
                             ? xhr.responseJSON.message
-                            : 'Terjadi kesalahan saat memproses balance cuti.';
+                            : 'Terjadi kesalahan saat mengubah cuti jadi Unpaid Leave.';
                         Swal.fire('Gagal', msg, 'error');
                     },
                     complete: function () {

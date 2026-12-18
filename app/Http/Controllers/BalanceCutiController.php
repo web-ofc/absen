@@ -18,7 +18,10 @@ use Yajra\DataTables\Facades\DataTables;
 class BalanceCutiController extends Controller
 {
 
-    public function __construct(private readonly PeriodeCutiService $periodeCutiService)
+    public function __construct(
+        private readonly PeriodeCutiService $periodeCutiService,
+        private readonly \App\Services\CutiMinusToUnpaidService $unpaidService
+    )
     {
         $this->middleware(function ($request, $next) {
             if (Gate::denies('manage-balancecuti')) {
@@ -129,6 +132,10 @@ class BalanceCutiController extends Controller
                 'keterangan.max' => 'Keterangan maksimal 255 karakter'
             ]);
 
+            if ($warn = $this->overBaseWarning($validated, null, $request->boolean('confirm'))) {
+                return response()->json(['success' => false, 'needs_confirm' => true, 'message' => $warn], 409);
+            }
+
             $balanceCuti = BalanceCuti::create($validated);
 
             return response()->json([
@@ -208,6 +215,10 @@ class BalanceCutiController extends Controller
                 'balance_amount.numeric' => 'Jumlah balance harus berupa angka',
                 'keterangan.max' => 'Keterangan maksimal 255 karakter'
             ]);
+
+            if ($warn = $this->overBaseWarning($validated, $balanceCuti, $request->boolean('confirm'))) {
+                return response()->json(['success' => false, 'needs_confirm' => true, 'message' => $warn], 409);
+            }
 
             $balanceCuti->update($validated);
 
@@ -383,9 +394,11 @@ class BalanceCutiController extends Controller
                 }
             }
 
-            $data = $rows->map(function ($row) use ($pendingMap) {
+            $periodeIdInt = (int) $periode->id;
+            $data = $rows->map(function ($row) use ($pendingMap, $periodeIdInt) {
                 $sisa = (float) $row->sisa_cuti;
                 $kid = (int) $row->karyawan_id;
+                $plan = $this->unpaidService->plan($kid, $periodeIdInt, abs($sisa));
                 return [
                     'karyawan_id' => $kid,
                     'nik' => $row->nik ?? '-',
@@ -398,13 +411,21 @@ class BalanceCutiController extends Controller
                     'balance_cuti' => (float) $row->balance_cuti,
                     'sisa_cuti' => $sisa,
                     'adjustment_needed' => round(abs($sisa), 2),
+                    'unpaid_days' => $plan['converted'],
+                    'unpaid_changes' => array_map(fn ($c) => [
+                        'kategori' => $c['kategori'],
+                        'unpaid_from' => $c['unpaid_from'],
+                        'unpaid_to' => $c['unpaid_to'],
+                        'split_half_date' => $c['split_half_date'],
+                        'days' => $c['unpaid_days'],
+                    ], $plan['changes']),
                     'pending_hari' => $pendingMap[$kid] ?? 0.0,
                     'status_periode' => $row->status_periode,
                 ];
             })->values();
 
             $totalAdjustment = round((float) $data->sum('adjustment_needed'), 2);
-            $defaultKeterangan = 'Potong Gaji / Penyesuaian Cuti Minus - ' . Carbon::now('Asia/Jakarta')->translatedFormat('F Y');
+            $defaultKeterangan = 'Potong gaji cuti minus - ' . Carbon::now('Asia/Jakarta')->translatedFormat('F Y');
 
             return response()->json([
                 'success' => true,
@@ -436,7 +457,7 @@ class BalanceCutiController extends Controller
                 'periode_cuti_id' => 'required|exists:periode_cutis,id',
                 'karyawan_ids' => 'nullable|array',
                 'karyawan_ids.*' => 'integer|exists:karyawans,id',
-                'keterangan' => 'required|string|max:255',
+                'keterangan' => 'nullable|string|max:255',
             ], [
                 'periode_cuti_id.required' => 'Periode cuti harus dipilih.',
                 'periode_cuti_id.exists' => 'Periode cuti tidak ditemukan.',
@@ -446,50 +467,29 @@ class BalanceCutiController extends Controller
 
             $periodeId = (int) $validated['periode_cuti_id'];
             $karyawanIds = $validated['karyawan_ids'] ?? null;
-            $keterangan = trim($validated['keterangan']);
+            $keterangan = trim((string) ($validated['keterangan'] ?? ''));
 
-            $result = DB::transaction(function () use ($periodeId, $karyawanIds, $keterangan) {
-                $query = DB::table('saldo_cutis_view as scv')
-                    ->join('karyawans as k', 'k.id', '=', 'scv.karyawan_id')
-                    ->where('scv.periode_cuti_id', $periodeId)
-                    ->where('scv.sisa_cuti', '<', 0);
-
-                if (is_array($karyawanIds) && count($karyawanIds) > 0) {
-                    $query->whereIn('scv.karyawan_id', $karyawanIds);
-                }
-
-                $minusRows = $query->get([
-                    'scv.karyawan_id',
-                    'k.nama_lengkap',
-                    'scv.periode_cuti_id',
-                    'scv.sisa_cuti',
-                ]);
-
-                $processedCount = 0;
-                $totalDaysAdjusted = 0.0;
-
-                foreach ($minusRows as $row) {
-                    $adjustment = round(abs((float) $row->sisa_cuti), 2);
-                    if ($adjustment <= 0) {
-                        continue;
-                    }
-
-                    BalanceCuti::create([
-                        'karyawan_id' => (int) $row->karyawan_id,
-                        'periodecuti_id' => (int) $row->periode_cuti_id,
-                        'balance_amount' => $adjustment,
-                        'keterangan' => $keterangan,
-                    ]);
-
+            // Saldo minus diselesaikan dengan mengubah cuti yang memotong saldo (paling akhir dulu)
+            // menjadi Unpaid Leave secukupnya, bukan menambah Balance HR.
+            $minusMap = $this->unpaidService->minusMap($periodeId, is_array($karyawanIds) && $karyawanIds ? $karyawanIds : null);
+            $processedCount = 0;
+            $totalDaysAdjusted = 0.0;
+            $skipped = [];
+            foreach ($minusMap as $karyawanId => $minus) {
+                $plan = $this->unpaidService->apply((int) $karyawanId, $periodeId, (float) $minus, auth()->id(), true, $keterangan ?: null);
+                if ($plan['converted'] > 0) {
                     $processedCount++;
-                    $totalDaysAdjusted = round($totalDaysAdjusted + $adjustment, 2);
+                    $totalDaysAdjusted = round($totalDaysAdjusted + $plan['converted'], 2);
                 }
-
-                return [
-                    'processed_count' => $processedCount,
-                    'total_days_adjusted' => $totalDaysAdjusted,
-                ];
-            });
+                if ($plan['converted'] < $plan['target']) {
+                    $skipped[] = (int) $karyawanId;
+                }
+            }
+            $result = [
+                'processed_count' => $processedCount,
+                'total_days_adjusted' => $totalDaysAdjusted,
+                'not_enough_leave' => $skipped,
+            ];
 
             if ($result['processed_count'] === 0) {
                 return response()->json([
@@ -502,7 +502,8 @@ class BalanceCutiController extends Controller
 
             return response()->json([
                 'success' => true,
-                'message' => "Berhasil menyeimbangkan saldo cuti {$result['processed_count']} karyawan ke 0 (total penyesuaian +{$totalFmt} hari).",
+                'message' => "Cuti {$result['processed_count']} karyawan diubah jadi Unpaid Leave (total {$totalFmt} hari). Saldo kembali 0 dan karyawan mendapat notifikasi."
+                    . ($result['not_enough_leave'] ? ' Sebagian karyawan tidak punya cuti disetujui yang cukup untuk diubah, cek ulang di daftar.' : ''),
                 'data' => $result,
             ]);
         } catch (\Illuminate\Validation\ValidationException $e) {
@@ -517,5 +518,39 @@ class BalanceCutiController extends Controller
                 'message' => 'Gagal memproses balance cuti: ' . $e->getMessage(),
             ], 500);
         }
+    }
+
+    /**
+     * Peringatan bila Balance HR positif membuat hak cuti (jatah berjalan + additional + balance)
+     * melebihi jatah tahunan + additional. Saldo minus sebaiknya lewat "Cuti Minus → Unpaid Leave".
+     */
+    private function overBaseWarning(array $data, ?BalanceCuti $existing, bool $confirmed): ?string
+    {
+        $amount = (float) $data['balance_amount'];
+        if ($confirmed || $amount <= 0) {
+            return null;
+        }
+        $row = DB::table('saldo_cutis_view')
+            ->where('karyawan_id', $data['karyawan_id'])
+            ->where('periode_cuti_id', $data['periodecuti_id'])
+            ->first();
+        if (!$row) {
+            return null;
+        }
+        $otherBalance = (float) $row->balance_cuti;
+        if ($existing && (int) $existing->karyawan_id === (int) $data['karyawan_id']
+            && (int) $existing->periodecuti_id === (int) $data['periodecuti_id']) {
+            $otherBalance -= (float) $existing->balance_amount;
+        }
+        $additional = (float) ($row->additional_cuti ?? 0);
+        $hak = (float) $row->jatah_berjalan + $additional + $otherBalance + $amount;
+        $base = (float) $row->jatah_tahunan + $additional;
+        if ($hak <= $base + 0.001) {
+            return null;
+        }
+        $fmt = fn ($v) => rtrim(rtrim(number_format($v, 1, ',', ''), '0'), ',');
+
+        return "Dengan balance ini, hak cuti periode {$row->periode_tahun} jadi {$fmt($hak)} hari, melebihi jatah tahunan {$fmt($base)} hari. "
+            . 'Untuk saldo minus, gunakan tombol "Cuti Minus → Unpaid Leave". Tetap simpan balance ini?';
     }
 }
