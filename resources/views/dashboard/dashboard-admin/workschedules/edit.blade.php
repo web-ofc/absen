@@ -42,6 +42,42 @@
                     <label for="is_shift" class="form-check-label">Ini adalah Shift?</label>
                 </div>
 
+                @php $selectedDays = old('work_days', $workSchedule->workDayList()); @endphp
+                <div class="mb-3">
+                    <label class="form-label">Hari Kerja</label>
+                    <div class="d-flex flex-wrap">
+                        <label class="form-check form-check-inline me-4 mb-2">
+                            <input type="checkbox" name="work_days[]" value="1" class="form-check-input work-day" {{ in_array(1, $selectedDays) ? 'checked' : '' }}>
+                            <span class="form-check-label">Senin</span>
+                        </label>
+                        <label class="form-check form-check-inline me-4 mb-2">
+                            <input type="checkbox" name="work_days[]" value="2" class="form-check-input work-day" {{ in_array(2, $selectedDays) ? 'checked' : '' }}>
+                            <span class="form-check-label">Selasa</span>
+                        </label>
+                        <label class="form-check form-check-inline me-4 mb-2">
+                            <input type="checkbox" name="work_days[]" value="3" class="form-check-input work-day" {{ in_array(3, $selectedDays) ? 'checked' : '' }}>
+                            <span class="form-check-label">Rabu</span>
+                        </label>
+                        <label class="form-check form-check-inline me-4 mb-2">
+                            <input type="checkbox" name="work_days[]" value="4" class="form-check-input work-day" {{ in_array(4, $selectedDays) ? 'checked' : '' }}>
+                            <span class="form-check-label">Kamis</span>
+                        </label>
+                        <label class="form-check form-check-inline me-4 mb-2">
+                            <input type="checkbox" name="work_days[]" value="5" class="form-check-input work-day" {{ in_array(5, $selectedDays) ? 'checked' : '' }}>
+                            <span class="form-check-label">Jumat</span>
+                        </label>
+                        <label class="form-check form-check-inline me-4 mb-2">
+                            <input type="checkbox" name="work_days[]" value="6" class="form-check-input work-day" {{ in_array(6, $selectedDays) ? 'checked' : '' }}>
+                            <span class="form-check-label">Sabtu</span>
+                        </label>
+                        <label class="form-check form-check-inline me-4 mb-2">
+                            <input type="checkbox" name="work_days[]" value="7" class="form-check-input work-day" {{ in_array(7, $selectedDays) ? 'checked' : '' }}>
+                            <span class="form-check-label">Minggu</span>
+                        </label>
+                    </div>
+                    <small class="text-muted">Hari yang tidak dicentang dianggap libur: tidak ikut terhitung saat karyawan mengajukan cuti, izin, atau sakit.</small>
+                </div>
+
                 <div class="mb-3 form-check">
                     <input type="checkbox" name="cross_midnight" id="cross_midnight" class="form-check-input" value="1" 
                            {{ old('cross_midnight', $workSchedule->cross_midnight) ? 'checked' : '' }}>

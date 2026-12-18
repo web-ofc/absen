@@ -17,6 +17,7 @@
                     <th>Nama</th>
                     <th>Jam Mulai</th>
                     <th>Jam Selesai</th>
+                    <th>Hari Kerja</th>
                     <th>Deskripsi</th>
                     <th>Lintas Hari</th>
                     <th>Status</th>
@@ -43,6 +44,7 @@ $(document).ready(function() {
             { data: 'name', name: 'name' },
             { data: 'start_time', name: 'start_time' },
             { data: 'end_time', name: 'end_time' },
+            { data: 'work_days_label', name: 'work_days', orderable: false, searchable: false },
             { data: 'description', name: 'description' },
             { data: 'cross_midnight', name: 'cross_midnight' },
             { data: 'is_active', name: 'is_active' },

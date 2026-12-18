@@ -42,6 +42,9 @@ class WorkScheduleController extends Controller
             ->addColumn('is_shift', function ($schedule) {
                 return $schedule->is_shift ? '<span class="badge bg-info">Ya</span>' : '<span class="badge bg-secondary">Tidak</span>';
             })
+            ->addColumn('work_days_label', function ($schedule) {
+                return e(WorkSchedule::workDaysLabel($schedule->workDayList()));
+            })
             ->addColumn('cross_midnight', function ($schedule) {
                 return $schedule->cross_midnight ? '<span class="badge bg-dark">Ya</span>' : '<span class="badge bg-secondary">Tidak</span>';
             })
@@ -73,11 +76,13 @@ class WorkScheduleController extends Controller
             'start_time' => 'required|date_format:H:i',
             'end_time' => 'required|date_format:H:i',
             'is_shift' => 'boolean',
+            'work_days' => 'required|array|min:1',
+            'work_days.*' => 'integer|between:1,7',
             'cross_midnight' => 'boolean',
             'end_time_next_day' => 'required_if:cross_midnight,true|integer|min:0',
             'description' => 'nullable|string',
             'is_active' => 'boolean',
-        ]);
+        ], ['work_days.required' => 'Pilih minimal satu hari kerja.', 'work_days.min' => 'Pilih minimal satu hari kerja.']);
 
         if ($validator->fails()) {
             return response()->json(['success' => false, 'message' => $validator->errors()->first()], 422);
@@ -89,6 +94,7 @@ class WorkScheduleController extends Controller
                 'start_time' => $request->start_time,
                 'end_time' => $request->end_time,
                 'is_shift' => $request->boolean('is_shift'),
+                'work_days' => WorkSchedule::serializeWorkDays($request->input('work_days')),
                 'cross_midnight' => $request->boolean('cross_midnight'),
                 'end_time_next_day' => $request->cross_midnight ? ($request->end_time_next_day ?? 0) : 0,
                 'description' => $request->description,
@@ -143,11 +149,13 @@ public function update(Request $request, WorkSchedule $manage_workschedule)
         'start_time' => 'required|date_format:H:i',
         'end_time' => 'required|date_format:H:i',
         'is_shift' => 'nullable|in:0,1',
+        'work_days' => 'required|array|min:1',
+        'work_days.*' => 'integer|between:1,7',
         'cross_midnight' => 'nullable|in:0,1',
         'end_time_next_day' => 'nullable|integer|min:0|required_if:cross_midnight,1',
         'description' => 'nullable|string',
         'is_active' => 'nullable|in:0,1',
-    ]);
+    ], ['work_days.required' => 'Pilih minimal satu hari kerja.', 'work_days.min' => 'Pilih minimal satu hari kerja.']);
 
     if ($validator->fails()) {
         return response()->json([
@@ -178,6 +186,7 @@ public function update(Request $request, WorkSchedule $manage_workschedule)
             'start_time' => $startTime,
             'end_time' => $endTime,
             'is_shift' => $isShift,
+            'work_days' => WorkSchedule::serializeWorkDays($request->input('work_days')),
             'cross_midnight' => $crossMidnight,
             'end_time_next_day' => $endTimeNextDay,
             'description' => $request->description,

@@ -162,7 +162,8 @@
                                 @foreach ($cutis as $c)
                                     <option value="{{ $c->id }}" 
                                             data-deskripsi="{{ $c->deskripsi }}"
-                                            data-status-saldo="{{ $c->status_saldo }}">
+                                            data-status-saldo="{{ $c->status_saldo }}"
+                                            data-half-day="{{ (int) $c->is_half_day }}">
                                         {{ $c->kategori_cuti }}
                                     </option>
                                 @endforeach
@@ -190,16 +191,14 @@
                                 </div>
                             </div>
                         </div>
-                        <div class="col-md-6">
-                            <label class="required fs-6 fw-semibold mb-2">Tanggal Mulai</label>
-                            <input type="text" name="start_date" id="start_date" class="form-control form-control-solid" placeholder="Pilih tanggal mulai">
-                            <div class="invalid-feedback" id="error-start_date"></div>
-                        </div>
-
-                        <div class="col-md-6">
-                            <label class="required fs-6 fw-semibold mb-2">Tanggal Selesai</label>
-                            <input type="text" name="end_date" id="end_date" class="form-control form-control-solid" placeholder="Pilih tanggal selesai">
-                            <div class="invalid-feedback" id="error-end_date"></div>
+                        <div class="col-md-12">
+                            <label class="required fs-6 fw-semibold mb-2" id="tanggalCutiLabel">Tanggal Cuti</label>
+                            <input type="text" id="tanggal_cuti" class="form-control form-control-solid" placeholder="Pilih tanggal mulai dan tanggal selesai" readonly>
+                            <div class="form-text" id="tanggalCutiHint">
+                                Pilih tanggal mulai lalu tanggal selesai. Hari libur (<span id="hariKerjaLabel">{{ \App\Models\WorkSchedule::workDaysLabel($myWorkDays) }}</span> kerja) dan tanggal merah di tengah rentang tidak dihitung.
+                            </div>
+                            <div class="invalid-feedback d-block" id="error-start_date"></div>
+                            <div class="invalid-feedback d-block" id="error-end_date"></div>
                         </div>
 
                         {{-- Preview Hari Cuti --}}
@@ -210,8 +209,8 @@
                                     <span class="path2"></span>
                                 </i>
                                 <div class="d-flex flex-column">
-                                    <h5 class="mb-1">Preview Hari Cuti</h5>
-                                    <span class="fs-7 text-muted mb-2">Total: <span id="totalHari" class="fw-bold">0</span> hari</span>
+                                    <h5 class="mb-1">Rincian Hari Cuti</h5>
+                                    <span class="fs-7 text-gray-700 mb-2" id="ringkasanHari"></span>
                                     <div id="daftarHari" class="mt-2"></div>
                                 </div>
                             </div>
@@ -293,7 +292,15 @@
     };
     const publicHolidays = @json($publicHolidays);
     const isAdmin = {{ Auth::user()->role === 'admin' ? 'true' : 'false' }};
+    let workDays = @json($myWorkDays);
+    const calendarDayLeaveIds = @json($calendarDayLeaveIds).map(String);
 </script>
+<style>
+    .flatpickr-day.cuti-off { color: #a1a5b7; background: #f5f6f8; }
+    .flatpickr-day.cuti-holiday { color: #d9214e; background: #fff5f8; font-weight: 600; }
+    .flatpickr-day.cuti-off.inRange, .flatpickr-day.cuti-holiday.inRange { text-decoration: line-through; }
+    .flatpickr-day.cuti-off.selected, .flatpickr-day.cuti-holiday.selected { text-decoration: none; }
+</style>
 
 @endsection
 
@@ -330,6 +337,7 @@
                 const newOption = new Option(cuti.kategori_cuti, cuti.id, false, false);
                 $(newOption).attr('data-deskripsi', cuti.deskripsi || '');
                 $(newOption).attr('data-status-saldo', cuti.status_saldo ?? 0); // ✅ TAMBAH INI
+                $(newOption).attr('data-half-day', cuti.is_half_day ?? 0);
                 $select.append(newOption);
             }
         });
@@ -340,114 +348,171 @@
         $select.select2('open');
     }
 
-    // Fungsi untuk menghitung dan menampilkan hari cuti
+    const NAMA_HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+    const NAMA_BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+        'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+    const MAX_HARI = 90;
+
+    function ymd(d) {
+        return flatpickr.formatDate(d, 'Y-m-d');
+    }
+    function selectedCuti() {
+        const opt = $('#cuti_id').find('option:selected');
+        return {
+            id: String($('#cuti_id').val() || ''),
+            halfDay: String(opt.attr('data-half-day')) === '1',
+            saldo: String(opt.attr('data-status-saldo')) === '1',
+        };
+    }
+    function isCalendarLeave() {
+        return calendarDayLeaveIds.includes(selectedCuti().id);
+    }
+    // Hari libur bagi karyawan: null = hari kerja, selain itu keterangan liburnya.
+    function offReason(d) {
+        if (isCalendarLeave()) return null;
+        const key = ymd(d);
+        if (publicHolidays.hasOwnProperty(key)) return publicHolidays[key];
+        const iso = d.getDay() === 0 ? 7 : d.getDay();
+        return workDays.includes(iso) ? null : 'Libur ' + NAMA_HARI[d.getDay()];
+    }
+
+    // Rentang terpilih [mulai, selesai]; cuti melahirkan: selesai otomatis 90 hari.
+    function getRange() {
+        const sel = rangePicker.selectedDates;
+        if (!sel.length) return [null, null];
+        const start = sel[0];
+        if (selectedCuti().id === '1') {
+            const end = new Date(start);
+            end.setDate(end.getDate() + 89);
+            return [start, end];
+        }
+        if (rangePicker.config.mode === 'single') return [start, start];
+        return [start, sel[1] || null];
+    }
+    function setRange(start, end) {
+        if (rangePicker.config.mode === 'single' || !end || start === end) {
+            rangePicker.setDate(start, false);
+        } else {
+            rangePicker.setDate([start, end], false);
+        }
+        updatePreviewHariCuti();
+    }
+    function clearRange() {
+        rangePicker.clear();
+        $('#previewHariCuti').hide();
+    }
+
+    // Mode kalender ikut jenis cuti: ½ hari & melahirkan = 1 tanggal, lainnya rentang.
+    function applyPickerMode() {
+        const c = selectedCuti();
+        const single = c.halfDay || c.id === '1';
+        const mode = single ? 'single' : 'range';
+        if (rangePicker.config.mode !== mode) {
+            const first = rangePicker.selectedDates[0];
+            rangePicker.set('mode', mode);
+            rangePicker.clear();
+            if (first) rangePicker.setDate(first, false);
+        }
+        if (c.id === '1') {
+            $('#tanggalCutiLabel').text('Tanggal Mulai Cuti');
+            $('#tanggalCutiHint').text('Tanggal selesai otomatis 90 hari kalender dari tanggal mulai.');
+        } else if (c.halfDay) {
+            $('#tanggalCutiLabel').text('Tanggal Cuti');
+            $('#tanggalCutiHint').text('Cuti setengah hari hanya untuk 1 tanggal kerja.');
+        } else {
+            $('#tanggalCutiLabel').text('Tanggal Cuti');
+            $('#tanggalCutiHint').html('Pilih tanggal mulai lalu tanggal selesai. Hari libur dan tanggal merah di tengah rentang tidak dihitung.');
+        }
+        rangePicker.redraw();
+        updatePreviewHariCuti();
+    }
+
     function updatePreviewHariCuti() {
-    const startDate = startDatePicker.selectedDates[0];
-    const endDate = endDatePicker.selectedDates[0];
-    
-    if (!startDate || !endDate) {
-        $('#previewHariCuti').hide();
-        return;
-    }
-    
-    if (endDate < startDate) {
-        $('#previewHariCuti').hide();
-        return;
-    }
-    
-    const namaHari = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
-    const namaBulan = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 
-                    'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-    
-    let daftarHariHTML = '<div class="d-flex flex-wrap gap-2">';
-    let currentDate = new Date(startDate);
-    let totalHari = 0;
-    const MAX_HARI = 90; // ✅ Batas maksimal
+        const [startDate, endDate] = getRange();
+        $('#error-start_date, #error-end_date').text('');
+        $('#tanggal_cuti').removeClass('is-invalid');
 
-    while (currentDate <= endDate) {
-        // ✅ Stop kalau sudah 90 hari
-        if (totalHari >= MAX_HARI) break;
-
-        const dayName = namaHari[currentDate.getDay()];
-        const dayNum = currentDate.getDate();
-        const monthName = namaBulan[currentDate.getMonth()];
-        const year = currentDate.getFullYear();
-        const dateStr = currentDate.toISOString().split('T')[0];
-        const isWeekend = currentDate.getDay() === 0 || currentDate.getDay() === 6;
-        const isPublicHoliday = publicHolidays.hasOwnProperty(dateStr);
-        const holidayName = isPublicHoliday ? publicHolidays[dateStr] : '';
-
-        let badgeClass = 'badge-light-primary';
-        let iconHTML = '';
-        let labelText = `${dayName}, ${dayNum} ${monthName} ${year}`;
-
-        if (isPublicHoliday) {
-            badgeClass = 'badge-light-warning';
-            iconHTML = '<i class="ki-duotone ki-calendar-tick fs-7 me-1"><span class="path1"></span><span class="path2"></span></i>';
-            labelText += ` - ${holidayName}`;
-        } else if (isWeekend) {
-            badgeClass = 'badge-light-danger';
-            iconHTML = '<i class="ki-duotone ki-night-day fs-7 me-1"><span class="path1"></span><span class="path2"></span></i>';
+        if (!startDate || !endDate || endDate < startDate) {
+            $('#previewHariCuti').hide();
+            return;
         }
 
-        daftarHariHTML += `
-            <span class="badge ${badgeClass} fs-7 fw-semibold">
-                ${iconHTML}${labelText}
-            </span>
-        `;
-        
-        totalHari++;
-        currentDate.setDate(currentDate.getDate() + 1);
-    }
+        // Tanggal mulai & selesai wajib hari kerja
+        const startOff = offReason(startDate);
+        const endOff = offReason(endDate);
+        if (startOff || endOff) {
+            const which = startOff ? 'Tanggal mulai' : 'Tanggal selesai';
+            $('#error-start_date').text(`${which} jatuh pada hari libur (${startOff || endOff}). Pilih hari kerja.`);
+            $('#tanggal_cuti').addClass('is-invalid');
+            $('#previewHariCuti').hide();
+            return;
+        }
 
-    // ✅ Kalau ada sisa hari yang dipotong, kasih info
-    const actualTotal = Math.floor((endDate - startDate) / (1000 * 60 * 60 * 24)) + 1;
-    if (actualTotal > MAX_HARI) {
-        daftarHariHTML += `
-            <span class="badge badge-light-danger fs-7 fw-semibold">
-                <i class="ki-duotone ki-information-5 fs-7 me-1"><span class="path1"></span><span class="path2"></span><span class="path3"></span></i>
-                ... dan ${actualTotal - MAX_HARI} hari lainnya (maks. ditampilkan 90 hari)
-            </span>
-        `;
-    }
-    
-    daftarHariHTML += '</div>';
-
-    $('#totalHari').text(Math.min(totalHari, MAX_HARI)); // ✅ Max 90
-    $('#daftarHari').html(daftarHariHTML);
-    $('#previewHariCuti').slideDown();
-}
-
-    // Initialize Flatpickr for date-only in modal (tanpa jam)
-    const startDatePicker = flatpickr("#start_date", {
-        enableTime: false,
-        dateFormat: "Y-m-d",
-        altInput: true,
-        altFormat: "j F Y",
-        locale: "id",
-        disableMobile: true,
-        onChange: function(selectedDates) {
-            updatePreviewHariCuti();
-            
-            const cutiId = $('#cuti_id').val();
-            if (cutiId === '1' && selectedDates[0]) {
-                const endDate = new Date(selectedDates[0]);
-                endDate.setDate(endDate.getDate() + 89);
-                endDatePicker.setDate(endDate);
+        const c = selectedCuti();
+        let html = '<div class="d-flex flex-wrap gap-2">';
+        let shown = 0, kerja = 0, libur = 0, total = 0;
+        const cur = new Date(startDate);
+        while (cur <= endDate) {
+            total++;
+            const reason = offReason(cur);
+            if (reason) libur++; else kerja++;
+            if (shown < MAX_HARI) {
+                const label = `${NAMA_HARI[cur.getDay()]}, ${cur.getDate()} ${NAMA_BULAN[cur.getMonth()]} ${cur.getFullYear()}`;
+                html += reason
+                    ? `<span class="badge badge-light fs-7 fw-semibold text-gray-500" title="Tidak dihitung"><s>${label}</s>&nbsp;· ${reason}</span>`
+                    : `<span class="badge badge-light-primary fs-7 fw-semibold">${label}</span>`;
+                shown++;
             }
+            cur.setDate(cur.getDate() + 1);
         }
+        if (total > shown) {
+            html += `<span class="badge badge-light-danger fs-7 fw-semibold">... dan ${total - shown} hari lainnya</span>`;
+        }
+        html += '</div>';
+
+        let ringkasan;
+        if (isCalendarLeave()) {
+            ringkasan = `<b>${total} hari kalender</b>`;
+        } else {
+            const dipakai = c.halfDay ? kerja * 0.5 : kerja;
+            const dipakaiStr = String(dipakai).replace('.', ',');
+            ringkasan = `${total} hari dipilih · <b>${dipakaiStr} hari ${c.saldo ? 'dipotong dari saldo' : 'kerja'}</b>`;
+            if (libur) ringkasan += ` · ${libur} hari libur/tanggal merah tidak dihitung`;
+        }
+
+        $('#ringkasanHari').html(ringkasan);
+        $('#daftarHari').html(html);
+        $('#previewHariCuti').slideDown();
+    }
+
+    const rangePicker = flatpickr('#tanggal_cuti', {
+        mode: 'range',
+        dateFormat: 'Y-m-d',
+        altInput: true,
+        altFormat: 'j M Y',
+        locale: 'id',
+        disableMobile: true,
+        onDayCreate: function (dObj, dStr, fp, dayElem) {
+            const reason = offReason(dayElem.dateObj);
+            if (!reason) return;
+            const isHoliday = publicHolidays.hasOwnProperty(ymd(dayElem.dateObj));
+            dayElem.classList.add(isHoliday ? 'cuti-holiday' : 'cuti-off');
+            dayElem.title = reason;
+        },
+        onChange: function () {
+            updatePreviewHariCuti();
+        },
     });
 
-    const endDatePicker = flatpickr("#end_date", {
-        enableTime: false,
-        dateFormat: "Y-m-d",
-        altInput: true,
-        altFormat: "j F Y",
-        locale: "id",
-        disableMobile: true,
-        onChange: function() {
+    // Admin: hari kerja ikut karyawan yang dipilih
+    $('#karyawan_id').on('change', function () {
+        const id = $(this).val();
+        if (!id) return;
+        $.get("{{ route('manage-pengajuancuti.workDays') }}", { karyawan_id: id }, function (res) {
+            workDays = (res.work_days || [1, 2, 3, 4, 5]).map(Number);
+            rangePicker.redraw();
             updatePreviewHariCuti();
-        }
+        });
     });
 
     // Initialize Flatpickr for filter dates (date only, no time)
@@ -534,22 +599,7 @@
             $('#alasan_cuti_auto').val('');
         }
 
-       // ✅ LOGIC AUTO END DATE + DISABLE untuk cuti_id = 1
-        if (cutiId === '1') {
-            const startDate = startDatePicker.selectedDates[0];
-            if (startDate) {
-                const endDate = new Date(startDate); // ✅ fix: pakai startDate bukan selectedDates
-                endDate.setDate(endDate.getDate() + 89);
-                endDatePicker.setDate(endDate);
-            }
-            // ✅ Disable end_date input
-            endDatePicker.set('clickOpens', false);
-            $('#end_date').prop('readonly', true).css('opacity', '0.6').attr('title', 'End date otomatis 90 hari dari start date');
-        } else {
-            // ✅ Enable kembali end_date untuk cuti lain
-            endDatePicker.set('clickOpens', true);
-            $('#end_date').prop('readonly', false).css('opacity', '1').removeAttr('title');
-        }
+        applyPickerMode();
     });
     // Initialize Select2 for filters
     $('#filterKaryawan').select2();
@@ -751,8 +801,7 @@ function openTambahModal(saldoInfo) {
     $('.invalid-feedback').text('');
 
     // Clear datepicker
-    startDatePicker.clear();
-    endDatePicker.clear();
+    clearRange();
 
     // Hide preview & helpers
     $('#previewHariCuti').hide();
@@ -813,8 +862,7 @@ function openTambahModal(saldoInfo) {
             formData.set('alasan_cuti', alasanAuto);
         }
 
-        let startDate = startDatePicker.selectedDates[0];
-        let endDate = endDatePicker.selectedDates[0];
+        let [startDate, endDate] = getRange();
         if (startDate) formData.set('start_date', flatpickr.formatDate(startDate, "Y-m-d"));
         if (endDate) formData.set('end_date', flatpickr.formatDate(endDate, "Y-m-d"));
         if (method === 'PUT') formData.append('_method', 'PUT');
@@ -881,10 +929,8 @@ function openTambahModal(saldoInfo) {
             
             // Set datepicker dengan format Y-m-d (tanpa jam)
             if (res.start_date) {
-                startDatePicker.setDate(res.start_date.substring(0, 10));
-            }
-            if (res.end_date) {
-                endDatePicker.setDate(res.end_date.substring(0, 10));
+                applyPickerMode();
+                setRange(res.start_date.substring(0, 10), (res.end_date || res.start_date).substring(0, 10));
             }
             
             // Clear validation

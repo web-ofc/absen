@@ -207,6 +207,9 @@ Route::middleware(['auth', 'role:admin,user'])->group(function () {
 
     Route::get('manage-pengajuancuti/check-saldo', [PengajuanCutiController::class, 'checkSaldoCuti'])
     ->name('manage-pengajuancuti.checkSaldo');
+
+    Route::get('manage-pengajuancuti/hari-kerja', [PengajuanCutiController::class, 'workDays'])
+    ->name('manage-pengajuancuti.workDays');
     
     Route::prefix('manage-pengajuancuti')->group(function () {
         Route::get('/data', [PengajuanCutiController::class, 'getData'])->name('pengajuancuti.data');

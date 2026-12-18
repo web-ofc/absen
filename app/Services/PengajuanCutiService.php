@@ -40,7 +40,32 @@ class PengajuanCutiService
         ?int $excludeReferensiId = null,
         bool $allowAutoSplitCrossJuly = false,
         bool $skipEligibilityCheck = false,
-        ?Carbon $now = null
+        ?Carbon $now = null,
+        ?array $workDates = null
+    ): array {
+        $records = $this->allocate(
+            $karyawanId, $start, $end, $cuti, $baseData,
+            $excludeReferensiId, $allowAutoSplitCrossJuly, $skipEligibilityCheck, $now, $workDates
+        );
+
+        return $workDates === null ? $records : $this->toWorkBlocks($records, $workDates);
+    }
+
+    /**
+     * Inti alokasi. Bila $workDates diisi (daftar hari efektif Y-m-d dari WorkdayService),
+     * jumlah hari & titik potong rollover dihitung per hari efektif, bukan hari kalender.
+     */
+    private function allocate(
+        int $karyawanId,
+        Carbon $start,
+        Carbon $end,
+        Cuti $cuti,
+        array $baseData,
+        ?int $excludeReferensiId,
+        bool $allowAutoSplitCrossJuly,
+        bool $skipEligibilityCheck,
+        ?Carbon $now,
+        ?array $workDates
     ): array {
         $now = $now ? $now->copy()->timezone('Asia/Jakarta') : Carbon::now('Asia/Jakarta');
         $currentYear = (int) $now->year;
@@ -53,7 +78,9 @@ class PengajuanCutiService
         $periodeRollover = $this->periodeService->getRolloverPeriod($now);
 
         $isHalfDay = (int) $cuti->is_half_day === 1;
-        $hariKalender = $this->countCalendarDays($start, $end);
+        $hariKalender = $workDates !== null
+            ? count($this->datesWithin($workDates, $start, $end))
+            : $this->countCalendarDays($start, $end);
         $jumlahHariSaldo = $isHalfDay ? ($hariKalender * 0.5) : (float) $hariKalender;
 
         // ================================================================
@@ -70,7 +97,7 @@ class PengajuanCutiService
                     $part1End = Carbon::parse($rolloverEndStr)->setTimeFrom($end);
                     $part2Start = Carbon::parse($rolloverEndStr)->addDay()->setTimeFrom($start);
 
-                    $records1 = $this->buildAllocationRecords(
+                    $records1 = $this->allocate(
                         $karyawanId,
                         $start,
                         $part1End,
@@ -79,10 +106,11 @@ class PengajuanCutiService
                         $excludeReferensiId,
                         false,
                         $skipEligibilityCheck,
-                        $now
+                        $now,
+                        $workDates === null ? null : $this->datesWithin($workDates, $start, $part1End)
                     );
 
-                    $records2 = $this->buildAllocationRecords(
+                    $records2 = $this->allocate(
                         $karyawanId,
                         $part2Start,
                         $end,
@@ -91,7 +119,8 @@ class PengajuanCutiService
                         $excludeReferensiId,
                         false,
                         $skipEligibilityCheck,
-                        $now
+                        $now,
+                        $workDates === null ? null : $this->datesWithin($workDates, $part2Start, $end)
                     );
 
                     return array_merge($records1, $records2);
@@ -264,7 +293,8 @@ class PengajuanCutiService
                     $periodeRollover->id,
                     $tahunRollover,
                     $periodeAktif->id,
-                    $tahunAktif
+                    $tahunAktif,
+                    $workDates === null ? null : $this->datesWithin($workDates, $start, $end)
                 );
             }
         }
@@ -405,7 +435,8 @@ class PengajuanCutiService
         int $periodeRolloverId,
         int $tahunRollover,
         int $periodeAktifId,
-        int $tahunAktif
+        int $tahunAktif,
+        ?array $workDates = null
     ): array {
         $isHalfDay = (int) $cuti->is_half_day === 1;
         $cutiHalfDay = Cuti::where('is_half_day', 1)->where('status_saldo', 1)->first();
@@ -416,8 +447,8 @@ class PengajuanCutiService
         // Jika pengajuan itu sendiri sudah half day (0.5 per hari kalender)
         if ($isHalfDay) {
             $hariKalenderRollover = (int) round($sisaRollover / 0.5);
-            $endDateRec1 = $start->copy()->addDays($hariKalenderRollover - 1)->setTimeFrom($end);
-            $startDateRec2 = $endDateRec1->copy()->addDay()->setTimeFrom($start);
+            $endDateRec1 = $this->nthDay($start, $hariKalenderRollover, $workDates)->setTimeFrom($end);
+            $startDateRec2 = $this->nextDay($endDateRec1, $workDates)->setTimeFrom($start);
 
             $records[] = array_merge($baseData, [
                 'periodecuti_id' => $periodeRolloverId,
@@ -445,7 +476,7 @@ class PengajuanCutiService
             $rolloverHalfDay = round($sisaRollover - $rolloverFullDays, 2);
 
             if ($rolloverFullDays > 0) {
-                $endDateRec1 = $start->copy()->addDays($rolloverFullDays - 1);
+                $endDateRec1 = $this->nthDay($start, $rolloverFullDays, $workDates);
                 $records[] = array_merge($baseData, [
                     'periodecuti_id' => $periodeRolloverId,
                     'cuti_id' => $cuti->id,
@@ -453,9 +484,9 @@ class PengajuanCutiService
                     'start_date' => $start->format('Y-m-d'),
                     'end_date' => $endDateRec1->format('Y-m-d'),
                 ]);
-                $splitDate = $endDateRec1->copy()->addDay();
+                $splitDate = $this->nextDay($endDateRec1, $workDates);
             } else {
-                $splitDate = $start->copy();
+                $splitDate = $this->nthDay($start, 1, $workDates);
             }
 
             // Half day dari rollover
@@ -478,7 +509,7 @@ class PengajuanCutiService
 
             $sisaSetelahSplit = round($sisaHariAktif - $rolloverHalfDay, 2);
             if ($sisaSetelahSplit > 0) {
-                $startRec4 = $splitDate->copy()->addDay();
+                $startRec4 = $this->nextDay($splitDate, $workDates);
                 $cutiIdSisa = (abs(fmod($sisaSetelahSplit, 1.0)) > 0.001) ? $cutiHalfDay->id : $cuti->id;
 
                 $records[] = array_merge($baseData, [
@@ -495,8 +526,8 @@ class PengajuanCutiService
 
         // Rollover bilangan bulat (full day)
         $hariKalenderRollover = (int) floor($sisaRollover);
-        $endDateRec1 = $start->copy()->addDays($hariKalenderRollover - 1);
-        $startDateRec2 = $endDateRec1->copy()->addDay();
+        $endDateRec1 = $this->nthDay($start, $hariKalenderRollover, $workDates);
+        $startDateRec2 = $this->nextDay($endDateRec1, $workDates);
 
         $records[] = array_merge($baseData, [
             'periodecuti_id' => $periodeRolloverId,
@@ -518,5 +549,92 @@ class PengajuanCutiService
         ]);
 
         return $records;
+    }
+
+    /**
+     * Hari ke-n (mulai 1) sejak $start: hari kalender, atau hari efektif ke-n bila $workDates diisi.
+     */
+    private function nthDay(Carbon $start, int $n, ?array $workDates): Carbon
+    {
+        if ($workDates === null) {
+            return $start->copy()->addDays($n - 1);
+        }
+        $dates = $this->datesWithin($workDates, $start, null);
+        $pick = $dates[max(0, min($n, count($dates)) - 1)] ?? $start->format('Y-m-d');
+
+        return Carbon::parse($pick)->setTimeFrom($start);
+    }
+
+    /**
+     * Hari berikutnya setelah $date: besoknya, atau hari efektif berikutnya bila $workDates diisi.
+     */
+    private function nextDay(Carbon $date, ?array $workDates): Carbon
+    {
+        if ($workDates === null) {
+            return $date->copy()->addDay();
+        }
+        $key = $date->format('Y-m-d');
+        foreach ($workDates as $d) {
+            if ($d > $key) {
+                return Carbon::parse($d)->setTimeFrom($date);
+            }
+        }
+
+        return $date->copy()->addDay();
+    }
+
+    /**
+     * Ambil tanggal dari $dates yang berada di antara $from dan $to (inklusif, $to null = tanpa batas).
+     *
+     * @return list<string>
+     */
+    private function datesWithin(array $dates, Carbon $from, ?Carbon $to): array
+    {
+        $a = $from->format('Y-m-d');
+        $b = $to?->format('Y-m-d');
+
+        return array_values(array_filter($dates, fn ($d) => $d >= $a && ($b === null || $d <= $b)));
+    }
+
+    /**
+     * Pecah setiap record alokasi menjadi blok hari efektif berurutan (hari libur & tanggal merah
+     * tidak disimpan). Semua blok tetap satu bundle (referensi_id sama saat createBundle).
+     * Teks cuti_dipakai dihitung ulang per blok sesuai proporsinya.
+     *
+     * @param  list<string>  $workDates
+     */
+    private function toWorkBlocks(array $records, array $workDates): array
+    {
+        $out = [];
+
+        foreach ($records as $record) {
+            $from = Carbon::parse(substr((string) $record['start_date'], 0, 10));
+            $to = Carbon::parse(substr((string) $record['end_date'], 0, 10));
+            $dates = $this->datesWithin($workDates, $from, $to);
+            if (!$dates) {
+                continue;
+            }
+
+            $perDay = null;
+            $suffix = null;
+            if (!empty($record['cuti_dipakai'])
+                && preg_match('/^([\d.]+) hari( dari periode .+)$/', (string) $record['cuti_dipakai'], $m)) {
+                $perDay = (float) $m[1] / count($dates);
+                $suffix = $m[2];
+            }
+
+            foreach (WorkdayService::blocks($dates) as [$blockStart, $blockEnd]) {
+                $row = $record;
+                $row['start_date'] = $blockStart;
+                $row['end_date'] = $blockEnd;
+                if ($perDay !== null) {
+                    $days = $this->countCalendarDays(Carbon::parse($blockStart), Carbon::parse($blockEnd));
+                    $row['cuti_dipakai'] = $this->formatHari($days * $perDay) . ' hari' . $suffix;
+                }
+                $out[] = $row;
+            }
+        }
+
+        return $out;
     }
 }
