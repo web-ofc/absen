@@ -23,7 +23,7 @@ class LeaveApiController extends Controller
     private const UNPAID_LEAVE_IDS = [11, 21];
 
     /** Sama dengan web: cuti melahirkan (id 1) otomatis 90 hari kalender. */
-    private const FIXED_90_DAYS_IDS = [1];
+    private const FIXED_90_DAYS_IDS = [1, 19]; // melahirkan & keguguran karyawan: 90 hari kalender
 
     /** Sama dengan web: cuti menikah (7) & menikahkan anak (17) wajib unggah undangan. */
     private const NEEDS_INVITATION_IDS = [7, 17];

@@ -25,8 +25,11 @@ class PengajuanCutiController extends Controller
 {
     private const UNPAID_LEAVE_IDS = [11, 21];
 
-    /** Cuti yang dihitung per hari kalender (tidak dipotong hari libur), mis. cuti melahirkan 90 hari. */
-    private const CALENDAR_DAY_LEAVE_IDS = [1];
+    /**
+     * Cuti 90 hari kalender (libur tidak dipotong, tanggal selesai otomatis):
+     * 1 = melahirkan, 19 = keguguran karyawan.
+     */
+    private const CALENDAR_DAY_LEAVE_IDS = [1, 19];
 
     public function __construct(
         private readonly PeriodeCutiService $periodeCutiService,
@@ -1242,6 +1245,10 @@ public function store(Request $request)
         $data = $request->only(['alasan_cuti', 'cuti_id']);
         $data['start_date']     = Carbon::parse($request->start_date)->format('Y-m-d');
         $data['end_date']       = Carbon::parse($request->end_date)->format('Y-m-d');
+        if (!$isAdmin && in_array((int) $request->cuti_id, self::CALENDAR_DAY_LEAVE_IDS, true)) {
+            $data['end_date'] = Carbon::parse($data['start_date'])->addDays(89)->format('Y-m-d');
+            $request->merge(['end_date' => $data['end_date']]);
+        }
         $data['status']         = $isAdmin ? ($request->status ?? 'pending') : 'pending';
         $data['created_by_id']  = Auth::id();
 
@@ -1436,6 +1443,10 @@ public function store(Request $request)
         $data = $request->only(['alasan_cuti', 'cuti_id']);
         $data['start_date']    = Carbon::parse($request->start_date)->format('Y-m-d');
         $data['end_date']      = Carbon::parse($request->end_date)->format('Y-m-d');
+        if (!$isAdmin && in_array((int) $request->cuti_id, self::CALENDAR_DAY_LEAVE_IDS, true)) {
+            $data['end_date'] = Carbon::parse($data['start_date'])->addDays(89)->format('Y-m-d');
+            $request->merge(['end_date' => $data['end_date']]);
+        }
         $data['updated_by_id'] = Auth::id();
         $data['created_by_id'] = $pengajuan->created_by_id; // preserve created_by
 

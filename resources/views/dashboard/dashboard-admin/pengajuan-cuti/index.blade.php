@@ -381,7 +381,7 @@
         const sel = rangePicker.selectedDates;
         if (!sel.length) return [null, null];
         const start = sel[0];
-        if (selectedCuti().id === '1') {
+        if (calendarDayLeaveIds.includes(selectedCuti().id)) {
             const end = new Date(start);
             end.setDate(end.getDate() + 89);
             return [start, end];
@@ -405,7 +405,7 @@
     // Mode kalender ikut jenis cuti: ½ hari & melahirkan = 1 tanggal, lainnya rentang.
     function applyPickerMode() {
         const c = selectedCuti();
-        const single = c.halfDay || c.id === '1';
+        const single = c.halfDay || calendarDayLeaveIds.includes(c.id);
         const mode = single ? 'single' : 'range';
         if (rangePicker.config.mode !== mode) {
             const first = rangePicker.selectedDates[0];
@@ -413,7 +413,7 @@
             rangePicker.clear();
             if (first) rangePicker.setDate(first, false);
         }
-        if (c.id === '1') {
+        if (calendarDayLeaveIds.includes(c.id)) {
             $('#tanggalCutiLabel').text('Tanggal Mulai Cuti');
             $('#tanggalCutiHint').text('Tanggal selesai otomatis 90 hari kalender dari tanggal mulai.');
         } else if (c.halfDay) {
