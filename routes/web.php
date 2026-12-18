@@ -194,6 +194,7 @@ Route::middleware(['auth', 'role:admin,user'])->group(function () {
     Route::get('manage-pengajuansakit/export', [PengajuanSakitController::class, 'export'])->name('pengajuansakit.export');
     Route::resource('/manage-pengajuansakit', PengajuanSakitController::class);
     Route::get('/pengajuansakit/data', [PengajuanSakitController::class, 'getData'])->name('pengajuansakit.data');
+    Route::get('/pengajuansakit/riwayat', [PengajuanSakitController::class, 'riwayat'])->name('pengajuansakit.riwayat');
     Route::get('/get-atasan/{atasanId}', [PengajuanSakitController::class, 'getAtasan'])->name('getAtasan.data');
     Route::post('/manage-pengajuansakit/{id}/approve', [PengajuanSakitController::class, 'approve'])->name('manage-pengajuansakit.approve');
 

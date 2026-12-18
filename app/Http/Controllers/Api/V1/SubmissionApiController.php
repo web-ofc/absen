@@ -85,7 +85,7 @@ class SubmissionApiController extends Controller
             'id' => $r->id,
             'start_date' => self::dateOnly($r->start_date),
             'end_date' => self::dateOnly($r->end_date),
-            'total_hari' => Carbon::parse($r->start_date)->diffInDays(Carbon::parse($r->end_date)) + 1,
+            'total_hari' => count($r->countedDates()),
             'status' => $r->status,
             'catatan_approval' => $r->catatan_approval,
             'approved_at' => self::iso($r->approved_at),

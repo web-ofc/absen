@@ -502,7 +502,7 @@ class DashboardController extends Controller
             $startOfMonth, $endOfMonth, $startOfMonth, $endOfMonth
         ]);
 
-        $sakit = $stats[0]->total_sakit ?? 0;
+        $sakit = $karyawanId ? PengajuanSakit::approvedDays((int) $karyawanId, $startOfMonth, $endOfMonth) : 0;
         $cuti = $stats[0]->total_cuti ?? 0;
         $totalLate = $stats[0]->total_late ?? 0;
         $totalLupaCheckout = $stats[0]->total_lupa_checkout ?? 0;

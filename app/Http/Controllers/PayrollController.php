@@ -368,9 +368,7 @@ class PayrollController extends Controller
         
         $sakit = 0;
         foreach ($sakitData as $item) {
-            $start = Carbon::parse($item->start_date)->max($startDate);
-            $end = Carbon::parse($item->end_date)->min($endDate);
-            $sakit += $start->diffInDays($end) + 1;
+            $sakit += count($item->countedDates($startDate, $endDate));
         }
         
         // ========================================

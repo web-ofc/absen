@@ -44,7 +44,7 @@ class PengajuanSakitExport implements
             ])
             ->select([
                 'id', 'karyawan_id', 'atasan_id',
-                'start_date', 'end_date', 'status',
+                'start_date', 'end_date', 'tanggal_efektif', 'status',
                 'approved_at', 'catatan_approval',
                 'upload', 'tanggal_terima_fisik',
                 'created_by_id', 'updated_by_id',
@@ -129,8 +129,7 @@ class PengajuanSakitExport implements
     {
         $this->rowNumber++;
 
-        $durasi = Carbon::parse($row->start_date)
-            ->diffInDays(Carbon::parse($row->end_date)) + 1;
+        $durasi = count($row->countedDates());
 
         $statusLabel = [
             'pending'  => 'Pending',

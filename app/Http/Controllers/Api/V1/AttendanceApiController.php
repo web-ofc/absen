@@ -240,10 +240,11 @@ class AttendanceApiController extends Controller
                 ->where('status', 'approved')
                 ->where('start_date', '<=', $endDate)
                 ->where('end_date', '>=', $startDate)
-                ->get(['id', 'start_date', 'end_date', 'upload', 'atasan_id', 'approved_at', 'catatan_approval']);
+                ->get(['id', 'start_date', 'end_date', 'tanggal_efektif', 'upload', 'atasan_id', 'approved_at', 'catatan_approval']);
 
             foreach ($sakits as $s) {
-                $sakitCount += Carbon::parse($s->start_date)->diffInDays(Carbon::parse($s->end_date)) + 1;
+                $sakitDays = count(\App\Models\PengajuanSakit::datesOf($s->tanggal_efektif, $s->start_date, $s->end_date));
+                $sakitCount += $sakitDays;
                 $items[] = [
                     'date' => $s->start_date,
                     'end_date' => $s->end_date,
@@ -254,7 +255,7 @@ class AttendanceApiController extends Controller
                     'minutes_late' => 0,
                     'label' => 'Izin Sakit',
                     'id' => $s->id,
-                    'days' => Carbon::parse($s->start_date)->diffInDays(Carbon::parse($s->end_date)) + 1,
+                    'days' => $sakitDays,
                     'document_url' => $fileUrl($s->upload),
                     'approver' => $atasanName($s->atasan_id),
                     'approved_at' => $s->approved_at,

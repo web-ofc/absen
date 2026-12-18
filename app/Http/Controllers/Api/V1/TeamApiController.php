@@ -49,6 +49,7 @@ class TeamApiController extends Controller
             'sick' => $this->rangeRows('pengajuan_sakits', $ids, $from, $to, $status, 'rejected', fn ($r) => [
                 'note' => $r->catatan_approval ?? null,
                 'document_received_at' => $r->tanggal_terima_fisik ?? null,
+                'total_hari' => count(\App\Models\PengajuanSakit::datesOf($r->tanggal_efektif ?? null, $r->start_date, $r->end_date)),
             ]),
             'outside_zone' => $this->rangeRows('outside_zones', $ids, $from, $to, $status, 'reject', fn ($r) => [
                 'note' => $r->alasan ?? null,
@@ -170,14 +171,15 @@ class TeamApiController extends Controller
             $q->where('t.status', $status === 'rejected' ? $rejectValue : $status);
         }
 
-        return $q->limit(200)->get(['t.*', 'k.nama_lengkap'])->map(fn ($r) => [
+        // $extra boleh menimpa nilai dasar (mis. total_hari sakit = hari kerja).
+        return $q->limit(200)->get(['t.*', 'k.nama_lengkap'])->map(fn ($r) => $extra($r) + [
             'id' => $r->id,
             'karyawan' => ['id' => $r->karyawan_id, 'nama_lengkap' => $r->nama_lengkap],
             'start_date' => $r->start_date,
             'end_date' => $r->end_date,
             'total_hari' => Carbon::parse($r->start_date)->diffInDays(Carbon::parse($r->end_date)) + 1,
             'status' => $this->normalizeStatus($r->status ?? null),
-        ] + $extra($r));
+        ]);
     }
 
     private function dayRows(string $table, Collection $ids, string $from, string $to, string $status, bool $hasStatus): Collection

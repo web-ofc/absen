@@ -253,9 +253,7 @@ class EmployeeSummaryController extends Controller
                 $totalSakit = 0;
                 if (isset($sakitData[$karyawan->id])) {
                     foreach ($sakitData[$karyawan->id] as $sakit) {
-                        $start = Carbon::parse($sakit->start_date)->max($startDate);
-                        $end = Carbon::parse($sakit->end_date)->min($endDate);
-                        $totalSakit += $start->diffInDays($end) + 1;
+                        $totalSakit += count($sakit->countedDates($startDate, $endDate));
                     }
                 }
                 

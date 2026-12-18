@@ -16,6 +16,7 @@ use Yajra\DataTables\Facades\DataTables;
 use Illuminate\Validation\Rule; 
 use Illuminate\Support\Facades\Validator; 
 use App\Exports\PengajuanSakitExport;
+use App\Services\WorkdayService;
 use Maatwebsite\Excel\Facades\Excel;
 
 class PengajuanSakitController extends Controller
@@ -34,7 +35,84 @@ class PengajuanSakitController extends Controller
     public function index()
     {
         $isAdmin = Auth::user()->role === 'admin';
+
+        // Karyawan: halaman Sakit baru (kalender, riwayat per bulan, form rentang). ?tampilan=lama = halaman lama.
+        if (!$isAdmin && request('tampilan') !== 'lama') {
+            $workdays = app(WorkdayService::class);
+            $workDays = $workdays->workDaysFor((int) (Auth::user()->karyawan_id ?? 0));
+
+            return view('dashboard.dashboard-user.sakit.index', [
+                'workDays' => $workDays,
+                'workDaysLabel' => \App\Models\WorkSchedule::workDaysLabel($workDays),
+                'holidays' => (object) $workdays->holidaysBetween(now()->subYear(), now()->addYear()),
+            ]);
+        }
+
         return view('dashboard.dashboard-admin.pengajuan-sakit.index', compact('isAdmin'));
+    }
+
+    /**
+     * Riwayat sakit karyawan yang login untuk satu bulan (?month=YYYY-MM).
+     */
+    public function riwayat(Request $request)
+    {
+        $month = preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', (string) $request->query('month'))
+            ? Carbon::parse($request->query('month') . '-01')
+            : now()->startOfMonth();
+        $karyawanId = (int) (Auth::user()->karyawan_id ?? 0);
+        $from = $month->toDateString();
+        $to = $month->copy()->endOfMonth()->toDateString();
+
+        $rows = PengajuanSakit::where('karyawan_id', $karyawanId)
+            ->where('start_date', '<=', $to)->where('end_date', '>=', $from)
+            ->orderByDesc('start_date')->orderByDesc('id')->get();
+        $elsewhere = PengajuanSakit::where('karyawan_id', $karyawanId)->where('status', 'pending')
+            ->where(fn ($q) => $q->where('start_date', '>', $to)->orWhere('end_date', '<', $from))
+            ->orderBy('start_date')->get(['id', 'start_date']);
+
+        return response()->json(['success' => true, 'data' => [
+            'items' => $rows->map(fn ($r) => [
+                'id' => $r->id,
+                'start_date' => Carbon::parse($r->start_date)->toDateString(),
+                'end_date' => Carbon::parse($r->end_date)->toDateString(),
+                'dates' => $r->countedDates(),
+                'status' => $r->status,
+                'catatan' => $r->catatan_approval,
+                'upload_url' => $r->upload ? Storage::disk('public')->url($r->upload) : null,
+                'terima_fisik' => $r->tanggal_terima_fisik ? Carbon::parse($r->tanggal_terima_fisik)->toDateString() : null,
+            ])->values(),
+            'pending_elsewhere' => [
+                'count' => $elsewhere->count(),
+                'month' => $elsewhere->isEmpty() ? null : Carbon::parse($elsewhere->first()->start_date)->format('Y-m'),
+            ],
+        ]]);
+    }
+
+    /**
+     * Hari kerja dalam rentang; bila seluruhnya libur, semua hari kalender (sama dengan model).
+     *
+     * @return list<string>
+     */
+    private function countedDatesFor(int $karyawanId, $start, $end): array
+    {
+        $plan = app(WorkdayService::class)->planFor($karyawanId, Carbon::parse($start), Carbon::parse($end));
+
+        return $plan['dates'] ?: PengajuanSakit::datesOf(null, $start, $end);
+    }
+
+    /**
+     * Cek pengajuan karyawan: minimal satu hari kerja & tidak bertabrakan dengan cuti/sakit lain.
+     */
+    private function employeeRangeError(int $karyawanId, $start, $end, ?int $excludeId = null): ?string
+    {
+        $start = Carbon::parse($start);
+        $end = Carbon::parse($end);
+        if (!app(WorkdayService::class)->planFor($karyawanId, $start, $end)['dates']) {
+            return 'Tanggal yang dipilih semuanya hari libur atau tanggal merah. Pilih minimal satu hari kerja.';
+        }
+
+        return app(\App\Services\PengajuanCutiService::class)
+            ->findOverlap($karyawanId, $start->toDateString(), $end->toDateString(), null, $excludeId);
     }
 
         public function getData(Request $request)
@@ -107,9 +185,7 @@ class PengajuanSakitController extends Controller
                 return date('d M Y', strtotime($row->start_date)) . ' - ' . date('d M Y', strtotime($row->end_date));
             })
             ->addColumn('durasi', function ($row) {
-                $start = \Carbon\Carbon::parse($row->start_date);
-                $end = \Carbon\Carbon::parse($row->end_date);
-                $days = $start->diffInDays($end) + 1;
+                $days = count($row->countedDates());
                 return '<span class="badge badge-light-info fw-bold">' . $days . ' hari</span>';
             })
             ->addColumn('status', function ($row) {
@@ -300,9 +376,7 @@ class PengajuanSakitController extends Controller
                 return date('d M Y', strtotime($row->start_date)) . ' - ' . date('d M Y', strtotime($row->end_date));
             })
             ->addColumn('durasi', function ($row) {
-                $start = \Carbon\Carbon::parse($row->start_date);
-                $end = \Carbon\Carbon::parse($row->end_date);
-                $days = $start->diffInDays($end) + 1;
+                $days = count($row->countedDates());
                 return '<span class="badge badge-light-info fw-bold">' . $days . ' hari</span>';
             })
             ->addColumn('status', function ($row) {
@@ -364,13 +438,7 @@ class PengajuanSakitController extends Controller
         ]);
 
         if ($request->status === 'approved') {
-            $startDate = Carbon::parse($pengajuan->start_date);
-            $endDate = Carbon::parse($pengajuan->end_date);
-            $dates = [];
-            
-            for ($date = $startDate->copy(); $date->lte($endDate); $date->addDay()) {
-                $dates[] = $date->format('Y-m-d');
-            }
+            $dates = $pengajuan->countedDates();
 
             $existingLogs = DB::table('v_daily_attendance_log')
                 ->where('karyawan_id', $pengajuan->karyawan_id)
@@ -496,9 +564,7 @@ class PengajuanSakitController extends Controller
                 return date('d M Y', strtotime($row->start_date)) . ' - ' . date('d M Y', strtotime($row->end_date));
             })
             ->addColumn('durasi', function ($row) {
-                $start = \Carbon\Carbon::parse($row->start_date);
-                $end = \Carbon\Carbon::parse($row->end_date);
-                $days = $start->diffInDays($end) + 1;
+                $days = count($row->countedDates());
                 return '<span class="badge badge-light-info fw-bold">' . $days . ' hari</span>';
             })
             ->addColumn('approved_by_name', function ($row) {
@@ -629,13 +695,7 @@ class PengajuanSakitController extends Controller
                 $data['status'] = $request->status ?? 'pending';
                 
                 if ($request->status === 'approved') {
-                    $startDate = Carbon::parse($request->start_date);
-                    $endDate = Carbon::parse($request->end_date);
-                    $dates = [];
-                    
-                    for ($date = $startDate->copy(); $date->lte($endDate); $date->addDay()) {
-                        $dates[] = $date->format('Y-m-d');
-                    }
+                    $dates = $this->countedDatesFor((int) $request->karyawan_id, $request->start_date, $request->end_date);
 
                     $existingLogs = DB::table('v_daily_attendance_log')
                         ->where('karyawan_id', $request->karyawan_id)
@@ -673,6 +733,12 @@ class PengajuanSakitController extends Controller
                 $data['karyawan_id'] = $user->karyawan->id ?? null;
                 $data['atasan_id'] = $user->karyawan->atasan_id ?? null;
                 $data['status'] = 'pending';
+                if (!$data['karyawan_id']) {
+                    return response()->json(['success' => false, 'message' => 'Akun belum terhubung dengan data karyawan.'], 422);
+                }
+                if ($error = $this->employeeRangeError((int) $data['karyawan_id'], $request->start_date, $request->end_date)) {
+                    return response()->json(['success' => false, 'message' => $error], 422);
+                }
             }
 
             if ($request->hasFile('upload')) {
@@ -819,13 +885,7 @@ class PengajuanSakitController extends Controller
                 $statusTetapApproved = (in_array($request->status, ['approved', 'rejected']) && in_array($pengajuan->status, ['approved', 'rejected']));
                 
                 if ($request->status === 'approved' && ($statusBerubahJadiApproved || ($statusTetapApproved && ($tanggalBerubah || $karyawanBerubah)))) {
-                    $startDate = Carbon::parse($request->start_date);
-                    $endDate = Carbon::parse($request->end_date);
-                    $dates = [];
-                    
-                    for ($date = $startDate->copy(); $date->lte($endDate); $date->addDay()) {
-                        $dates[] = $date->format('Y-m-d');
-                    }
+                    $dates = $this->countedDatesFor((int) $request->karyawan_id, $request->start_date, $request->end_date);
 
                     $existingLogs = DB::table('v_daily_attendance_log')
                         ->where('karyawan_id', $request->karyawan_id)
@@ -873,6 +933,9 @@ class PengajuanSakitController extends Controller
                 $data['karyawan_id'] = $user->karyawan->id ?? $pengajuan->karyawan_id;
                 $data['atasan_id'] = $user->karyawan->atasan_id ?? $pengajuan->atasan_id;
                 $data['status'] = 'pending';
+                if ($error = $this->employeeRangeError((int) $data['karyawan_id'], $request->start_date, $request->end_date, (int) $pengajuan->id)) {
+                    return response()->json(['success' => false, 'message' => $error], 422);
+                }
             }
 
             if ($request->hasFile('upload')) {
@@ -912,8 +975,17 @@ class PengajuanSakitController extends Controller
     public function destroy($id)
     {
         $pengajuan = PengajuanSakit::findOrFail($id);
-        
-       
+
+        // Karyawan hanya boleh menghapus pengajuannya sendiri yang masih menunggu.
+        if (Auth::user()->role !== 'admin' && (
+            (int) $pengajuan->karyawan_id !== (int) (Auth::user()->karyawan->id ?? 0) || $pengajuan->status !== 'pending'
+        )) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Hanya pengajuan milikmu yang masih menunggu yang bisa dibatalkan.'
+            ], 403);
+        }
+
         try {
             if ($pengajuan->upload) {
                 Storage::disk('public')->delete($pengajuan->upload);
@@ -970,7 +1042,8 @@ private function createCutiFromRejectedSakit($pengajuanSakit, $catatanApproval =
             $baseData,
             null,
             true, // auto-split jika sakit lintas batas 1 Juli
-            true  // tetap buat walau karyawan belum punya baris saldo_cutis_view
+            true, // tetap buat walau karyawan belum punya baris saldo_cutis_view
+            workDates: $pengajuanSakit->countedDates() // libur & tanggal merah tidak memotong saldo
         );
 
         DB::transaction(function () use ($cutiService, $records) {

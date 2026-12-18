@@ -98,12 +98,8 @@ class MetrixKehadiranExport implements FromCollection, WithHeadings
             $sakitDates = [];
             if (isset($sakitData[$user->karyawan_id])) {
                 foreach ($sakitData[$user->karyawan_id] as $sakit) {
-                    $start = Carbon::parse($sakit->start_date)->max($startDate);
-                    $end = Carbon::parse($sakit->end_date)->min($endDate);
-                    $current = $start->copy();
-                    while ($current->lte($end)) {
-                        $sakitDates[$current->format('Y-m-d')] = true;
-                        $current->addDay();
+                    foreach ($sakit->countedDates($startDate, $endDate) as $tgl) {
+                        $sakitDates[$tgl] = true;
                     }
                 }
             }

@@ -97,13 +97,7 @@ class EmployeeDashboardService
         $sakitCount = 0;
         $cutiCount = 0;
         if ($karyawanId) {
-            $sakitRow = DB::selectOne("
-                SELECT COALESCE(SUM(DATEDIFF(LEAST(end_date, ?), GREATEST(start_date, ?)) + 1), 0) AS total
-                FROM pengajuan_sakits
-                WHERE karyawan_id = ? AND status = 'approved'
-                  AND start_date <= ? AND end_date >= ?
-            ", [$monthEndDate, $monthStartDate, $karyawanId, $monthEndDate, $monthStartDate]);
-            $sakitCount = (int) ($sakitRow->total ?? 0);
+            $sakitCount = \App\Models\PengajuanSakit::approvedDays((int) $karyawanId, $monthStartDate, $monthEndDate);
 
             $cutiRow = DB::selectOne("
                 SELECT COALESCE(SUM(DATEDIFF(LEAST(end_date, ?), GREATEST(start_date, ?)) + 1), 0) AS total
