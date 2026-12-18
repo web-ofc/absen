@@ -107,7 +107,30 @@ class PengajuanCutiController extends Controller
     {
         $request->merge(['page' => max(1, (int) $request->query('page', 1)), 'per_page' => (int) $request->query('per_page', 50)]);
 
-        return app(\App\Http\Controllers\Api\V1\LeaveApiController::class)->index($request);
+        $response = app(\App\Http\Controllers\Api\V1\LeaveApiController::class)->index($request);
+
+        // Riwayat ditampilkan per bulan: beri tahu bila ada pengajuan menunggu di bulan lain.
+        $karyawanId = (int) (Auth::user()->karyawan_id ?? 0);
+        if ($karyawanId && preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', (string) $request->query('month'))) {
+            $from = Carbon::parse($request->query('month') . '-01');
+            $inMonth = PengajuanCuti::where('karyawan_id', $karyawanId)->where('status', 'pending')
+                ->where('start_date', '<=', $from->copy()->endOfMonth()->toDateString())
+                ->where('end_date', '>=', $from->toDateString())
+                ->get(['id', 'referensi_id'])->map(fn ($r) => $r->referensi_id ?: $r->id);
+            $others = PengajuanCuti::where('karyawan_id', $karyawanId)->where('status', 'pending')
+                ->orderBy('start_date')->get(['id', 'referensi_id', 'start_date'])
+                ->unique(fn ($r) => $r->referensi_id ?: $r->id)
+                ->reject(fn ($r) => $inMonth->contains($r->referensi_id ?: $r->id));
+
+            $payload = $response->getData(true);
+            $payload['data']['meta']['pending_elsewhere'] = [
+                'count' => $others->count(),
+                'month' => $others->isEmpty() ? null : Carbon::parse($others->first()->start_date)->format('Y-m'),
+            ];
+            $response->setData($payload);
+        }
+
+        return $response;
     }
 
     /**

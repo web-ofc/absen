@@ -187,12 +187,12 @@
     <div class="hc-grid">
         <div class="hc-card">
             <div class="hc-cal-head">
-                <button type="button" class="nav-btn" id="hcPrev" aria-label="Bulan sebelumnya"><i class="fas fa-chevron-left"></i></button>
+                <button type="button" class="nav-btn" data-month-step="-1" aria-label="Bulan sebelumnya"><i class="fas fa-chevron-left"></i></button>
                 <div class="text-center">
                     <div class="hc-title" id="hcMonth">&nbsp;</div>
                     <div class="hc-sub">Kalender cuti</div>
                 </div>
-                <button type="button" class="nav-btn" id="hcNext" aria-label="Bulan berikutnya"><i class="fas fa-chevron-right"></i></button>
+                <button type="button" class="nav-btn" data-month-step="1" aria-label="Bulan berikutnya"><i class="fas fa-chevron-right"></i></button>
             </div>
             <div class="hc-cal" id="hcCal"></div>
             <div class="hc-legend">
@@ -212,6 +212,11 @@
                 </div>
                 <a href="{{ route('manage-pengajuancuti.index', ['tampilan' => 'lama']) }}" class="hc-sub text-decoration-underline">Tampilan tabel</a>
             </div>
+            <div class="hc-cal-head mt-4 mb-0">
+                <button type="button" class="nav-btn" data-month-step="-1" aria-label="Riwayat bulan sebelumnya"><i class="fas fa-chevron-left"></i></button>
+                <div class="hc-title" id="hcListMonth">&nbsp;</div>
+                <button type="button" class="nav-btn" data-month-step="1" aria-label="Riwayat bulan berikutnya"><i class="fas fa-chevron-right"></i></button>
+            </div>
             <div class="hc-chips" id="hcChips">
                 <button type="button" class="hc-chip active" data-status="">Semua<span class="n" data-count="all"></span></button>
                 <button type="button" class="hc-chip" data-status="pending">Menunggu<span class="n" data-count="pending"></span></button>
@@ -219,6 +224,7 @@
                 <button type="button" class="hc-chip" data-status="reject">Ditolak<span class="n" data-count="reject"></span></button>
             </div>
             <ul class="hc-list" id="hcList"><li class="hc-empty">Memuat riwayat…</li></ul>
+            <div class="hc-sub mt-3 d-none" id="hcElsewhere"></div>
         </div>
     </div>
 </div>
@@ -423,15 +429,22 @@
             }
         }));
     }
-    document.getElementById('hcPrev').addEventListener('click', () => { viewMonth.setMonth(viewMonth.getMonth() - 1); renderCalendar(); });
-    document.getElementById('hcNext').addEventListener('click', () => { viewMonth.setMonth(viewMonth.getMonth() + 1); renderCalendar(); });
+    // Kalender & riwayat selalu menampilkan bulan yang sama.
+    function showMonth(d) {
+        viewMonth = new Date(d.getFullYear(), d.getMonth(), 1);
+        items = [];
+        renderCalendar();
+        loadRiwayat();
+    }
+    document.querySelectorAll('[data-month-step]').forEach(btn => btn.addEventListener('click', () =>
+        showMonth(new Date(viewMonth.getFullYear(), viewMonth.getMonth() + Number(btn.dataset.monthStep), 1))));
 
     // ================= RIWAYAT =================
     function renderList() {
         const list = document.getElementById('hcList');
         const shown = items.filter(it => !filter || it.status === filter);
         if (!shown.length) {
-            list.innerHTML = `<li class="hc-empty">${filter ? 'Tidak ada pengajuan dengan status ini.' : 'Belum ada pengajuan cuti. Klik <b>Ajukan Cuti</b> untuk mulai.'}</li>`;
+            list.innerHTML = `<li class="hc-empty">${filter ? 'Tidak ada pengajuan dengan status ini di bulan ini.' : 'Tidak ada pengajuan cuti di bulan ini.'}</li>`;
             return;
         }
         list.innerHTML = shown.map((it, i) => `
@@ -501,14 +514,33 @@
         }).fail(() => {
             document.getElementById('hcSaldo').innerHTML = '<div class="hc-period" style="grid-column:1/-1"><div class="hc-sub">Saldo gagal dimuat. Muat ulang halaman.</div></div>';
         });
-        $.get(URLS.riwayat, { page: 1, per_page: 50 }).done(res => {
+        loadRiwayat();
+    }
+
+    let riwayatSeq = 0;
+    function loadRiwayat() {
+        const seq = ++riwayatSeq; // abaikan jawaban lama bila bulan diganti cepat
+        const month = `${viewMonth.getFullYear()}-${pad(viewMonth.getMonth() + 1)}`;
+        const other = document.getElementById('hcElsewhere');
+        document.getElementById('hcListMonth').textContent = `${BULAN[viewMonth.getMonth()]} ${viewMonth.getFullYear()}`;
+        document.getElementById('hcList').innerHTML = '<li class="hc-empty">Memuat riwayat…</li>';
+        document.querySelectorAll('#hcChips [data-count]').forEach(el => { el.textContent = ''; });
+        other.classList.add('d-none');
+        $.get(URLS.riwayat, { page: 1, per_page: 50, month }).done(res => {
+            if (seq !== riwayatSeq) return;
             items = (res.data && res.data.items) || [];
             const counts = (res.data && res.data.meta && res.data.meta.counts) || {};
             document.querySelectorAll('#hcChips [data-count]').forEach(el => {
                 const n = counts[el.dataset.count]; el.textContent = n ? ` ${n}` : '';
             });
             renderList(); renderCalendar();
-        }).fail(() => { document.getElementById('hcList').innerHTML = '<li class="hc-empty">Riwayat gagal dimuat.</li>'; });
+            const pe = (res.data && res.data.meta && res.data.meta.pending_elsewhere) || {};
+            if (pe.count) {
+                other.innerHTML = `${pe.count} pengajuan lain masih menunggu di bulan lain · <a href="#">lihat</a>`;
+                other.querySelector('a').addEventListener('click', e => { e.preventDefault(); showMonth(parse(pe.month + '-01')); });
+                other.classList.remove('d-none');
+            }
+        }).fail(() => { if (seq === riwayatSeq) document.getElementById('hcList').innerHTML = '<li class="hc-empty">Riwayat gagal dimuat.</li>'; });
     }
 
     // ================= WIZARD AJUKAN =================

@@ -168,10 +168,17 @@ class LeaveApiController extends Controller
         $perPage = min(max((int) $request->query('per_page', 20), 5), 50);
         $page = max((int) $request->query('page', 1), 1);
 
+        // Opsional ?month=YYYY-MM: hanya pengajuan yang tanggalnya mengenai bulan tersebut.
+        $month = preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', (string) $request->query('month')) ? Carbon::parse($request->query('month') . '-01') : null;
+        $inMonth = fn ($q) => $q
+            ->where('start_date', '<=', $month->copy()->endOfMonth()->toDateString())
+            ->where('end_date', '>=', $month->toDateString());
+
         // Satu baris per pengajuan (referensi), terbaru dulu.
         $refQuery = DB::table('pengajuan_cutis')
             ->where('karyawan_id', $karyawanId)
             ->when($status, fn ($q) => $q->where('status', $status))
+            ->when($month, $inMonth)
             ->selectRaw('COALESCE(referensi_id, id) as ref, MAX(created_at) as latest')
             ->groupBy(DB::raw('COALESCE(referensi_id, id)'))
             ->orderByDesc('latest')
@@ -200,6 +207,7 @@ class LeaveApiController extends Controller
 
         $counts = DB::table('pengajuan_cutis')
             ->where('karyawan_id', $karyawanId)
+            ->when($month, $inMonth)
             ->selectRaw('status, COUNT(DISTINCT COALESCE(referensi_id, id)) as n')
             ->groupBy('status')
             ->pluck('n', 'status');
